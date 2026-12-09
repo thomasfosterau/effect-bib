@@ -149,6 +149,13 @@ export default defineConfig({
           "vp check && vp run -r build && vp run --concurrency-limit 2 check && vp run --filter ./packages/effect-bib oracles:fetch && vp run -r test:coverage && vp run -r docgen && pnpm audit --audit-level high",
         cache: false,
       },
+      // The `latest` CI leg: only what runs on Node, so the Node-independent
+      // gates run once (create's docs/testing.md).
+      "ci:node": {
+        command:
+          "vp run -r build && vp run --filter ./packages/effect-bib oracles:fetch && vp run -r test:coverage",
+        cache: false,
+      },
       // Every package's `check`, including the dist-consumer check of the
       // emitted declarations.
       // Then the root configs (tsconfig.config.json), which no package covers.
