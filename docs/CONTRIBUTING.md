@@ -34,7 +34,7 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 - **Exports** follow Effect v4's layout: `index.ts` re-exports PascalCase modules as namespaces (`export * as Record from "./Record.ts"`), each also importable through its own PascalCase subpath. The current flat root predates this; new modules follow it.
 - **Imports.** Relative imports carry their `.ts` extension. Tests import from `vite-plus/test` or `@effect/vitest`, never `vitest`.
 - **Comments.** A file-level comment only when it gives real context, in under 50 words. Doc comments where they help someone reading IntelliSense, adding to the signature rather than restating it; every export carries `@since`, and the entry points an `@example` that `docgen` executes (assert with `node:assert`, don't `console.log`). Inline comments only for what the code can't say. Don't reference issues, PRs or CI runs in comments.
-- **Tests** check logic: edge cases, regressions, complex behaviour. Don't test what the type system or a lint enforces, or trivial code. Never lower a coverage threshold to make a change pass.
+- **Tests** follow the shared [testing policy](https://github.com/thomasfosterau/create/blob/trunk/docs/testing.md): they check logic (edge cases, regressions, complex behaviour). Don't test what the type system or a lint enforces, or trivial code. Never lower a coverage threshold to make a change pass.
 - **Docs.** The package README stays short; API detail goes in doc comments, how-tos in [docs/](.).
 
 ## Before pushing
@@ -48,7 +48,7 @@ Run `vp run ci`, or the gates one at a time:
 5. `vp run -r docgen`
 6. `pnpm audit --audit-level high` (network)
 
-Say in the PR body which gates couldn't run. CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `latest`. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
+Say in the PR body which gates couldn't run. CI ([ci.yml](../.github/workflows/ci.yml)) runs `vp run ci` on Node `lts` and `vp run ci:node` (the build and suites) on `latest`; the dev container builds only when its inputs change. Workflows pin each action to a full commit SHA with its version in a comment (`uses: actions/checkout@<sha> # v7.0.1`); Dependabot updates both. `uvx zizmor --offline .github` audits the workflows.
 
 ## Changesets
 
