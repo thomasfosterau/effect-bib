@@ -212,12 +212,6 @@
   "better-bibtex/Overline during Import #1467.bib#Shojiki_2015": ["title"],
   "better-bibtex/Overline during Import #1467.bib#Song_2014": ["title"],
   "better-bibtex/Overline during Import #1467.bib#Song_2015": ["title"],
-  "better-bibtex/Problem when importing BibTeX entries with percent sign #95 or preamble #96.bib#bibcyr": [
-    "(extra)"
-  ],
-  "better-bibtex/Problem when importing BibTeX entries with percent sign #95 or preamble #96.bib#url": [
-    "(extra)"
-  ],
   "better-bibtex/Report number field is incorrectly translated into the issue field when importing a standard from a .bib file #2752.bib#standard": [
     "type"
   ],

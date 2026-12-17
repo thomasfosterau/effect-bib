@@ -90,6 +90,7 @@ export default defineConfig({
           "**/vitest.config.ts",
           "**/tests/entry-points.test.ts",
           "**/tests/bibtex-oracle.test.ts",
+          "**/tests/streaming.test.ts",
           "**/tests/fixtures/*.mjs",
         ],
         rules: {
