@@ -1,13 +1,19 @@
 import { defineConfig } from "vite-plus";
 
 // Auto tracking minus node_modules churn (pnpm rewrites `.modules.yaml` on
-// every install), with the lockfile back so an upgrade still invalidates.
+// every install) and the fetched oracle corpus (restored by `oracles:fetch`'s
+// own cache), with the lockfile back so an upgrade still invalidates.
 const cacheInputs = [
   { auto: true },
   "!node_modules/**",
+  "!.oracles/**",
   { pattern: "!node_modules/**", base: "workspace" as const },
   { pattern: "pnpm-lock.yaml", base: "workspace" as const },
 ];
+
+// The test tasks read the vendored oracle corpus, so they name it explicitly
+// rather than relying on automatic tracking of the whole directory.
+const testCacheInputs = [...cacheInputs, ".oracles/pandoc/test/command/**"];
 
 const workerCap = process.env.VITEST_MAX_WORKERS;
 const testConfig = {
@@ -46,24 +52,26 @@ export default defineConfig({
         cache: { input: cacheInputs, output: ["docs/**"] },
       },
       // Pandoc's BibLaTeX test cases (GPL, so never vendored) for
-      // tests/bibtex-oracle.test.ts. Network; the test fails under CI without it.
+      // tests/bibtex-oracle.test.ts. Network on a cold cache; the pinned
+      // commit SHA in the command is the cache key, so a warm cache makes no
+      // request to github.com. The test fails under CI without the corpus.
       "oracles:fetch": {
         command:
           'sh -c \'rm -rf .oracles/pandoc && git clone -q --filter=blob:none --no-checkout https://github.com/jgm/pandoc.git .oracles/pandoc && cd .oracles/pandoc && git sparse-checkout set --no-cone "/test/command/biblatex-*.md" "/test/command/bibtex-*.md" && git checkout -q 66fcaff9258133aa5d2e918abb7b7d5e5c4a39fd\'',
-        cache: false,
+        cache: { input: [], output: [".oracles/**"] },
       },
       // `tests/entry-points.test.ts` loads the built `dist/`.
       "test:unit": {
         command: "vp test run tests",
         dependsOn: ["build"],
-        cache: { env: ["VITEST_MAX_WORKERS", "NODE_OPTIONS"], input: cacheInputs, output: [] },
+        cache: { env: ["VITEST_MAX_WORKERS", "NODE_OPTIONS"], input: testCacheInputs, output: [] },
       },
       "test:coverage": {
         command: "vp test run tests --coverage",
         dependsOn: ["build"],
         cache: {
           env: ["VITEST_MAX_WORKERS", "NODE_OPTIONS"],
-          input: cacheInputs,
+          input: testCacheInputs,
           output: ["coverage/**"],
         },
       },
