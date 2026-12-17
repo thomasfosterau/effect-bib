@@ -34,7 +34,7 @@ assert.strictEqual(renderReference(record, { style: apaStyle }), "(n.d.). Sapien
 
 | Subpath | Imports | Contents |
 | --- | --- | --- |
-| `.` | `effect`, `@thomasfosterau/effect-parse` (browser-safe) | `BiblioRecord` and the CSL-JSON interop, identifier brands and decoders, file parsers and writers, dedup scoring, the render engine and built-in styles, embedded-metadata reading |
+| `.` | `effect`, `@thomasfosterau/effect-parse` (browser-safe) | `BiblioRecord` and the CSL-JSON interop, identifier brands and decoders, file parsers and writers, reading-highlight parsers (Kindle, Readwise), dedup scoring, the render engine and built-in styles, embedded-metadata reading |
 | `./record` | `effect` only | The record model alone: `BiblioRecord` and its CSL schemas, provenance, the identifier brands and decoders, `toCslJson` / `fromCslJson` and the name, date and sanitising helpers (the root's own bindings) |
 | `./sources` | `effect/http` | The `BiblioLookup` service and its layers, per-source lookup functions and response schemas, the typed error channel |
 | `./xml` | `effect/encoding/Xml` (experimental) | The EndNote XML and MODS parsers and `detectXmlFormat` |

@@ -304,8 +304,13 @@ function lineIndex(starts: readonly number[], offset: number, low: number, high:
     : lineIndex(starts, offset, low, mid - 1);
 }
 
-/** Line and column lookup for offsets into one input: the line starts are found once. */
-function locator(content: string): (offset: number) => SourcePosition {
+/**
+ * Line and column lookup for offsets into one input: the line starts are found once.
+ *
+ * @category internal
+ * @since 0.3.0
+ */
+export function locator(content: string): (offset: number) => SourcePosition {
   const starts = lineStarts(content);
   return (offset) => {
     const line = lineIndex(starts, offset, 0, starts.length - 1);
@@ -840,8 +845,11 @@ function csvToken(scan: CsvCells, token: string): CsvCells {
  * time in the number of tokens and holds no element per character; the
  * spans are unambiguous (`[^"]*` stops at the first quote), so no pattern
  * backtracks: a hostile line can't blow up CPU or memory.
+ *
+ * @category internal
+ * @since 0.3.0
  */
-function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string): string[] {
   const start: CsvCells = { cells: [], cell: "", joined: false };
   const end = Iterable.reduce(line.matchAll(/"[^"]*(?:"|$)|,|[^",]+/g), start, (scan, token) =>
     csvToken(scan, token[0]),
@@ -849,8 +857,13 @@ function parseCsvLine(line: string): string[] {
   return [...end.cells, end.cell];
 }
 
-/** One logical CSV row: its text and the offset of its first character. */
-interface CsvRow {
+/**
+ * One logical CSV row: its text and the offset of its first character.
+ *
+ * @category internal
+ * @since 0.3.0
+ */
+export interface CsvRow {
   readonly text: string;
   readonly offset: number;
 }
@@ -859,8 +872,11 @@ interface CsvRow {
  * Splits CSV content into logical rows. A quoted cell may span physical
  * lines (an embedded newline), so a row ends at the first line break outside
  * a quote (see {@link rowBreak}). Stops past `maxRows` rows.
+ *
+ * @category internal
+ * @since 0.3.0
  */
-function splitCsvRows(content: string, maxRows: number): CsvRow[] {
+export function splitCsvRows(content: string, maxRows: number): CsvRow[] {
   const rows = Arr.unfold({ offset: 0, count: 0 }, ({ offset, count }) => {
     if (offset >= content.length || count > maxRows) return Option.none();
     const found = rowBreak(content, offset);
