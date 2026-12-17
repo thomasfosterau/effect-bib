@@ -148,10 +148,9 @@ function parseExtendedName(
   const parts = Arr.filterMap(
     splitOn(nameTokens, (token) => token === ","),
     (words): Result.Result<readonly [string, string], void> => {
-      const match = EXTENDED_PART.exec(words.join(" "));
-      return match === null
-        ? Result.failVoid
-        : Result.succeed([(match[1] ?? "").toLowerCase(), match[2] ?? ""] as const);
+      const match = Option.fromNullishOr(EXTENDED_PART.exec(words.join(" ")));
+      if (Option.isNone(match)) return Result.failVoid;
+      return Result.succeed([(match.value[1] ?? "").toLowerCase(), match.value[2] ?? ""] as const);
     },
   );
   const value = (key: string): string =>

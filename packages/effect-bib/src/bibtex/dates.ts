@@ -85,12 +85,12 @@ function withMonth(
 
 /** Reads one EDTF date point, or `None` when its year, month or day is out of range. */
 function readPoint(text: string): Option.Option<DatePoint> {
-  const match = EDTF_DATE.exec(text.trim());
-  if (match === null) return Option.none();
-  const [, sign = "", rawYear = "", rawMonth = "", rawDay = "", , qualifier = ""] = match;
-  return Option.flatMap(cslYear(sign, rawYear), (year) =>
-    withMonth(year, rawMonth, rawDay, qualifier, rawYear.includes("X")),
-  );
+  return Option.flatMap(Str.match(EDTF_DATE)(text.trim()), (match) => {
+    const [, sign = "", rawYear = "", rawMonth = "", rawDay = "", , qualifier = ""] = match;
+    return Option.flatMap(cslYear(sign, rawYear), (year) =>
+      withMonth(year, rawMonth, rawDay, qualifier, rawYear.includes("X")),
+    );
+  });
 }
 
 /** A date point without a season; approximate when qualified or when digits were unspecified. */

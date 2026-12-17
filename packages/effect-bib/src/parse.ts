@@ -1323,10 +1323,8 @@ export const firstDecoded = (
 /** A {@link TagLine} reading the tag and the value from a pattern's first two groups. */
 const tagLineOf =
   (pattern: RegExp): TagLine =>
-  (line) => {
-    const match = pattern.exec(line);
-    return match === null ? Option.none() : Option.some([match[1] ?? "", match[2] ?? ""] as const);
-  };
+  (line) =>
+    Option.map(Str.match(pattern)(line), (match) => [match[1] ?? "", match[2] ?? ""] as const);
 
 /** A MEDLINE tag line: a tag of up to four characters, padded, then `- ` (`TI  - …`, `PMID- …`). */
 const medlineTag = tagLineOf(/^([A-Z][A-Z0-9]{0,3}) *- ?(.*)$/);
@@ -1355,10 +1353,10 @@ function medlineType(record: TaggedRecord): CslItemType {
  * (`Doe JA`, `van der Berg A`). Anything else is read as a display name.
  */
 function medlineShortName(value: string): Option.Option<CslName> {
-  const match = /^(.+?)\s+([A-Z]{1,4})$/.exec(value.trim());
-  return match === null
-    ? parsePersonName(value)
-    : readCslName({ family: match[1], given: match[2] });
+  return Option.match(Str.match(/^(.+?)\s+([A-Z]{1,4})$/)(value.trim()), {
+    onNone: () => parsePersonName(value),
+    onSome: (match) => readCslName({ family: match[1], given: match[2] }),
+  });
 }
 
 /** MEDLINE names: the full forms (`FAU` / `FED`, `Family, Given`) when present, else the short ones. */

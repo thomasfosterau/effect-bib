@@ -433,8 +433,9 @@ export function decodePmid(raw: string): Option.Option<Pmid> {
  * @since 0.1.0
  */
 export function decodePmcid(raw: string): Option.Option<Pmcid> {
-  const match = /^PMC(\d{1,9})$/i.exec(raw.trim().replace(/^pmcid:?\s*/i, ""));
-  return match === null ? Option.none() : Option.some(Pmcid.make(`PMC${match[1]}`));
+  return Option.map(Str.match(/^PMC(\d{1,9})$/i)(raw.trim().replace(/^pmcid:?\s*/i, "")), (match) =>
+    Pmcid.make(`PMC${match[1]}`),
+  );
 }
 
 // ── arXiv ─────────────────────────────────────────────────────────────

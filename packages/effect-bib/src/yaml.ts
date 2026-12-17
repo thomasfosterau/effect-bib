@@ -105,13 +105,13 @@ const KEY_LINE =
 
 /** A line's key and rest when it is a `key: value` line. */
 function keyLine(text: string): Option.Option<readonly [string, string]> {
-  const match = KEY_LINE.exec(text);
-  if (match === null) return Option.none();
-  const key = match[1];
-  return Option.map(
-    key.startsWith('"') || key.startsWith("'") ? quoted(key) : Option.some(key.trim()),
-    (name) => [name, match[2] ?? ""] as const,
-  );
+  return Option.flatMap(Str.match(KEY_LINE)(text), (match) => {
+    const key = match[1];
+    return Option.map(
+      key.startsWith('"') || key.startsWith("'") ? quoted(key) : Option.some(key.trim()),
+      (name) => [name, match[2] ?? ""] as const,
+    );
+  });
 }
 
 /** True for a sequence entry line (`-` or `- …`). */

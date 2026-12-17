@@ -187,9 +187,9 @@ function scripts(html: string): readonly Script[] {
   Arr.reduce(openTags(html, "script"), 0, (after, tag) => {
     if (tag.end <= after) return after;
     close.lastIndex = tag.end;
-    const end = close.exec(html);
-    if (end === null) return Number.POSITIVE_INFINITY;
-    found.push({ source: tag.source, body: html.slice(tag.end, end.index) });
+    const end = Option.fromNullishOr(close.exec(html));
+    if (Option.isNone(end)) return Number.POSITIVE_INFINITY;
+    found.push({ source: tag.source, body: html.slice(tag.end, end.value.index) });
     return close.lastIndex;
   });
   return found;
@@ -234,15 +234,18 @@ const has = (found: readonly Meta[], names: readonly string[]): boolean =>
 
 /** A date in its common web forms (`2004/03/14`, `2004-03-14`, `2004-03`, `2004`) as CSL `date-parts`, else as raw text. */
 function dateParts(value: string): Option.Option<Item> {
-  const match = /(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?/.exec(value);
-  if (match === null) return Option.map(sanitiseText(value), (raw) => ({ raw }));
-  const parts = [Number(match[1])];
-  if (match[2] !== undefined && Number(match[2]) >= 1 && Number(match[2]) <= 12) {
-    parts.push(Number(match[2]));
-    if (match[3] !== undefined && Number(match[3]) >= 1 && Number(match[3]) <= 31)
-      parts.push(Number(match[3]));
-  }
-  return Option.some({ "date-parts": [parts] });
+  return Option.match(Str.match(/(\d{4})(?:[-/.](\d{1,2})(?:[-/.](\d{1,2}))?)?/)(value), {
+    onNone: () => Option.map(sanitiseText(value), (raw) => ({ raw })),
+    onSome: (match) => {
+      const parts = [Number(match[1])];
+      if (match[2] !== undefined && Number(match[2]) >= 1 && Number(match[2]) <= 12) {
+        parts.push(Number(match[2]));
+        if (match[3] !== undefined && Number(match[3]) >= 1 && Number(match[3]) <= 31)
+          parts.push(Number(match[3]));
+      }
+      return Option.some({ "date-parts": [parts] });
+    },
+  });
 }
 
 /** A personal name in either order (`Family, Given` or `Given Family`) as a CSL name object. */

@@ -21,6 +21,7 @@ import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import type * as Types from "effect/Types";
 import { decodeArxiv, decodeIsbn, decodeIssn, decodePmcid, decodePmid } from "../identifiers.ts";
 import type { RawFields } from "../raw-fields.ts";
@@ -727,12 +728,15 @@ function readNote(reader: Reader): Option.Option<string> {
 
 /** A `howpublished` value that is a link: a `\url{…}` or a bare `http(s)` URL. */
 function howPublishedUrl(reader: Reader): Option.Option<string> {
-  return Option.flatMap(peek(reader, "howpublished"), (value) => {
-    const match = /^\s*(?:\\url\s*\{([^{}]*)\}|(https?:\/\/\S+))\s*$/.exec(value);
-    if (match === null) return Option.none();
-    MutableHashSet.add(reader.consumed, "howpublished");
-    return decodeVerbatim(reader, "howpublished")(match[1] ?? match[2]);
-  });
+  return Option.flatMap(peek(reader, "howpublished"), (value) =>
+    Option.flatMap(
+      Str.match(/^\s*(?:\\url\s*\{([^{}]*)\}|(https?:\/\/\S+))\s*$/)(value),
+      (match) => {
+        MutableHashSet.add(reader.consumed, "howpublished");
+        return decodeVerbatim(reader, "howpublished")(match[1] ?? match[2]);
+      },
+    ),
+  );
 }
 
 /** An `eprint` and how it maps: an arXiv id or a PubMed id. */
