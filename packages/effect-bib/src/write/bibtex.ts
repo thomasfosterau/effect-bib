@@ -222,12 +222,23 @@ function namesField(
   return Option.some({ name, value: others.join(" and ") });
 }
 
-/** A year padded to the four digits ISO 8601 writes. */
+/** A non-negative number zero-padded to `width` digits. */
 const pad = (value: number, width: number): string => value.toString().padStart(width, "0");
+
+/**
+ * A CSL year as ISO 8601 / EDTF writes it: astronomically numbered (CSL has
+ * no year 0, so a negative year `y` is `y + 1`: `-1` → `0000`, `-380` →
+ * `-0379`), with the sign outside the four-digit padding. The inverse of the
+ * reader's era-year mapping.
+ */
+const isoYear = (year: number): string => {
+  const astronomical = year < 0 ? year + 1 : year;
+  return `${astronomical < 0 ? "-" : ""}${pad(Math.abs(astronomical), 4)}`;
+};
 
 /** One `date-parts` entry as an ISO 8601 date. */
 const isoPoint = (parts: readonly number[]): string =>
-  [pad(parts[0], 4), ...parts.slice(1, 3).map((part) => pad(part, 2))].join("-");
+  [isoYear(parts[0]), ...parts.slice(1, 3).map((part) => pad(part, 2))].join("-");
 
 /** True for a season the EDTF month codes 21–24 can carry. */
 const isSeason = (season: CslDate["season"]): season is number =>
@@ -251,7 +262,7 @@ function edtf(date: CslDate): Option.Option<string> {
   const circa = date.circa === undefined || date.circa === false || date.circa === 0 ? "" : "~";
   const start =
     parts[0].length === 1 && isSeason(date.season)
-      ? `${pad(parts[0][0], 4)}-${20 + date.season}`
+      ? `${isoYear(parts[0][0])}-${20 + date.season}`
       : isoPoint(parts[0]);
   const end =
     parts.length > 1 && Arr.isReadonlyArrayNonEmpty(parts[1])
@@ -282,7 +293,7 @@ function issuedFields(writer: Writer): Field[] {
   if (!single) return Arr.fromOption(dateField("year", Option.some(issued)));
   const [year, month, day] = parts[0];
   return [
-    { name: "year", value: year.toString() },
+    { name: "year", value: year < 0 ? isoYear(year) : year.toString() },
     {
       name: "month",
       value: MONTH_MACROS[month - 1] ?? month.toString(),
