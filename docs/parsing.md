@@ -76,6 +76,20 @@ assert.strictEqual(
 assert.deepStrictEqual(outcomes[1].position, { offset: 108, line: 3, column: 1 });
 ```
 
+## Reading highlights
+
+**`parseKindleClippings(content, options?)`** reads a Kindle `My Clippings.txt` and **`parseReadwiseCsv(content, options?)`** a Readwise CSV export (which also carries Kobo's, Apple Books' and other readers' highlights) into `HighlightOutcome`s: `parsed` with a `Highlight` (the text, the reader's note, the book's title, authors and ASIN, the Kindle location or page, the date, colour and tags, each absent value an `Option`), or `skipped` with a reason (`bookmark`, `no-text`, `malformed`, and `too-large` / `truncated` as for records). A Kindle note is attached to the highlight it annotates, the one beside it in the same book whose location range holds it. The options bound the input, the entries, each highlight's text and its authors. To file a highlight under a stored book, score **`highlightMatchInput(highlight)`** against the records with `bestConfidentMatch`.
+
+```ts
+const [outcome] = parseKindleClippings(
+  "Sapiens (Harari, Yuval Noah)\n- Your Highlight on page 12 | Location 180-182\n\nCulture tends to argue…\n==========",
+);
+assert.deepStrictEqual(
+  outcome.outcome === "parsed" ? outcome.highlight.location : undefined,
+  Option.some({ start: 180, end: Option.some(182) }),
+);
+```
+
 ## Writing
 
 **`toBibtex(records, { dialect? }): string`** writes a `.bib` document, the inverse of `parseBibtex`. `dialect` is `"biblatex"` (the default: BibLaTeX's entry types and fields, ISO 8601 / EDTF `date`, UTF-8 text) or `"bibtex"` (the classic entry types, `year` / `month` / `day`, `journal`, `address`, and ASCII text with accent commands, `ö` → `{\"o}`). CSL markup becomes LaTeX (`<i>` → `\emph{…}`, a `nocase` span → a case-protecting `{…}` group), the specials are escaped, and the `tex.<field>` passthrough `parseBibtex` kept is written back. Each entry's key is the record's own `citation-key` (or string `id`), cleaned of characters a key cannot hold, else a generated `authorYEARword` key; a key already used gets a letter suffix (`darwin1859origin`, `darwin1859origina`). A record with a `volume-title` is written, in the BibLaTeX dialect, as a `maintitle` and a `title` (or, in a contained entry, a `maintitle` and a `booktitle`), the reader's mapping in reverse. What BibTeX cannot hold (ORCIDs, `categories`, the CSL variables with no BibLaTeX field) is left out.
