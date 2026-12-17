@@ -224,8 +224,14 @@ export interface ParseOptions extends RecordLimits {
   readonly bibtexMarkup?: boolean;
 }
 
-/** {@link ParseOptions} with every default applied. */
-interface Settings {
+/**
+ * {@link ParseOptions} with every default applied. Internal: shared with
+ * the `./xml` entry, not exported from the package.
+ *
+ * @category internal
+ * @since 0.3.0
+ */
+export interface Settings {
   readonly lenient: boolean;
   readonly maxRecords: number;
   readonly maxInputLength: number;
@@ -234,8 +240,13 @@ interface Settings {
   readonly cslMarkup: boolean;
 }
 
-/** Applies the defaults to a caller's options. */
-function settings(options: ParseOptions): Settings {
+/**
+ * Applies the defaults to a caller's options.
+ *
+ * @category internal
+ * @since 0.3.0
+ */
+export function settings(options: ParseOptions): Settings {
   return {
     lenient: options.mode === "lenient",
     maxRecords: limitOr(Option.fromUndefinedOr(options.maxRecords), MAX_RECORDS),
@@ -393,8 +404,15 @@ type ParserStringVar =
  * as `no-identifier`. The item type is taken verbatim when the format
  * supplies one, else inferred from the identifier (ISBN → book, DOI →
  * article-journal, neither → document).
+ *
+ * @category internal
+ * @since 0.3.0
  */
-function toOutcome(fields: RawFields, source: ProvenanceSource, config: Settings): ParseOutcome {
+export function toOutcome(
+  fields: RawFields,
+  source: ProvenanceSource,
+  config: Settings,
+): ParseOutcome {
   const title = sanitiseTitle(fields.title, fields.subtitle, config.maxFieldLength);
   if (Option.isNone(title) && !config.lenient) return { outcome: "skipped", reason: "no-title" };
   const year = Option.flatMap(fields.year, sanitiseYear);
@@ -1094,8 +1112,11 @@ function risSerials(record: RisRecord): RisSerials {
 /**
  * Structures RIS names: `Last, First, Suffix` (the suffix is the text after
  * a second comma), else as a display-form name; bounded and empties dropped.
+ *
+ * @category internal
+ * @since 0.3.0
  */
-function risNames(raw: readonly string[], maxAuthors: number): CslName[] {
+export function risNames(raw: readonly string[], maxAuthors: number): CslName[] {
   return Arr.filterMap(raw, (value): Result.Result<CslName, void> => {
     const parts = value.split(",");
     return Result.fromOption(
@@ -1259,8 +1280,13 @@ function parseTagged(
   });
 }
 
-/** The first value of `values` that `decode` accepts. */
-const firstDecoded = (
+/**
+ * The first value of `values` that `decode` accepts.
+ *
+ * @category internal
+ * @since 0.3.0
+ */
+export const firstDecoded = (
   values: readonly string[],
   decode: (value: string) => Option.Option<unknown>,
 ): Option.Option<string> => Arr.findFirst(values, (value) => Option.isSome(decode(value)));
@@ -1394,8 +1420,13 @@ export function parseMedline(content: string, options: ParseOptions = {}): Parse
 /** A Refer tag line: `%` and one character (`%A`, `%0`, `%@`), a space, the value. */
 const referTag = tagLineOf(/^%(\S)(?: (.*))?$/);
 
-/** EndNote's `%0` reference types → CSL item types. */
-const REFER_TYPES = HashMap.fromIterable<string, CslItemType>([
+/**
+ * EndNote's reference types (Refer's `%0`, EndNote XML's `ref-type`) → CSL item types.
+ *
+ * @category internal
+ * @since 0.3.0
+ */
+export const REFER_TYPES = HashMap.fromIterable<string, CslItemType>([
   ["journal article", "article-journal"],
   ["magazine article", "article-magazine"],
   ["newspaper article", "article-newspaper"],

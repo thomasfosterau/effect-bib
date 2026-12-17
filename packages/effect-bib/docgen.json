@@ -6,6 +6,7 @@
     "src/index.ts",
     "src/record/index.ts",
     "src/sources/index.ts",
+    "src/xml/index.ts",
     "src/render/index.ts",
     "src/write/index.ts"
   ],

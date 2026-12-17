@@ -67,6 +67,12 @@ import {
   fromCslJson as recordEntryFromCslJson,
   type Isbn as RecordEntryIsbn,
 } from "@thomasfosterau/effect-bib/record";
+import {
+  detectXmlFormat,
+  parseEndnoteXml,
+  parseMods,
+  type XmlImportFormat,
+} from "@thomasfosterau/effect-bib/xml";
 
 /** A compile-time assertion: `T` must be exactly `true`. */
 type Assert<T extends true> = T;
@@ -110,6 +116,9 @@ export const markup: RichText = parseCslMarkup("<i>Sapiens</i>");
 // ── parse ─────────────────────────────────────────────────────────────────
 
 export const outcomes: ParseOutcome[] = parseBibliographicFile("", "bibtex");
+export const endnote = parseEndnoteXml("", { mode: "lenient" });
+export const mods = parseMods("");
+export const xmlFormat: Option.Option<XmlImportFormat> = detectXmlFormat("");
 export const lenient: ParseOutcome[] = parseBibliographicFile("", "bibtex", {
   mode: "lenient",
   maxRecords: 10_000,
@@ -221,5 +230,9 @@ export type Checks = [
     OptionalSlot<BiblioLookupOptions, "resolveAddresses", ResolveAddresses>
   >,
   /** _resolverCannotFail */ Assert<Equals<Effect.Error<ReturnType<ResolveAddresses>>, never>>,
+  /** _xmlParsersNeverFail */ Assert<Equals<Effect.Error<typeof endnote>, never>>,
+  /** _xmlParsersNeedNothing */ Assert<Equals<Effect.Services<typeof mods>, never>>,
+  /** _xmlParsersYieldOutcomes */ Assert<Equals<Effect.Success<typeof mods>, ParseOutcome[]>>,
+  /** _xmlFormats */ Assert<Equals<XmlImportFormat, "endnote-xml" | "mods">>,
   /** _recoveredNeverFails */ Assert<Equals<Effect.Error<typeof recovered>, never>>,
 ];

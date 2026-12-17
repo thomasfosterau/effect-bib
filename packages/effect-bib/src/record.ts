@@ -300,6 +300,8 @@ export const ProvenanceSource = Schema.Literals([
   "html",
   "medline",
   "refer",
+  "endnote-xml",
+  "mods",
   "manual",
 ]);
 /**
