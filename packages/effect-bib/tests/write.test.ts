@@ -340,6 +340,30 @@ describe("toBibtex", () => {
     );
   });
 
+  it("writes era years astronomically, so they read back unchanged", () => {
+    const dates = [
+      { "date-parts": [[-1]] },
+      { "date-parts": [[-44, 3, 15]] },
+      { "date-parts": [[-380]] },
+      { "date-parts": [[-500], [-400]] },
+      { "date-parts": [[-1000]], season: 3 },
+      { "date-parts": [[2015, 3, 14]] },
+    ];
+    const written = dates.map((issued) => fromCslJson({ type: "book", title: "T", issued }));
+    expect(toBibtex(written).match(/date = \{[^}]*\}/g)).toEqual(
+      ["0000", "-0043-03-15", "-0379", "-0499/-0399", "-0999-23", "2015-03-14"].map(
+        (value) => `date = {${value}}`,
+      ),
+    );
+    const readBack = (dialect: "biblatex" | "bibtex") =>
+      records(parseBibtex(toBibtex(written, { dialect }), { mode: "lenient" })).map(
+        (record) => record.issued,
+      );
+    const issued = written.map((record) => record.issued);
+    expect(readBack("biblatex")).toEqual(issued);
+    expect(readBack("bibtex")).toEqual(issued);
+  });
+
   it("writes a type with no entry type of its own as @misc", () => {
     const bib = toBibtex([fromCslJson({ type: "article", title: "A preprint" })]);
     expect(bib.split("\n")[0]).toBe("@misc{preprint,");
