@@ -97,16 +97,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 function vendoredBibtex(): Array<{ readonly name: string; readonly source: string }> {
   const fixtures = path.join(here, "fixtures", "bibtex");
   return ["biber", "better-bibtex"].flatMap((corpus) =>
-    fs
-      .readdirSync(path.join(fixtures, corpus))
-      .filter((file) => file.endsWith(".bib"))
-      .sort()
-      .map((file) => ({
-        name: `${corpus}/${file}`,
-        source: fs.readFileSync(path.join(fixtures, corpus, file), "utf8"),
-      })),
+    Arr.sort(
+      fs.readdirSync(path.join(fixtures, corpus)).filter((file) => file.endsWith(".bib")),
+      Order.String,
+    ).map((file) => ({
+      name: `${corpus}/${file}`,
+      source: fs.readFileSync(path.join(fixtures, corpus, file), "utf8"),
+    })),
   );
 }
+
+/** Outcomes sorted by source position: a crossref child may be emitted out of document order. */
+const byPosition = (outcomes: readonly ParseOutcome[]): readonly ParseOutcome[] =>
+  Arr.sortWith(outcomes, (outcome) => outcome.position?.offset ?? 0, Order.Number);
 
 describe("parseBibliographicStream", () => {
   it.effect.each([
@@ -332,11 +335,6 @@ describe("parseBibliographicStream", () => {
       Effect.gen(function* () {
         const files = vendoredBibtex();
         expect(files.length).toBeGreaterThan(100);
-        // A crossref/xdata child whose parent comes later is emitted once the
-        // parent has come, out of document order, so outcomes are compared
-        // sorted by position rather than in emission order.
-        const byPosition = (outcomes: readonly ParseOutcome[]) =>
-          Arr.sortWith(outcomes, (outcome) => outcome.position?.offset ?? 0, Order.Number);
         yield* Effect.forEach(
           files,
           (file) =>
