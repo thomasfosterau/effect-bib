@@ -401,6 +401,33 @@ describe("toRis", () => {
     );
   });
 
+  it("writes era years astronomically, so they read back unchanged", () => {
+    const dates = [
+      { "date-parts": [[-1]] },
+      { "date-parts": [[-44, 3, 15]] },
+      { "date-parts": [[-380]] },
+      { "date-parts": [[2015, 3, 14]] },
+    ];
+    const written = dates.map((issued) => fromCslJson({ type: "book", title: "T", issued }));
+    const ris = toRis(written);
+    expect(ris.match(/PY  - [^\r]+/g)).toEqual([
+      "PY  - 0000",
+      "PY  - -0043",
+      "PY  - -0379",
+      "PY  - 2015",
+    ]);
+    expect(ris.match(/DA  - [^\r]+/g)).toEqual([
+      "DA  - 0000///",
+      "DA  - -0043/03/15/",
+      "DA  - -0379///",
+      "DA  - 2015/03/14/",
+    ]);
+    const readBack = records(parseRis(ris, { mode: "lenient" })).map(
+      (record) => record.issued?.["date-parts"]?.[0]?.[0],
+    );
+    expect(readBack).toEqual(written.map((record) => record.issued?.["date-parts"]?.[0]?.[0]));
+  });
+
   it("round-trips the fields parseRis reads", () => {
     const keys = [
       "id",

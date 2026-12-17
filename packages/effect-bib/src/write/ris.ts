@@ -66,6 +66,20 @@ const names = (name: string, list: Option.Option<readonly CslName[]>): Option.Op
     tag(name, Option.some(risName(entry))),
   );
 
+/** A non-negative number zero-padded to `width` digits. */
+const pad = (value: number, width: number): string => value.toString().padStart(width, "0");
+
+/**
+ * A CSL year as RIS writes it: astronomically numbered (CSL has no year 0,
+ * so a negative year `y` is `y + 1`: `-1` → `0000`, `-44` → `-0043`), with
+ * the sign outside the four-digit padding. The inverse of the reader's
+ * era-year mapping.
+ */
+const astroYear = (year: number): string => {
+  const astronomical = year < 0 ? year + 1 : year;
+  return `${astronomical < 0 ? "-" : ""}${pad(Math.abs(astronomical), 4)}`;
+};
+
 /** A date as RIS's `YYYY/MM/DD/` (with the parts it has), or its literal or raw text. */
 function risDate(date: CslDate): Option.Option<string> {
   const parts = date["date-parts"]?.[0] ?? [];
@@ -75,7 +89,7 @@ function risDate(date: CslDate): Option.Option<string> {
       onNone: () => "",
       onSome: (value) => value.toString().padStart(2, "0"),
     });
-  return Option.some(`${parts[0].toString().padStart(4, "0")}/${two(1)}/${two(2)}/`);
+  return Option.some(`${astroYear(parts[0])}/${two(1)}/${two(2)}/`);
 }
 
 /** The first and last page of a CSL `page` range. */
@@ -90,7 +104,7 @@ function writeRecord(record: BiblioRecord): string {
   const { isbn, issn, doi } = record.identifiers;
   const year = Option.flatMap(
     Option.fromUndefinedOr(record.issued?.["date-parts"]?.[0]?.[0]),
-    (value) => Option.some(value.toString()),
+    (value) => Option.some(astroYear(value)),
   );
   const lines = Arr.getSomes([
     tag("TY", Option.some(Option.getOrElse(HashMap.get(RIS_TYPES, record.type), () => "GEN"))),
