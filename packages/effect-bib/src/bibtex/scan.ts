@@ -126,9 +126,11 @@ const entryKind = Parser.map(Token.takeTill("{("), (kind) => kind.trim().toLower
 /** An entry's opening delimiter. */
 const opening = Parser.alt(Token.literal("{"), Token.literal("("));
 
-/** `@comment` and `@preamble` heads, whose bodies are scanned as text. */
-const isTextBlockKind = (kind: string): boolean =>
-  kind === "comment" || kind === "preamble" || kind === "";
+/** `@comment` heads, whose bodies are scanned as text for entries inside. */
+const isTextBlockKind = (kind: string): boolean => kind === "comment" || kind === "";
+
+/** `@preamble` heads, whose bodies are LaTeX code consumed whole, not scanned for entries. */
+const isPreambleKind = (kind: string): boolean => kind === "preamble";
 
 /** An entry head: skips to the next `@` and reads its type up to the `{` or `(`. */
 const entryHead = Parser.preceded(Parser.seq(Token.takeUntil("@"), Token.literal("@")), entryKind);
@@ -140,9 +142,15 @@ interface RawBlock {
   readonly offset: number;
 }
 
-/** A text block's head steps past its `{` only: its body is scanned as text. */
+/** A `@comment` block's head steps past its `{` only: its body is scanned as text. */
 const textBlockStep = Parser.as(
   Parser.zipLeft(Parser.filter(entryHead, isTextBlockKind), opening),
+  Option.none<RawBlock>(),
+);
+
+/** A `@preamble` block: its head and balanced body, both consumed and discarded. */
+const preambleStep = Parser.as(
+  Parser.zipLeft(Parser.filter(entryHead, isPreambleKind), Parser.alt(braced, parenthesised)),
   Option.none<RawBlock>(),
 );
 
@@ -177,7 +185,7 @@ interface BlockScan {
  */
 const bibtexBlocks = (keep: number) =>
   Compiler.closure(
-    Parser.fold(Parser.alt(textBlockStep, blockStep), {
+    Parser.fold(Parser.alt(textBlockStep, preambleStep, blockStep), {
       init: (): BlockScan => ({ blocks: [], entries: 0 }),
       f: (scan, step) => {
         if (Option.isNone(step)) return scan;

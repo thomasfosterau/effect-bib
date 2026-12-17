@@ -7,6 +7,9 @@
  * @module tests/unit/biblio-streaming
  */
 
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
 import { it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Duration from "effect/Duration";
@@ -87,6 +90,23 @@ const randomCuts = (length: number, count: number, seed: number): number[] =>
       ? Option.some([1 + (next % (length - 1)), { n: n + 1, state: next }] as const)
       : Option.none();
   });
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+
+/** The `.bib` files of the vendored BibTeX corpora (biber and Better BibTeX). */
+function vendoredBibtex(): Array<{ readonly name: string; readonly source: string }> {
+  const fixtures = path.join(here, "fixtures", "bibtex");
+  return ["biber", "better-bibtex"].flatMap((corpus) =>
+    fs
+      .readdirSync(path.join(fixtures, corpus))
+      .filter((file) => file.endsWith(".bib"))
+      .sort()
+      .map((file) => ({
+        name: `${corpus}/${file}`,
+        source: fs.readFileSync(path.join(fixtures, corpus, file), "utf8"),
+      })),
+  );
+}
 
 describe("parseBibliographicStream", () => {
   it.effect.each([
@@ -304,6 +324,59 @@ describe("parseBibliographicStream", () => {
       );
       expect(exit).toEqual(Exit.fail("read error"));
     }),
+  );
+
+  it.effect(
+    "yields the whole-file outcomes over the vendored BibTeX corpus, positions included",
+    () =>
+      Effect.gen(function* () {
+        const files = vendoredBibtex();
+        expect(files.length).toBeGreaterThan(100);
+        // A crossref/xdata child whose parent comes later is emitted once the
+        // parent has come, out of document order, so outcomes are compared
+        // sorted by position rather than in emission order.
+        const byPosition = (outcomes: readonly ParseOutcome[]) =>
+          Arr.sortWith(outcomes, (outcome) => outcome.position?.offset ?? 0, Order.Number);
+        yield* Effect.forEach(
+          files,
+          (file) =>
+            Effect.gen(function* () {
+              const whole = byPosition(
+                parseBibliographicFile(file.source, "bibtex", { mode: "lenient" }),
+              );
+              const sizes = [1, 7, 64, 4096, file.source.length];
+              const results = yield* Effect.forEach(
+                sizes,
+                (size) => streamed(file.source, size, "bibtex", { mode: "lenient" }),
+                { concurrency: "unbounded" },
+              );
+              Arr.forEach(results, (result, index) => {
+                expect(byPosition(result), `${file.name}: chunks of ${sizes[index]}`).toEqual(
+                  whole,
+                );
+              });
+              // And at random cut points, seeded so a failure reproduces.
+              const random = yield* Effect.forEach(
+                [1, 2, 3],
+                (seed) =>
+                  Stream.runCollect(
+                    parseBibliographicStream(
+                      cutAt(file.source, randomCuts(file.source.length, 12, seed)),
+                      "bibtex",
+                      { mode: "lenient" },
+                    ),
+                  ),
+                { concurrency: "unbounded" },
+              );
+              Arr.forEach(random, (result, index) => {
+                expect(byPosition(result), `${file.name}: random cuts seed ${index + 1}`).toEqual(
+                  whole,
+                );
+              });
+            }),
+          { concurrency: 4 },
+        );
+      }),
   );
 });
 
