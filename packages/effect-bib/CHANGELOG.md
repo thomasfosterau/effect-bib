@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-bib
 
+## 0.2.2
+
+### Patch Changes
+
+- [#252](https://github.com/thomasfosterau/effect-bib/pull/252) [`9f81c5f`](https://github.com/thomasfosterau/effect-bib/commit/9f81c5f27eb767e8a93b34d91dfe1a1a5e59754b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `toBibtex` writes BC (negative CSL) years as ISO 8601 / EDTF astronomical years with the sign outside the padding (`-1` → `0000`, `-44` → `-0043`, `-380` → `-0379`), so `parseBibtex` reads them back unchanged instead of a year earlier or as a literal.
+
 ## 0.2.1
 
 ### Patch Changes
