@@ -420,7 +420,9 @@ export function toOutcome(
 ): ParseOutcome {
   const title = sanitiseTitle(fields.title, fields.subtitle, config.maxFieldLength);
   if (Option.isNone(title) && !config.lenient) return { outcome: "skipped", reason: "no-title" };
-  const year = Option.flatMap(fields.year, sanitiseYear);
+  const year = Option.flatMap(fields.year, (value) =>
+    P.isNumber(value) && value < 0 ? Option.some(value) : sanitiseYear(value),
+  );
   const identifiers = assembleIdentifiers(fields);
   if (identifiers.isbn === undefined && identifiers.doi === undefined && !config.lenient) {
     return { outcome: "skipped", reason: "no-identifier" };
@@ -1097,11 +1099,20 @@ function risType(ty: Option.Option<string>): CslItemType {
   );
 }
 
-/** Extracts a 4-digit year from an RIS date value (`2015`, `2015/01/01/`, …). */
-function risYear(value: Option.Option<string>): Option.Option<string> {
+/**
+ * Extracts a year from an RIS date value (`2015`, `2015/01/01/`, `-0043/03/15/`, …).
+ * An astronomical year (`0000` is 1 BC, `-0043` is 44 BC) is converted to the
+ * CSL year (CSL has no year 0, so astronomical `y <= 0` is `y - 1` in CSL).
+ * Returns the CSL year as a number.
+ */
+function risYear(value: Option.Option<string>): Option.Option<number> {
   if (Option.isNone(value)) return Option.none();
-  const match = value.value.match(/(\d{4})/);
-  return match ? Option.some(match[1]) : Option.none();
+  const match = value.value.match(/^(-?)(\d{4})/);
+  if (match === null) return Option.none();
+  const [, sign, digits] = match;
+  const astronomical = Number(digits);
+  if (sign === "-" || astronomical === 0) return Option.some(-astronomical - 1);
+  return sanitiseYear(astronomical);
 }
 
 /** Builds a CSL `page` range from RIS `SP` / `EP` tags. */
