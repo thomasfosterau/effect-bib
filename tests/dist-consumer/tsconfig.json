@@ -13,7 +13,8 @@
     "paths": {
       "@thomasfosterau/effect-bib": ["../../packages/effect-bib/dist/index.d.ts"],
       "@thomasfosterau/effect-bib/record": ["../../packages/effect-bib/dist/record/index.d.ts"],
-      "@thomasfosterau/effect-bib/sources": ["../../packages/effect-bib/dist/sources/index.d.ts"]
+      "@thomasfosterau/effect-bib/sources": ["../../packages/effect-bib/dist/sources/index.d.ts"],
+      "@thomasfosterau/effect-bib/xml": ["../../packages/effect-bib/dist/xml/index.d.ts"]
     }
   },
   "include": ["src"]

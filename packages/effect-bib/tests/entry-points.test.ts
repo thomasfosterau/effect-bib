@@ -1,8 +1,8 @@
 /**
  * Walks the real import graphs (source and built) to prove the entry-point
- * split: `.` reaches only `effect` and effect-parse, never `sources/` or an
- * `effect` platform module (`fixtures/forbidden-effect-modules.mjs`);
- * `./record` reaches only `effect`.
+ * split: `.` reaches only `effect` and effect-parse, never `sources/`, `xml/`
+ * or an `effect` platform module (`fixtures/forbidden-effect-modules.mjs`);
+ * `./record` reaches only `effect`; `./xml` adds only `effect/encoding/Xml`.
  */
 
 import { spawnSync } from "node:child_process";
@@ -160,8 +160,10 @@ describe("root entry point", () => {
     expect(nonEffect(graph)).toEqual([]);
   });
 
-  it("reaches no `sources/` module", () => {
-    expect(root.modules.filter((module) => module.startsWith("sources/"))).toEqual([]);
+  it("reaches no `sources/` or `xml/` module", () => {
+    expect(
+      root.modules.filter((module) => module.startsWith("sources/") || module.startsWith("xml/")),
+    ).toEqual([]);
   });
 
   /**
@@ -250,6 +252,32 @@ describe("sources entry point", () => {
   });
 });
 
+describe("xml entry point", () => {
+  const xml = graphFrom(path.join(SRC, "xml", "index.ts"), SRC);
+
+  // The control for the root's guard on `effect/encoding/Xml`, and the reason
+  // this entry exists.
+  it("reaches effect/encoding/Xml and no other formerly-unstable surface", () => {
+    expect(sorted(Arr.map(unstable(xml), (line) => line.split(" ")[0]))).toEqual([
+      "effect/encoding/Xml",
+    ]);
+  });
+
+  it("reaches no `sources/` module", () => {
+    expect(xml.modules.filter((module) => module.startsWith("sources/"))).toEqual([]);
+  });
+
+  it("exports the XML parsers and the format detector", async () => {
+    const entry = await import("@thomasfosterau/effect-bib/xml");
+    expect(sorted(R.keys(entry))).toEqual([
+      "detectXmlFormat",
+      "parseBibliographicXml",
+      "parseEndnoteXml",
+      "parseMods",
+    ]);
+  });
+});
+
 describe("package exports map", () => {
   // The two exports maps stay raw, so `toEqual` below sees every condition
   // in them rather than only the ones a schema would keep.
@@ -265,19 +293,21 @@ describe("package exports map", () => {
     ),
   )(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-  it("points the workspace entries at the three source barrels", () => {
+  it("points the workspace entries at the four source barrels", () => {
     expect(manifest.exports).toEqual({
       ".": "./src/index.ts",
       "./record": "./src/record/index.ts",
       "./sources": "./src/sources/index.ts",
+      "./xml": "./src/xml/index.ts",
     });
   });
 
-  it("publishes the same three subpaths from dist/", () => {
+  it("publishes the same four subpaths from dist/", () => {
     expect(manifest.publishConfig.exports).toEqual({
       ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
       "./record": { types: "./dist/record/index.d.ts", default: "./dist/record/index.js" },
       "./sources": { types: "./dist/sources/index.d.ts", default: "./dist/sources/index.js" },
+      "./xml": { types: "./dist/xml/index.d.ts", default: "./dist/xml/index.js" },
     });
   });
 
@@ -340,6 +370,8 @@ describe("built artifact", () => {
         "record/index.d.ts",
         "sources/index.js",
         "sources/index.d.ts",
+        "xml/index.js",
+        "xml/index.d.ts",
       ],
       (file) => !fs.existsSync(path.join(DIST, file)),
     );

@@ -41,7 +41,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./record": "./src/record/index.ts",
-    "./sources": "./src/sources/index.ts"
+    "./sources": "./src/sources/index.ts",
+    "./xml": "./src/xml/index.ts"
   },
   "publishConfig": {
     "exports": {
@@ -56,6 +57,10 @@
       "./sources": {
         "types": "./dist/sources/index.d.ts",
         "default": "./dist/sources/index.js"
+      },
+      "./xml": {
+        "types": "./dist/xml/index.d.ts",
+        "default": "./dist/xml/index.js"
       }
     },
     "access": "public"
