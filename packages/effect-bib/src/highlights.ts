@@ -245,21 +245,21 @@ const kindleDate = (meta: string): Option.Option<string> =>
 
 /** A location range; an abbreviated end (`1234-36`) takes the start's leading digits. */
 function kindleLocation(meta: string): Option.Option<HighlightRange<number>> {
-  const match = /\b(?:location|loc\.?)\s*(\d+)(?:\s*-\s*(\d+))?/i.exec(meta);
-  if (match === null) return Option.none();
-  const start = match[1];
-  const end = Option.map(Option.fromUndefinedOr(match[2]), (tail) =>
-    Number(tail.length < start.length ? start.slice(0, start.length - tail.length) + tail : tail),
-  );
-  return Option.some({ start: Number(start), end });
+  return Option.map(Str.match(/\b(?:location|loc\.?)\s*(\d+)(?:\s*-\s*(\d+))?/i)(meta), (match) => {
+    const start = match[1];
+    const end = Option.map(Option.fromUndefinedOr(match[2]), (tail) =>
+      Number(tail.length < start.length ? start.slice(0, start.length - tail.length) + tail : tail),
+    );
+    return { start: Number(start), end };
+  });
 }
 
 /** A page range, arabic or roman. */
 function kindlePage(meta: string): Option.Option<HighlightRange<string>> {
-  const match = /\bpage\s+([0-9]+|[ivxlcdm]+)(?:\s*-\s*([0-9]+|[ivxlcdm]+))?/i.exec(meta);
-  return match === null
-    ? Option.none()
-    : Option.some({ start: match[1], end: Option.fromUndefinedOr(match[2]) });
+  return Option.map(
+    Str.match(/\bpage\s+([0-9]+|[ivxlcdm]+)(?:\s*-\s*([0-9]+|[ivxlcdm]+))?/i)(meta),
+    (match) => ({ start: match[1], end: Option.fromUndefinedOr(match[2]) }),
+  );
 }
 
 /** The title line: the title, then the authors in the last parentheses. */
@@ -267,10 +267,13 @@ function kindleBook(
   line: string,
   bounds: Bounds,
 ): { readonly title: Option.Option<string>; readonly authors: CslName[] } {
-  const match = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(line);
-  return match === null
-    ? { title: sanitiseText(line), authors: [] }
-    : { title: sanitiseText(match[1]), authors: authorsOf(match[2], bounds.maxAuthors) };
+  return Option.match(Str.match(/^(.*?)\s*\(([^()]*)\)\s*$/)(line), {
+    onNone: () => ({ title: sanitiseText(line), authors: [] }),
+    onSome: (match) => ({
+      title: sanitiseText(match[1]),
+      authors: authorsOf(match[2], bounds.maxAuthors),
+    }),
+  });
 }
 
 /** Reads one Kindle entry: the title line, the `- Your …` line, a blank line, the text. */

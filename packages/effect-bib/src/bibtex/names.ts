@@ -16,6 +16,7 @@ import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Str from "effect/String";
 import { type CslName, MAX_AUTHORS, readCslName } from "../record.ts";
 import { decodeLatex } from "./latex.ts";
 import { braced } from "./scan.ts";
@@ -148,10 +149,13 @@ function parseExtendedName(
   const parts = Arr.filterMap(
     splitOn(nameTokens, (token) => token === ","),
     (words): Result.Result<readonly [string, string], void> => {
-      const match = EXTENDED_PART.exec(words.join(" "));
-      return match === null
-        ? Result.failVoid
-        : Result.succeed([(match[1] ?? "").toLowerCase(), match[2] ?? ""] as const);
+      return Result.fromOption(
+        Option.map(
+          Str.match(EXTENDED_PART)(words.join(" ")),
+          (match) => [(match[1] ?? "").toLowerCase(), match[2] ?? ""] as const,
+        ),
+        () => undefined,
+      );
     },
   );
   const value = (key: string): string =>
