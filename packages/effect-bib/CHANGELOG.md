@@ -1,5 +1,21 @@
 # @thomasfosterau/effect-bib
 
+## 0.3.0
+
+### Minor Changes
+
+- [#262](https://github.com/thomasfosterau/effect-bib/pull/262) [`a84f3f6`](https://github.com/thomasfosterau/effect-bib/commit/a84f3f60a647300d268e2755bd00603251396443) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Read reading highlights: `parseKindleClippings` reads a Kindle `My Clippings.txt` and `parseReadwiseCsv` a Readwise CSV export into `HighlightOutcome`s, each `Highlight` carrying its text, note, book, location or page and date, with Kindle notes attached to the highlight they annotate. `highlightMatchInput` gives a highlight's book as a `MatchInput`, to file it under a stored record.
+
+- [#260](https://github.com/thomasfosterau/effect-bib/pull/260) [`3b158b5`](https://github.com/thomasfosterau/effect-bib/commit/3b158b55ca1a94659227234705733177efa4c29b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add EndNote XML and MODS import in a new `./xml` entry point: `parseEndnoteXml`, `parseMods`, `parseBibliographicXml` and `detectXmlFormat`. Each returns an `Effect` of the root entry's `ParseOutcome`s that never fails; a document that is not well-formed, or that uses an entity reference (which is never expanded), keeps the records before the fault and ends with one `malformed` outcome. Records are stamped with the new `provenance.source` values `"endnote-xml"` and `"mods"`.
+
+  The parsers read with `effect/encoding/Xml`, which is experimental, so the root entry stays free of it and the `effect` peer floor rises to `^4.0.6`, the release that added it.
+
+### Patch Changes
+
+- [#267](https://github.com/thomasfosterau/effect-bib/pull/267) [`14a5371`](https://github.com/thomasfosterau/effect-bib/commit/14a537100516ed0aba41dfb2101ee731022ab5bd) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Fix the BibTeX scanner reading `\@`-escaped commands inside a `@preamble` body as entries: `@preamble` blocks are now consumed whole (their bodies are LaTeX code, not BibTeX), while `@comment` bodies are still scanned for entries inside, as before. Previously `@preamble{"…\@ifundefined{url}…"}` produced spurious `url` and `bibcyr` entries.
+
+- [#264](https://github.com/thomasfosterau/effect-bib/pull/264) [`b97c01b`](https://github.com/thomasfosterau/effect-bib/commit/b97c01bb55168d6e47b6695a7cd339c1df37f382) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Fix the RIS writer emitting BC (negative) years malformed: `risDate` padded a negative year with `padStart(4, "0")`, producing `0-44/03/15/` for 44 BC. Years now write astronomically numbered, as the BibTeX writer does (CSL `-44` → `-0043`), with the sign outside the four-digit padding, in both `PY` and `DA`. The RIS reader converts astronomical years back to CSL years, so `parseRis(toRis(records))` keeps era years.
+
 ## 0.2.2
 
 ### Patch Changes
