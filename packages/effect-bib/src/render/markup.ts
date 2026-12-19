@@ -112,9 +112,10 @@ export function parseCslMarkup(value: string): RichText {
   const root: Frame = { tag: "NoCase", element: "", opened: "", children: [] };
   const stack: Frame[] = [root];
   const end = Arr.reduce(Arr.fromIterable(value.matchAll(TAG)), 0, (from, match) => {
-    const [whole, slash, element, attributes] = match;
+    const [whole = "", slash = "", element = "", attributes = ""] = match;
     const at = match.index;
     const top = stack[stack.length - 1];
+    if (top === undefined) return from;
     appendText(top.children, value.slice(from, at));
     if (Str.isEmpty(slash)) {
       const tag = openTag(element, attributes);
@@ -123,10 +124,11 @@ export function parseCslMarkup(value: string): RichText {
       } else appendText(top.children, whole);
     } else if (stack.length > 1 && top.element === element && Str.isEmpty(attributes.trim())) {
       closeFrame(stack, true);
-    } else appendText(stack[stack.length - 1].children, whole);
+    } else appendText(top.children, whole);
     return at + whole.length;
   });
-  appendText(stack[stack.length - 1].children, value.slice(end));
+  const top = stack[stack.length - 1];
+  if (top !== undefined) appendText(top.children, value.slice(end));
   // Unclosed spans, innermost first, fold back into literal text.
   Arr.forEach(stack.slice(1), () => closeFrame(stack, false));
   return root.children;

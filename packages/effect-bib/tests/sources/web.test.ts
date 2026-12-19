@@ -206,7 +206,7 @@ describe("BiblioLookup.byUrl", () => {
     ["an .internal name", "http://metadata.google.internal/computeMetadata/v1/"],
     ["a .home.arpa name", "http://router.home.arpa/"],
     ["a single-label host", "http://intranet/"],
-  ])("refuses %s with RefusedUrl before any request", ([, url]) =>
+  ] as const)("refuses %s with RefusedUrl before any request", ([, url]) =>
     Effect.gen(function* () {
       const { layer, urls } = stubRouter({});
       const failure = yield* Effect.flip(byUrl(layer, url));
@@ -258,7 +258,7 @@ describe("BiblioLookup.byUrl", () => {
     ["a non-default port", "https://example.com:8443/"],
     ["the file scheme", "file:///etc/passwd"],
     ["an unparseable location", "https://[bad"],
-  ])("refuses a redirect to %s with LookupFailed", ([, location]) =>
+  ] as const)("refuses a redirect to %s with LookupFailed", ([, location]) =>
     Effect.gen(function* () {
       const { layer, urls } = stubRouter({ [START]: redirect(location) });
       const failure = yield* Effect.flip(byUrl(layer, START));

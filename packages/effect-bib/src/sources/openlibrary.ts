@@ -120,9 +120,10 @@ const decodeString = Schema.decodeUnknownOption(Schema.String);
 
 /** Extracts a {@link CslDate} carrying just the year from a free-text `publish_date` like "Jan 2003". */
 function dateFromPublishDate(value: string): Option.Option<CslDate> {
-  const match = value.match(/(\d{4})/);
-  const year = match ? sanitiseYear(match[1]) : Option.none<number>();
-  return Option.isNone(year) ? Option.none() : Option.some(dateFromYear(year.value));
+  const year = Option.flatMap(Option.fromNullishOr(value.match(/(\d{4})/)), (match) =>
+    Option.flatMap(Option.fromUndefinedOr(match[1]), sanitiseYear),
+  );
+  return Option.map(year, dateFromYear);
 }
 
 /** Picks the first checksum-valid ISBN literal echoed by the upstream 13/10 arrays, else the requested one. */

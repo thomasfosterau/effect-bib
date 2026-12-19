@@ -370,9 +370,9 @@ const documentOptions = (options: ParseOptions, document: string): ParseOptions 
 
 /** An entry's key (the text between its delimiter and the first comma), lower-cased. */
 const entryKey = (text: string): Option.Option<string> =>
-  Option.map(
+  Option.flatMap(
     Option.fromNullishOr(/^@\s*[A-Za-z]+\s*[{(]\s*([^,\s{}()]+)\s*,/.exec(text)),
-    (match) => match[1].toLowerCase(),
+    (match) => Option.map(Option.fromUndefinedOr(match[1]), (key) => key.toLowerCase()),
   );
 
 /** The keys an entry cross-references (`crossref`, `xdata`), lower-cased. */
@@ -380,7 +380,7 @@ const references = (text: string): string[] =>
   Arr.flatMap(
     Arr.fromIterable(text.matchAll(/\b(?:crossref|xdata)\s*=\s*[{"]?\s*([^}"]+)/gi)),
     (match) =>
-      match[1]
+      (match[1] ?? "")
         .split(",")
         .map((key) => key.trim().toLowerCase())
         .filter(Str.isNonEmpty),
@@ -388,8 +388,9 @@ const references = (text: string): string[] =>
 
 /** An `@string` definition's macro name, lower-cased; `None` for any other entry. */
 const macroName = (text: string): Option.Option<string> =>
-  Option.map(Option.fromNullishOr(/^@\s*string\s*[{(]\s*([^=\s{}()]+)\s*=/i.exec(text)), (match) =>
-    match[1].toLowerCase(),
+  Option.flatMap(
+    Option.fromNullishOr(/^@\s*string\s*[{(]\s*([^=\s{}()]+)\s*=/i.exec(text)),
+    (match) => Option.map(Option.fromUndefinedOr(match[1]), (name) => name.toLowerCase()),
   );
 
 /** True for an `@string` macro definition. */
@@ -398,7 +399,7 @@ const isMacro = (text: string): boolean => /^@\s*string\s*[{(]/i.test(text);
 /** The names a text may use as macros (a bare word after `=` or `#`), lower-cased; an over-approximation. */
 const macroUses = (text: string): string[] =>
   Arr.map(Arr.fromIterable(text.matchAll(/[=#]\s*([A-Za-z_][^\s,#{}"=()]*)/g)), (match) =>
-    match[1].toLowerCase(),
+    (match[1] ?? "").toLowerCase(),
   );
 
 /** How much context a BibTeX stream may parse, and separately find, by now. */

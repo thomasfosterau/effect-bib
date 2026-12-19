@@ -83,19 +83,20 @@ const astroYear = (year: number): string => {
 /** A date as RIS's `YYYY/MM/DD/` (with the parts it has), or its literal or raw text. */
 function risDate(date: CslDate): Option.Option<string> {
   const parts = date["date-parts"]?.[0] ?? [];
-  if (Arr.isReadonlyArrayEmpty(parts)) return Option.fromUndefinedOr(date.literal ?? date.raw);
+  const year = Arr.head(parts);
+  if (Option.isNone(year)) return Option.fromUndefinedOr(date.literal ?? date.raw);
   const two = (index: number): string =>
     Option.match(Arr.get(parts, index), {
       onNone: () => "",
       onSome: (value) => value.toString().padStart(2, "0"),
     });
-  return Option.some(`${astroYear(parts[0])}/${two(1)}/${two(2)}/`);
+  return Option.some(`${astroYear(year.value)}/${two(1)}/${two(2)}/`);
 }
 
 /** The first and last page of a CSL `page` range. */
 function pages(page: Option.Option<string>): Option.Option<string>[] {
   if (Option.isNone(page)) return [];
-  const [first, ...rest] = page.value.split(/\s*[-–]+\s*/);
+  const [first = "", ...rest] = page.value.split(/\s*[-–]+\s*/);
   return [tag("SP", Option.some(first)), tag("EP", Option.some(rest.join("-")))];
 }
 

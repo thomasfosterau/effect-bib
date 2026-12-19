@@ -51,7 +51,7 @@ function medlineType(record: TaggedRecord): CslItemType {
 function medlineShortName(value: string): Option.Option<CslName> {
   return Option.match(Str.match(/^(.+?)\s+([A-Z]{1,4})$/)(value.trim()), {
     onNone: () => parsePersonName(value),
-    onSome: (match) => readCslName({ family: match[1], given: match[2] }),
+    onSome: (match) => readCslName({ family: match[1] ?? "", given: match[2] ?? "" }),
   });
 }
 

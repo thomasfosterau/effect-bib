@@ -18,6 +18,7 @@ import {
   parseBibtex,
   type ParseOutcome,
 } from "@thomasfosterau/effect-bib";
+import { expectAt } from "./assert.ts";
 
 /** Narrows a `ParseOutcome` to its parsed record, failing the test otherwise. */
 function expectParsed(outcome: ParseOutcome) {
@@ -29,13 +30,14 @@ function expectParsed(outcome: ParseOutcome) {
 
 /** Parses one `@<kind>{key, <fields>}` entry that carries a DOI, and returns its record. */
 const parseEntry = (kind: string, fields: string) =>
-  expectParsed(parseBibtex(`@${kind}{key, ${fields}, doi = {10.1000/x}}`)[0]);
+  expectParsed(expectAt(parseBibtex(`@${kind}{key, ${fields}, doi = {10.1000/x}}`), 0));
 
 describe("entry delimiters", () => {
   it("reads a parenthesised entry as it reads the braced one", () => {
     const fields = "title = {Title}, doi = {10.1000/xyz123}";
     const [braced] = parseBibtex(`@article{k, ${fields}}`, { mode: "lenient" });
     const [parens] = parseBibtex(`@article(k, ${fields})`, { mode: "lenient" });
+    if (parens === undefined) assert.fail("expected the parenthesised outcome");
     const record = expectParsed(parens);
     expect(record.type).toBe("article-journal");
     expect(record["citation-key"]).toBe("k");
@@ -58,6 +60,7 @@ describe("entry delimiters", () => {
     const [outcome, ...rest] = parseBibtex(
       '@comment(skipped) @string(j = "Journal") @article(k, title = {T}, journal = j, doi = {10.1000/x})',
     );
+    if (outcome === undefined) assert.fail("expected the article outcome");
     expect(rest).toEqual([]);
     expect(expectParsed(outcome)["container-title"]).toBe("Journal");
   });
@@ -72,11 +75,14 @@ describe("entry delimiters", () => {
 describe("@string macros", () => {
   it("expands macros and `#` concatenation into later values", () => {
     const record = expectParsed(
-      parseBibtex(`
+      expectAt(
+        parseBibtex(`
         @string{pub = "Harper"}
         @STRING{ place = {New} # " " # "York" }
         @book{k, title = "Volume " # 2, publisher = pub # {Collins}, address = place, doi = {10.1000/x}}
-      `)[0],
+      `),
+        0,
+      ),
     );
     expect(record.title).toBe("Volume 2");
     expect(record.publisher).toBe("HarperCollins");
@@ -102,7 +108,7 @@ describe("@string macros", () => {
       ...doubling,
       `@book{k, title = m40, doi = {10.1000/x}}`,
     ].join("\n");
-    const record = expectParsed(parseBibtex(content)[0]);
+    const record = expectParsed(expectAt(parseBibtex(content), 0));
     expect(record.title?.startsWith("abcdefgh")).toBe(true);
   });
 });
@@ -137,9 +143,12 @@ describe("LaTeX decoding", () => {
 
   it("unescapes a verbatim url and DOI without decoding them as text", () => {
     const record = expectParsed(
-      parseBibtex(
-        String.raw`@online{k, title = {T}, url = {https://example.org/a\_b?x=1\&y=2}, doi = {10.1000/a\_b}}`,
-      )[0],
+      expectAt(
+        parseBibtex(
+          String.raw`@online{k, title = {T}, url = {https://example.org/a\_b?x=1\&y=2}, doi = {10.1000/a\_b}}`,
+        ),
+        0,
+      ),
     );
     expect(record.URL).toBe("https://example.org/a_b?x=1&y=2");
     expect(record.identifiers.doi).toBe("10.1000/a_b");
@@ -148,14 +157,18 @@ describe("LaTeX decoding", () => {
 
 /** Parses a `url` field value in a minimal `@misc` entry and returns the record URL. */
 const url = (value: string) =>
-  expectParsed(parseBibtex(`@misc{k, title = {T}, doi = {10.1000/x}, url = ${value}}`)[0]).URL;
+  expectParsed(expectAt(parseBibtex(`@misc{k, title = {T}, doi = {10.1000/x}, url = ${value}}`), 0))
+    .URL;
 
 describe("verbatim fields wrapped in a brace group", () => {
   it("keeps the identifier of a doubly braced DOI, ISSN and URL", () => {
     const record = expectParsed(
-      parseBibtex(
-        "@article{k, title = {T}, doi = {{10.1016/j.buildenv.2018.07.033}}, issn = {{0360-1323}}, url = {{https://example.org/a}}}",
-      )[0],
+      expectAt(
+        parseBibtex(
+          "@article{k, title = {T}, doi = {{10.1016/j.buildenv.2018.07.033}}, issn = {{0360-1323}}, url = {{https://example.org/a}}}",
+        ),
+        0,
+      ),
     );
     expect(record.identifiers.doi).toBe("10.1016/j.buildenv.2018.07.033");
     expect(record.identifiers.issn).toBe("0360-1323");
@@ -173,7 +186,7 @@ describe("verbatim fields wrapped in a brace group", () => {
   it("removes as many wrapping groups as the scanner accepts", () => {
     // The scanner caps brace nesting at 32, so 30 groups inside the field's own braces is the deepest value.
     const deep = `${"{".repeat(30)}10.1000/deep${"}".repeat(30)}`;
-    const record = expectParsed(parseBibtex(`@misc{k, title = {T}, doi = {${deep}}}`)[0]);
+    const record = expectParsed(expectAt(parseBibtex(`@misc{k, title = {T}, doi = {${deep}}}`), 0));
     expect(record.identifiers.doi).toBe("10.1000/deep");
   });
 });
@@ -376,6 +389,7 @@ describe("BibLaTeX field semantics, as Pandoc reads them", () => {
       "@article{k, title = {Blah \\mkbibemph{this} and \\mkbibquote{that}}, doi = {10.1000/x}}",
       { bibtexMarkup: true },
     );
+    if (outcome === undefined) assert.fail("expected the markup outcome");
     expect(expectParsed(outcome).title).toBe("Blah <i>this</i> and “that”");
   });
 
@@ -395,7 +409,7 @@ describe("crossref and xdata", () => {
       @book{bk, title = {The Book}, subtitle = {A Study}, author = {Doe, Jane}, publisher = {Pub}, year = 2001, doi = {10.1000/bk}}
     `);
     expect(outcomes).toHaveLength(2);
-    const chapter = expectParsed(outcomes[0]);
+    const chapter = expectParsed(expectAt(outcomes, 0));
     expect(chapter).toMatchObject({
       type: "chapter",
       title: "Chapter",
@@ -407,7 +421,7 @@ describe("crossref and xdata", () => {
       page: "1-10",
     });
     expect(chapter.extra).toBeUndefined();
-    expect(expectParsed(outcomes[1]).title).toBe("The Book: A Study");
+    expect(expectParsed(expectAt(outcomes, 1)).title).toBe("The Book: A Study");
   });
 
   it("maps a proceedings title to booktitle and a periodical title to the journal", () => {
@@ -417,17 +431,20 @@ describe("crossref and xdata", () => {
       @article{a, crossref = {per}, title = {Article}, doi = {10.1000/a}}
       @periodical{per, title = {Journal of Things}, issn = {0378-5955}}
     `);
-    expect(expectParsed(outcomes[0])["container-title"]).toBe("Proc. of Things");
-    expect(expectParsed(outcomes[2])["container-title"]).toBe("Journal of Things");
-    expect(expectParsed(outcomes[2]).identifiers.issn).toBe("0378-5955");
+    expect(expectParsed(expectAt(outcomes, 0))["container-title"]).toBe("Proc. of Things");
+    expect(expectParsed(expectAt(outcomes, 2))["container-title"]).toBe("Journal of Things");
+    expect(expectParsed(expectAt(outcomes, 2)).identifiers.issn).toBe("0378-5955");
   });
 
   it("does not let a child's own field be overwritten, and keeps xref as a plain field", () => {
     const record = expectParsed(
-      parseBibtex(`
+      expectAt(
+        parseBibtex(`
         @incollection{c, crossref = {col}, xref = {col}, title = {C}, publisher = {Own}, doi = {10.1000/c}}
         @collection{col, title = {Col}, publisher = {Parent}}
-      `)[0],
+      `),
+        0,
+      ),
     );
     expect(record.publisher).toBe("Own");
     expect(record.extra).toEqual({ "tex.xref": "col" });
@@ -439,7 +456,7 @@ describe("crossref and xdata", () => {
       @book{b, title = {B}, xdata = {pubdata}, doi = {10.1000/b}}
     `);
     expect(outcomes).toHaveLength(1);
-    expect(expectParsed(outcomes[0])).toMatchObject({
+    expect(expectParsed(expectAt(outcomes, 0))).toMatchObject({
       publisher: "Shared Press",
       "publisher-place": "Paris",
     });
@@ -451,7 +468,7 @@ describe("crossref and xdata", () => {
       @book{b, crossref = {c}, title = {B}}
       @book{c, crossref = {b}, publisher = {C Press}}
     `);
-    expect(expectParsed(outcomes[0])).toMatchObject({
+    expect(expectParsed(expectAt(outcomes, 0))).toMatchObject({
       "container-title": "B",
       publisher: "C Press",
     });
@@ -682,7 +699,7 @@ describe("hostile input", () => {
   it("keeps at most 256 distinct fields per entry, however many it lists", () => {
     const fields = Array.from({ length: 600_000 }, (_, i) => `f${i}=v`).join(",");
     const record = expectParsed(
-      parseBibtex(`@misc{k, title = {T}, doi = {10.1000/x}, ${fields}}`)[0],
+      expectAt(parseBibtex(`@misc{k, title = {T}, doi = {10.1000/x}, ${fields}}`), 0),
     );
     expect(R.keys(record.extra ?? {})).toHaveLength(254);
   });
@@ -692,7 +709,7 @@ describe("hostile input", () => {
     const fields = Array.from({ length: 250 }, (_, i) => `f${i}=m`).join(",");
     const content = `@string{m = {${big}}}\n@misc{k, title = {T}, ${fields}, doi = {10.1000/x}}`;
     expect(content.length).toBeLessThanOrEqual(MAX_INPUT_LENGTH);
-    const record = expectParsed(parseBibtex(content)[0]);
+    const record = expectParsed(expectAt(parseBibtex(content), 0));
     // Only the first fields within the expansion budget expand.
     const expanded = R.keys(record.extra ?? {}).length;
     expect(expanded).toBeGreaterThan(0);
@@ -713,10 +730,10 @@ describe("hostile input", () => {
     const outcomes = parseBibtex(content);
     expect(outcomes).toHaveLength(5000);
     // The first children decode the inherited fields; the budget stops the rest.
-    expect(R.keys(expectParsed(outcomes[1]).extra ?? {})).toHaveLength(100);
-    expect(expectParsed(outcomes[1]).author).toEqual([{ family: "Doe", given: "Jane" }]);
-    expect(expectParsed(outcomes[4999]).extra).toBeUndefined();
-    expect(expectParsed(outcomes[4999]).author).toBeUndefined();
+    expect(R.keys(expectParsed(expectAt(outcomes, 1)).extra ?? {})).toHaveLength(100);
+    expect(expectParsed(expectAt(outcomes, 1)).author).toEqual([{ family: "Doe", given: "Jane" }]);
+    expect(expectParsed(expectAt(outcomes, 4999)).extra).toBeUndefined();
+    expect(expectParsed(expectAt(outcomes, 4999)).author).toBeUndefined();
   });
 
   it("decodes a long value at the source cap without throwing", () => {
@@ -772,7 +789,7 @@ describe("edge cases", () => {
       @inbook{child, crossref = {DUP}, title = {C}, doi = {10.1000/c}}
     `);
     expect(outcomes).toHaveLength(3);
-    expect(expectParsed(outcomes[2])["container-title"]).toBe("First");
+    expect(expectParsed(expectAt(outcomes, 2))["container-title"]).toBe("First");
   });
 
   it("does not let xdata pass on its own inheritance links", () => {
@@ -780,7 +797,7 @@ describe("edge cases", () => {
       @xdata{x, ids = {alias}, publisher = {P}}
       @book{b, title = {B}, xdata = {x}, doi = {10.1000/b}}
     `);
-    expect(expectParsed(outcomes[0]).extra).toBeUndefined();
+    expect(expectParsed(expectAt(outcomes, 0)).extra).toBeUndefined();
   });
 
   it("reads month-precision dates and rejects out-of-range parts", () => {
@@ -834,6 +851,7 @@ describe("citation keys, positions and lenient mode", () => {
       "  @misc{web, title = {A page}, url = {https://example.org}}",
     ].join("\r\n");
     const [book, page] = parseBibtex(content);
+    if (book === undefined) assert.fail("expected the book outcome");
     expect(expectParsed(book)).toMatchObject({ id: "harari2015", "citation-key": "harari2015" });
     expect(book.position).toEqual({ offset: 13, line: 2, column: 1 });
     expect(page).toMatchObject({
@@ -849,17 +867,17 @@ describe("citation keys, positions and lenient mode", () => {
       { mode: "lenient" },
     );
     expect(outcomes.map((outcome) => outcome.outcome)).toEqual(["parsed", "parsed"]);
-    expect(expectParsed(outcomes[0])).toMatchObject({
+    expect(expectParsed(expectAt(outcomes, 0))).toMatchObject({
       type: "document",
       URL: "https://example.org",
     });
-    expect(expectParsed(outcomes[1])).toMatchObject({
+    expect(expectParsed(expectAt(outcomes, 1))).toMatchObject({
       type: "article-journal",
       "citation-key": "untitled",
       author: [{ family: "Doe", given: "Jane" }],
       issued: { "date-parts": [[2020]] },
     });
-    expect(expectParsed(outcomes[1]).title).toBeUndefined();
+    expect(expectParsed(expectAt(outcomes, 1)).title).toBeUndefined();
   });
 
   it("reports the entries past the record cap as one truncated outcome", () => {
@@ -874,11 +892,11 @@ describe("citation keys, positions and lenient mode", () => {
     const abstract = "word ".repeat(1000).trim();
     const authors = Array.from({ length: 150 }, (_, i) => `Author${i}, A.`).join(" and ");
     const entry = `@article{big, title = {T}, abstract = {${abstract}}, author = {${authors}}}`;
-    const clamped = expectParsed(parseBibtex(entry, { mode: "lenient" })[0]);
+    const clamped = expectParsed(expectAt(parseBibtex(entry, { mode: "lenient" }), 0));
     expect(clamped.abstract).toHaveLength(2000);
     expect(clamped.author).toHaveLength(100);
     const raised = expectParsed(
-      parseBibtex(entry, { mode: "lenient", maxFieldLength: 10_000, maxAuthors: 500 })[0],
+      expectAt(parseBibtex(entry, { mode: "lenient", maxFieldLength: 10_000, maxAuthors: 500 }), 0),
     );
     expect(raised.abstract).toBe(abstract);
     expect(raised.author).toHaveLength(150);

@@ -58,7 +58,10 @@ function splitOn(list: readonly string[], isSeparator: (token: string) => boolea
   const start: string[][] = [[]];
   return Arr.reduce(list, start, (groups, token) => {
     if (isSeparator(token)) groups.push([]);
-    else groups[groups.length - 1].push(token);
+    else {
+      const group = groups[groups.length - 1];
+      if (group !== undefined) group.push(token);
+    }
     return groups;
   });
 }
@@ -115,10 +118,11 @@ function splitFirstVonLast(words: readonly string[]): NameParts {
 /** Splits one name's tokens into its parts by its comma form. */
 function nameParts(nameTokens: readonly string[]): NameParts {
   const parts = splitOn(nameTokens, (token) => token === ",");
-  if (parts.length === 1) return splitFirstVonLast(parts[0]);
-  const vonLast = splitVonLast(parts[0]);
-  if (parts.length === 2) return { ...vonLast, first: parts[1], jr: [] };
-  return { ...vonLast, jr: parts[1], first: parts.slice(2).flat() };
+  const [first = [], second = []] = parts;
+  if (parts.length === 1) return splitFirstVonLast(first);
+  const vonLast = splitVonLast(first);
+  if (parts.length === 2) return { ...vonLast, first: second, jr: [] };
+  return { ...vonLast, jr: second, first: parts.slice(2).flat() };
 }
 
 /** A `key=value` part of a BibLaTeX extended name (`family=Rabble`). */
@@ -183,7 +187,7 @@ const BRACED_PARTICLE = /^\{([^{}]*[-'’])\}(\S[\s\S]*)$/;
  * `useprefix=true`.
  */
 function parseName(nameTokens: readonly string[], usePrefix: boolean): Option.Option<CslName> {
-  if (nameTokens.length === 1 && isProtectedWord(nameTokens[0])) {
+  if (nameTokens.length === 1 && Option.exists(Arr.head(nameTokens), isProtectedWord)) {
     return readCslName({ literal: text(nameTokens) });
   }
   if (isExtended(nameTokens)) return parseExtendedName(nameTokens, usePrefix);
@@ -225,9 +229,9 @@ export function parseBibtexNames(
   const groups = splitOn(all, (token) => token.toLowerCase() === "and").filter(
     Arr.isReadonlyArrayNonEmpty,
   );
-  const others = groups.some((group) => group.length === 1 && group[0].toLowerCase() === "others");
+  const others = groups.some((group) => group.length === 1 && group[0]?.toLowerCase() === "others");
   const names = Arr.filterMap(groups, (group): Result.Result<CslName, void> => {
-    if (group.length === 1 && group[0].toLowerCase() === "others") return Result.failVoid;
+    if (group.length === 1 && group[0]?.toLowerCase() === "others") return Result.failVoid;
     return Result.fromOption(parseName(group, usePrefix), () => undefined);
   }).slice(0, maxNames);
   return { names, others };

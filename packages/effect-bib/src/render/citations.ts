@@ -330,7 +330,8 @@ function disambiguate(
       ),
     );
     const best = counts.indexOf(maximum(counts));
-    if (counts[best] > distinctCount(group, records, formOf, settings)) {
+    const bestCount = counts[best];
+    if (bestCount !== undefined && bestCount > distinctCount(group, records, formOf, settings)) {
       Arr.forEach(group, (id) =>
         MutableHashMap.set(forms, id, { ...formOf(id), shown: Math.max(formOf(id).shown, best) }),
       );
@@ -499,19 +500,21 @@ function authorDateGroups(
       item.names === previous.names &&
       !hasAffix(item.cite) &&
       !hasAffix(previous.cite);
-    if (joins) last.push(item);
+    if (joins && last !== undefined) last.push(item);
     else all.push([item]);
     return all;
   });
   return joinRich(
-    groups.map((group) => {
-      const years = joinRich(
-        group.map((item) => Option.some(item.rest)),
-        ", ",
-      );
-      const body = Str.isEmpty(group[0].names) ? years : concat(text(`${group[0].names}, `), years);
-      return Option.some(withAffixes(group[0].cite, body));
-    }),
+    groups.map((group) =>
+      Option.map(Arr.head(group), (first) => {
+        const years = joinRich(
+          group.map((item) => Option.some(item.rest)),
+          ", ",
+        );
+        const body = Str.isEmpty(first.names) ? years : concat(text(`${first.names}, `), years);
+        return withAffixes(first.cite, body);
+      }),
+    ),
     pass.settings.delimiter,
   );
 }
@@ -588,13 +591,18 @@ function compressNumbers(numbers: readonly number[]): string[] {
   const start: number[][] = [];
   const runs = Arr.reduce(numbers, start, (all, number) => {
     const last = all[all.length - 1];
-    if (last !== undefined && number === last[last.length - 1] + 1) last.push(number);
-    else if (last === undefined || number !== last[last.length - 1]) all.push([number]);
+    const previous = last?.[last.length - 1];
+    if (last !== undefined && previous !== undefined && number === previous + 1) last.push(number);
+    else if (previous === undefined || number !== previous) all.push([number]);
     return all;
   });
-  return runs.flatMap((run) =>
-    run.length >= 3 ? [`${run[0]}–${run[run.length - 1]}`] : run.map((number) => `${number}`),
-  );
+  return runs.flatMap((run) => {
+    const first = run[0];
+    const last = run[run.length - 1];
+    return run.length >= 3 && first !== undefined && last !== undefined
+      ? [`${first}–${last}`]
+      : run.map((number) => `${number}`);
+  });
 }
 
 /**
@@ -649,7 +657,7 @@ function withoutFinalPeriod(rich: RichText): RichText {
 function defaultShort(record: BiblioRecord): RichText {
   const first = Arr.head(record.author ?? record.editor ?? []);
   const title = Option.map(plainField(record, "title"), (value) =>
-    italic(text(value.split(":")[0].trim())),
+    italic(text((value.split(":")[0] ?? "").trim())),
   );
   return joinRich([Option.map(first, (name) => text(citationName(name))), title], ", ");
 }

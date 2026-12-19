@@ -245,20 +245,29 @@ const kindleDate = (meta: string): Option.Option<string> =>
 
 /** A location range; an abbreviated end (`1234-36`) takes the start's leading digits. */
 function kindleLocation(meta: string): Option.Option<HighlightRange<number>> {
-  return Option.map(Str.match(/\b(?:location|loc\.?)\s*(\d+)(?:\s*-\s*(\d+))?/i)(meta), (match) => {
-    const start = match[1];
-    const end = Option.map(Option.fromUndefinedOr(match[2]), (tail) =>
-      Number(tail.length < start.length ? start.slice(0, start.length - tail.length) + tail : tail),
-    );
-    return { start: Number(start), end };
-  });
+  return Option.flatMap(
+    Str.match(/\b(?:location|loc\.?)\s*(\d+)(?:\s*-\s*(\d+))?/i)(meta),
+    (match) =>
+      Option.map(Option.fromUndefinedOr(match[1]), (start) => {
+        const end = Option.map(Option.fromUndefinedOr(match[2]), (tail) =>
+          Number(
+            tail.length < start.length ? start.slice(0, start.length - tail.length) + tail : tail,
+          ),
+        );
+        return { start: Number(start), end };
+      }),
+  );
 }
 
 /** A page range, arabic or roman. */
 function kindlePage(meta: string): Option.Option<HighlightRange<string>> {
-  return Option.map(
+  return Option.flatMap(
     Str.match(/\bpage\s+([0-9]+|[ivxlcdm]+)(?:\s*-\s*([0-9]+|[ivxlcdm]+))?/i)(meta),
-    (match) => ({ start: match[1], end: Option.fromUndefinedOr(match[2]) }),
+    (match) =>
+      Option.map(Option.fromUndefinedOr(match[1]), (start) => ({
+        start,
+        end: Option.fromUndefinedOr(match[2]),
+      })),
   );
 }
 
@@ -270,8 +279,8 @@ function kindleBook(
   return Option.match(Str.match(/^(.*?)\s*\(([^()]*)\)\s*$/)(line), {
     onNone: () => ({ title: sanitiseText(line), authors: [] }),
     onSome: (match) => ({
-      title: sanitiseText(match[1]),
-      authors: authorsOf(match[2], bounds.maxAuthors),
+      title: sanitiseText(match[1] ?? ""),
+      authors: authorsOf(match[2] ?? "", bounds.maxAuthors),
     }),
   });
 }

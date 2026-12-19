@@ -29,6 +29,7 @@ import {
   type ParseOutcome,
   yearOf,
 } from "@thomasfosterau/effect-bib";
+import { expectAt } from "./assert.ts";
 
 /** Encodes a fixture value to the JSON text a parser receives. */
 const toJsonText = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -60,7 +61,7 @@ describe("parseBibtex", () => {
       }
     `);
     expect(outcomes).toHaveLength(1);
-    const record = expectParsed(outcomes[0]);
+    const record = expectParsed(expectAt(outcomes, 0));
     expect(record).toMatchObject({
       type: "book",
       title: "Sapiens: A Brief History of Humankind",
@@ -74,7 +75,8 @@ describe("parseBibtex", () => {
 
   it("maps a DOI-bearing @article to an article-journal record", () => {
     const record = expectParsed(
-      parseBibtex(`
+      expectAt(
+        parseBibtex(`
         @article{kuhn,
           title = {The Structure of Scientific Revolutions},
           author = {Kuhn, Thomas},
@@ -83,7 +85,9 @@ describe("parseBibtex", () => {
           number = {1},
           pages = {29-40},
           doi = {10.1037/0003-066X.59.1.29},
-        }`)[0],
+        }`),
+        0,
+      ),
     );
     expect(record.type).toBe("article-journal");
     expect(record.identifiers.doi).toBe("10.1037/0003-066x.59.1.29");
@@ -95,9 +99,10 @@ describe("parseBibtex", () => {
 
   it("splits multiple `and`-separated authors into structured names", () => {
     const record = expectParsed(
-      parseBibtex(
-        `@book{x, title={t}, isbn={9780062316097}, author={Doe, Jane and John Smith}}`,
-      )[0],
+      expectAt(
+        parseBibtex(`@book{x, title={t}, isbn={9780062316097}, author={Doe, Jane and John Smith}}`),
+        0,
+      ),
     );
     expect(record.author).toEqual([
       { family: "Doe", given: "Jane" },
@@ -124,11 +129,15 @@ describe("parseBibtex", () => {
   });
 
   it("maps a @techreport / @phdthesis / @misc to their CSL item types", () => {
-    const report = expectParsed(parseBibtex(`@techreport{r, title={R}, doi={10.1000/x}}`)[0]);
+    const report = expectParsed(
+      expectAt(parseBibtex(`@techreport{r, title={R}, doi={10.1000/x}}`), 0),
+    );
     expect(report.type).toBe("report");
-    const thesis = expectParsed(parseBibtex(`@phdthesis{t, title={T}, doi={10.1000/y}}`)[0]);
+    const thesis = expectParsed(
+      expectAt(parseBibtex(`@phdthesis{t, title={T}, doi={10.1000/y}}`), 0),
+    );
     expect(thesis.type).toBe("thesis");
-    const misc = expectParsed(parseBibtex(`@misc{m, title={M}, doi={10.1000/z}}`)[0]);
+    const misc = expectParsed(expectAt(parseBibtex(`@misc{m, title={M}, doi={10.1000/z}}`), 0));
     expect(misc.type).toBe("document");
   });
 
@@ -139,12 +148,12 @@ describe("parseBibtex", () => {
       @book{x, title={Real}, isbn={9780062316097}}
     `);
     expect(outcomes).toHaveLength(1);
-    expect(expectParsed(outcomes[0]).title).toBe("Real");
+    expect(expectParsed(expectAt(outcomes, 0)).title).toBe("Real");
   });
 
   it("balances braces so a nested-brace title does not terminate the entry early", () => {
     const record = expectParsed(
-      parseBibtex(`@book{x, title={A {Nested} Title}, isbn={9780062316097}}`)[0],
+      expectAt(parseBibtex(`@book{x, title={A {Nested} Title}, isbn={9780062316097}}`), 0),
     );
     // The grouping braces are decoded away once the entry is read.
     expect(record.title).toBe("A Nested Title");
@@ -158,18 +167,20 @@ describe("parseBibtex", () => {
   it("keeps parsing past a `}` the citation key left without an opener", () => {
     // The key swallows the `{`, so the title's `}` has no opener; the field
     // still parses, and the stray brace is decoded away like any other.
-    const record = expectParsed(parseBibtex(`@book{{x, title=Stray}, isbn={9780062316097}}`)[0]);
+    const record = expectParsed(
+      expectAt(parseBibtex(`@book{{x, title=Stray}, isbn={9780062316097}}`), 0),
+    );
     expect(record.title).toBe("Stray");
   });
 
   it("scans a non-entry block's body as text, so an entry inside it is found", () => {
     const outcomes = parseBibtex(`@comment{ @book{x, title={Inner}, isbn={9780062316097}} }`);
     expect(outcomes).toHaveLength(1);
-    expect(expectParsed(outcomes[0]).title).toBe("Inner");
+    expect(expectParsed(expectAt(outcomes, 0)).title).toBe("Inner");
   });
 
   it("treats nesting deeper than the grammar's cap like an unbalanced tail", () => {
-    expect(expectParsed(parseBibtex(nested(32))[0]).title).toBe("T");
+    expect(expectParsed(expectAt(parseBibtex(nested(32)), 0)).title).toBe("T");
     expect(parseBibtex(nested(33))).toEqual([]);
   });
 
@@ -183,7 +194,7 @@ describe("parseBibtex", () => {
   it("clamps the author list to MAX_AUTHORS", () => {
     const many = Arr.makeBy(MAX_AUTHORS + 10, (i) => `Given${i} Family${i}`).join(" and ");
     const record = expectParsed(
-      parseBibtex(`@book{x, title={t}, isbn={9780062316097}, author={${many}}}`)[0],
+      expectAt(parseBibtex(`@book{x, title={t}, isbn={9780062316097}, author={${many}}}`), 0),
     );
     expect(record.author).toHaveLength(MAX_AUTHORS);
   });
@@ -205,7 +216,7 @@ describe("parseZoteroJson", () => {
         },
       ]),
     );
-    const record = expectParsed(outcomes[0]);
+    const record = expectParsed(expectAt(outcomes, 0));
     expect(record).toMatchObject({
       type: "book",
       title: "Sapiens",
@@ -224,21 +235,21 @@ describe("parseZoteroJson", () => {
         ],
       }),
     );
-    expect(expectParsed(outcomes[0]).author).toEqual([{ literal: "World Bank" }]);
+    expect(expectParsed(expectAt(outcomes, 0)).author).toEqual([{ literal: "World Bank" }]);
   });
 
   it("picks the first checksum-valid ISBN out of a space-separated ISBN field", () => {
     const outcomes = parseZoteroJson(toJsonText([{ title: "t", ISBN: "garbage 9780062316097" }]));
-    expect(expectParsed(outcomes[0]).identifiers.isbn).toBe("9780062316097");
+    expect(expectParsed(expectAt(outcomes, 0)).identifiers.isbn).toBe("9780062316097");
   });
 
   it("infers the item type from the identifier when `type` is absent", () => {
     const isbnItem = expectParsed(
-      parseZoteroJson(toJsonText([{ title: "t", ISBN: "9780062316097" }]))[0],
+      expectAt(parseZoteroJson(toJsonText([{ title: "t", ISBN: "9780062316097" }])), 0),
     );
     expect(isbnItem.type).toBe("book");
     const doiItem = expectParsed(
-      parseZoteroJson(toJsonText([{ title: "t", DOI: "10.1000/x" }]))[0],
+      expectAt(parseZoteroJson(toJsonText([{ title: "t", DOI: "10.1000/x" }])), 0),
     );
     expect(doiItem.type).toBe("article-journal");
   });
@@ -250,7 +261,7 @@ describe("parseZoteroJson", () => {
   it("skips a non-object item as malformed but keeps parsing the rest", () => {
     const outcomes = parseZoteroJson(toJsonText([42, { title: "Good", ISBN: "9780062316097" }]));
     expect(outcomes[0]).toEqual({ outcome: "skipped", reason: "malformed" });
-    expect(expectParsed(outcomes[1]).title).toBe("Good");
+    expect(expectParsed(expectAt(outcomes, 1)).title).toBe("Good");
   });
 
   it("reads an array item as an item with no fields (no-title), not as malformed", () => {
@@ -268,7 +279,7 @@ describe("parseZoteroJson", () => {
     const outcomes = parseZoteroJson(
       toJsonText([{ title: "t", DOI: "10.1000/x", issued: { raw: "Spring 2015" } }]),
     );
-    const issued = expectParsed(outcomes[0]).issued;
+    const issued = expectParsed(expectAt(outcomes, 0)).issued;
     expect(issued).toEqual({ raw: "Spring 2015" });
     expect(yearOf(issued)).toEqual(Option.some(2015));
   });
@@ -285,6 +296,7 @@ describe("parseZoteroJson", () => {
         },
       ]),
     );
+    if (outcome === undefined) assert.fail("expected the Zotero JSON outcome");
     expect(expectParsed(outcome)).toMatchObject({
       type: "book",
       issued: { "date-parts": [[2015, 3, 14]] },
@@ -300,9 +312,12 @@ describe("parseZoteroJson", () => {
 describe("parseCsv", () => {
   it("maps rows by aliased headers regardless of column order", () => {
     const record = expectParsed(
-      parseCsv(
-        ["ISBN,Title,Author,Year", "9780062316097,Sapiens,Yuval Noah Harari,2015"].join("\n"),
-      )[0],
+      expectAt(
+        parseCsv(
+          ["ISBN,Title,Author,Year", "9780062316097,Sapiens,Yuval Noah Harari,2015"].join("\n"),
+        ),
+        0,
+      ),
     );
     expect(record).toMatchObject({
       type: "book",
@@ -316,9 +331,12 @@ describe("parseCsv", () => {
 
   it("splits a multi-author cell on `;` and ` and `", () => {
     const record = expectParsed(
-      parseCsv(
-        ["title,isbn,author", '"t",9780062316097,"Doe, Jane; John Smith and Al Roe"'].join("\n"),
-      )[0],
+      expectAt(
+        parseCsv(
+          ["title,isbn,author", '"t",9780062316097,"Doe, Jane; John Smith and Al Roe"'].join("\n"),
+        ),
+        0,
+      ),
     );
     expect(record.author).toEqual([
       { family: "Doe", given: "Jane" },
@@ -329,9 +347,10 @@ describe("parseCsv", () => {
 
   it("honours quoted cells containing commas and embedded newlines", () => {
     const record = expectParsed(
-      parseCsv(
-        ["title,isbn", '"A title, with a comma\nand a newline",9780062316097'].join("\n"),
-      )[0],
+      expectAt(
+        parseCsv(["title,isbn", '"A title, with a comma\nand a newline",9780062316097'].join("\n")),
+        0,
+      ),
     );
     expect(record.title).toBe("A title, with a comma and a newline");
   });
@@ -356,17 +375,20 @@ describe("parseCsv", () => {
 describe("parseRis", () => {
   it("maps a BOOK record with author, year, publisher and ISBN", () => {
     const record = expectParsed(
-      parseRis(
-        [
-          "TY  - BOOK",
-          "TI  - Sapiens",
-          "AU  - Harari, Yuval Noah",
-          "PY  - 2015",
-          "PB  - Harper",
-          "SN  - 9780062316097",
-          "ER  - ",
-        ].join("\n"),
-      )[0],
+      expectAt(
+        parseRis(
+          [
+            "TY  - BOOK",
+            "TI  - Sapiens",
+            "AU  - Harari, Yuval Noah",
+            "PY  - 2015",
+            "PB  - Harper",
+            "SN  - 9780062316097",
+            "ER  - ",
+          ].join("\n"),
+        ),
+        0,
+      ),
     );
     expect(record).toMatchObject({
       type: "book",
@@ -381,23 +403,26 @@ describe("parseRis", () => {
 
   it("maps a JOUR record with a DOI, container title, volume/issue/pages and an ISSN", () => {
     const record = expectParsed(
-      parseRis(
-        [
-          "TY  - JOUR",
-          "TI  - The Structure of Scientific Revolutions",
-          "AU  - Kuhn, Thomas",
-          "AU  - Popper, Karl",
-          "JO  - Journal of Science",
-          "VL  - 59",
-          "IS  - 1",
-          "SP  - 29",
-          "EP  - 40",
-          "PY  - 1962/01/01/",
-          "DO  - 10.1037/0003-066X.59.1.29",
-          "SN  - 0378-5955",
-          "ER  - ",
-        ].join("\n"),
-      )[0],
+      expectAt(
+        parseRis(
+          [
+            "TY  - JOUR",
+            "TI  - The Structure of Scientific Revolutions",
+            "AU  - Kuhn, Thomas",
+            "AU  - Popper, Karl",
+            "JO  - Journal of Science",
+            "VL  - 59",
+            "IS  - 1",
+            "SP  - 29",
+            "EP  - 40",
+            "PY  - 1962/01/01/",
+            "DO  - 10.1037/0003-066X.59.1.29",
+            "SN  - 0378-5955",
+            "ER  - ",
+          ].join("\n"),
+        ),
+        0,
+      ),
     );
     expect(record.type).toBe("article-journal");
     expect(record.identifiers.doi).toBe("10.1037/0003-066x.59.1.29");
@@ -411,7 +436,7 @@ describe("parseRis", () => {
   it("is fail-soft on an unterminated record and unknown types", () => {
     const outcomes = parseRis(["TY  - GEN", "TI  - No terminator", "DO  - 10.1000/x"].join("\n"));
     // A record missing its ER is still flushed at end of input.
-    const record = expectParsed(outcomes[0]);
+    const record = expectParsed(expectAt(outcomes, 0));
     expect(record.type).toBe("document");
   });
 
@@ -429,7 +454,7 @@ describe("parseRis", () => {
 describe("lenient mode and citation keys", () => {
   it("keeps CSV rows, RIS records and CSL-JSON items without an identifier", () => {
     const csv = parseCsv("key,title,author\ndoe2020,On Things,Jane Doe\n,,", { mode: "lenient" });
-    expect(expectParsed(csv[0])).toEqual({
+    expect(expectParsed(expectAt(csv, 0))).toEqual({
       type: "document",
       id: "doe2020",
       "citation-key": "doe2020",
@@ -438,13 +463,13 @@ describe("lenient mode and citation keys", () => {
       identifiers: {},
       provenance: { source: "csv" },
     });
-    expect(expectParsed(csv[1])).toEqual({
+    expect(expectParsed(expectAt(csv, 1))).toEqual({
       type: "document",
       identifiers: {},
       provenance: { source: "csv" },
     });
     const ris = parseRis("TY  - RPRT\nID  - lab7\nTI  - Report\nER  - ", { mode: "lenient" });
-    expect(expectParsed(ris[0])).toMatchObject({
+    expect(expectParsed(expectAt(ris, 0))).toMatchObject({
       type: "report",
       "citation-key": "lab7",
       id: "lab7",
@@ -460,7 +485,9 @@ describe("lenient mode and citation keys", () => {
       genre: "PhD thesis",
       PMID: 15371539,
     };
-    const lenient = expectParsed(parseZoteroJson(toJsonText([item]), { mode: "lenient" })[0]);
+    const lenient = expectParsed(
+      expectAt(parseZoteroJson(toJsonText([item]), { mode: "lenient" }), 0),
+    );
     expect(lenient).toMatchObject({
       id: 7,
       "citation-key": "doe2020",
@@ -471,7 +498,9 @@ describe("lenient mode and citation keys", () => {
       outcome: "skipped",
       reason: "no-identifier",
     });
-    const imported = expectParsed(parseZoteroJson(toJsonText([{ ...item, DOI: "10.1000/x" }]))[0]);
+    const imported = expectParsed(
+      expectAt(parseZoteroJson(toJsonText([{ ...item, DOI: "10.1000/x" }])), 0),
+    );
     expect(imported).toMatchObject({
       id: 7,
       "citation-key": "doe2020",
@@ -504,7 +533,7 @@ describe("lenient mode and citation keys", () => {
     const entry = `@book{k, title = {T}, author = {${authors}}}`;
     Arr.forEach([0, -1, 1.5, Number.NaN], (maxAuthors) => {
       expect(
-        expectParsed(parseBibtex(entry, { mode: "lenient", maxAuthors })[0]).author,
+        expectParsed(expectAt(parseBibtex(entry, { mode: "lenient", maxAuthors }), 0)).author,
       ).toHaveLength(MAX_AUTHORS);
     });
   });
@@ -640,12 +669,12 @@ describe("parseBibliographicFile resource bounds", () => {
 
   it("dispatches on the format discriminator, including RIS", () => {
     expect(
-      expectParsed(parseBibliographicFile("title,isbn\nt,9780062316097", "csv")[0]).title,
+      expectParsed(expectAt(parseBibliographicFile("title,isbn\nt,9780062316097", "csv"), 0)).title,
     ).toBe("t");
     const ris = parseBibliographicFile(
       ["TY  - BOOK", "TI  - R", "SN  - 9780062316097", "ER  - "].join("\n"),
       "ris",
     );
-    expect(expectParsed(ris[0]).title).toBe("R");
+    expect(expectParsed(expectAt(ris, 0)).title).toBe("R");
   });
 });

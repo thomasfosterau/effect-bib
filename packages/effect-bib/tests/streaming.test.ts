@@ -28,6 +28,7 @@ import {
   type ParseOptions,
   type ParseOutcome,
 } from "@thomasfosterau/effect-bib";
+import { expectAt } from "./assert.ts";
 
 /** `text` cut into chunks of `size` characters. */
 const chunked = (text: string, size: number): Stream.Stream<string> =>
@@ -217,8 +218,10 @@ describe("parseBibliographicStream", () => {
         ["laterparent", undefined],
       ]);
       // Its position is still its own, as the whole-file parse gives it.
-      expect(outcomes[2].position).toEqual(parseBibliographicFile(bibtex, "bibtex")[2].position);
-      expect(outcomes[2].position).toEqual({ offset: 155, line: 3, column: 1 });
+      expect(expectAt(outcomes, 2).position).toEqual(
+        expectAt(parseBibliographicFile(bibtex, "bibtex"), 2).position,
+      );
+      expect(expectAt(outcomes, 2).position).toEqual({ offset: 155, line: 3, column: 1 });
     }),
   );
 
@@ -534,7 +537,7 @@ describe("parseBibliographicStream's bounds", () => {
       // Before context was found by name this took about six minutes.
       expect(ms).toBeLessThan(20_000);
       expect(outcomes).toHaveLength(15_000);
-      const last = outcomes[outcomes.length - 1];
+      const last = expectAt(outcomes, outcomes.length - 1, "the last outcome");
       expect(last.outcome === "parsed" ? last.record.publisher : undefined).toBe("Value 5");
     }),
   );

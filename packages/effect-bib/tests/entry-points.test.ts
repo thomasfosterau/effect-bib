@@ -258,7 +258,7 @@ describe("xml entry point", () => {
   // The control for the root's guard on `effect/encoding/Xml`, and the reason
   // this entry exists.
   it("reaches effect/encoding/Xml and no other formerly-unstable surface", () => {
-    expect(sorted(Arr.map(unstable(xml), (line) => line.split(" ")[0]))).toEqual([
+    expect(sorted(Arr.map(unstable(xml), (line) => line.split(" ")[0] ?? ""))).toEqual([
       "effect/encoding/Xml",
     ]);
   });
