@@ -60,6 +60,10 @@ export default defineConfig({
           'sh -c \'rm -rf .oracles/pandoc && git clone -q --filter=blob:none --no-checkout https://github.com/jgm/pandoc.git .oracles/pandoc && cd .oracles/pandoc && git sparse-checkout set --no-cone "/test/command/biblatex-*.md" "/test/command/bibtex-*.md" && git checkout -q 66fcaff9258133aa5d2e918abb7b7d5e5c4a39fd\'',
         cache: { input: [], output: [".oracles/**"] },
       },
+      bench: {
+        command: "vpx tests/hot-paths-benchmark.ts",
+        cache: false,
+      },
       // `tests/entry-points.test.ts` loads the built `dist/`.
       "test:unit": {
         command: "vp test run tests",
