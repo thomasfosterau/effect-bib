@@ -1,5 +1,8 @@
 import * as Arr from "effect/Array";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import {
   apaStyle,
@@ -54,7 +57,7 @@ const CSL_ITEMS = Arr.makeBy(COUNT, (index) => ({
   page: `${index + 1}-${index + 20}`,
   DOI: `10.1000/example${index}`,
 }));
-const CSL_JSON = JSON.stringify(CSL_ITEMS);
+const CSL_JSON = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown))(CSL_ITEMS);
 const RECORDS = Arr.map(CSL_ITEMS, (item) => fromCslJson(item));
 const SCANNED = scanBibtex(BIBTEX, COUNT + 1, BIBTEX.length).entries;
 const CHUNKS = Arr.makeBy(Math.ceil(BIBTEX.length / 4096), (index) =>
@@ -66,7 +69,7 @@ const LATEX = Arr.makeBy(
 ).join(" ");
 const OPTIONS = { mode: "lenient" } as const;
 
-const measure = (name: string, run: () => unknown): void => {
+const measure = (name: string, run: () => void): void => {
   Arr.forEach(Arr.range(1, 2), () => {
     run();
   });
@@ -96,8 +99,16 @@ measure("parseRis", () => parseRis(RIS, OPTIONS));
 measure("parseCsv", () => parseCsv(CSV, OPTIONS));
 measure("parseZoteroJson", () => parseZoteroJson(CSL_JSON, OPTIONS));
 measure("parseBibliographicStream", () =>
-  Effect.runSync(
-    Stream.runCollect(parseBibliographicStream(Stream.fromIterable(CHUNKS), "bibtex", OPTIONS)),
+  Exit.match(
+    Effect.runSyncExit(
+      Stream.runCollect(parseBibliographicStream(Stream.fromIterable(CHUNKS), "bibtex", OPTIONS)),
+    ),
+    {
+      onSuccess: () => undefined,
+      onFailure: (cause) => {
+        throw Cause.squash(cause);
+      },
+    },
   ),
 );
 measure("renderBibliography", () =>

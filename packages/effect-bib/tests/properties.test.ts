@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import * as Equal from "effect/Equal";
+import * as Eq from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { describe } from "vite-plus/test";
@@ -56,8 +56,8 @@ describe("BiblioRecord round-trip properties", () => {
     [BiblioRecordSchema],
     ([record]) => {
       const persisted = Schema.encodeSync(BiblioRecordSchema)(record);
-      const decoded = Schema.decodeUnknownOption(BiblioRecordSchema)(persisted);
-      return Option.isSome(decoded) && Equal.equals(decoded.value, record);
+      const decoded = Schema.decodeOption(BiblioRecordSchema)(persisted);
+      return Option.isSome(decoded) && Eq.equals(decoded.value, record);
     },
     { arbitrary: { runs: 20, size: 2, seed: 218 } },
   );
