@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-bib
 
+## 0.3.1
+
+### Patch Changes
+
+- [#275](https://github.com/thomasfosterau/effect-bib/pull/275) [`c6dda77`](https://github.com/thomasfosterau/effect-bib/commit/c6dda770fc3bed1ec356889fce0c5eea06d1602e) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Bound fixed-host JSON lookups to ten seconds and `MAX_INPUT_LENGTH` bytes, and preserve required services in `withFetchTimeout`'s type. Lookup errors no longer disclose request URLs, contact parameters, credentials or unnecessary upstream response details. `RefusedUrl` now omits URL credentials, query and fragment, and uses `<unparseable URL>` when the input cannot be parsed.
+
+- [#274](https://github.com/thomasfosterau/effect-bib/pull/274) [`e75a13c`](https://github.com/thomasfosterau/effect-bib/commit/e75a13c99683c30bc362cdb3f19423dbcf3b8a4b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Split the format readers out of the 1,500-line `src/parse.ts` into one module per format under `src/read/` (`bibtex`, `csl-json`, `csl-yaml`, `csv`, `ris`, `medline`, `refer`), mirroring `src/write/`. The shared outcome types, options, bounds, positions and record assembly live in `src/read/shared.ts`, and the tagged-line machinery the RIS, MEDLINE and Refer readers share on purpose in `src/read/tagged.ts`. `src/parse.ts` keeps the `parseBibliographicFile` dispatch and re-exports the readers, so the public API is unchanged: the emitted root `dist/index.d.ts` is byte-identical to the previous release and every export of `dist/parse.js` still resolves. A few previously private helpers are now exported from their `src/read/` module (marked `@category internal`) so the readers can share them.
+
 ## 0.3.0
 
 ### Minor Changes
