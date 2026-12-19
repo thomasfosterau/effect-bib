@@ -1,5 +1,5 @@
 /**
- * Unit tests for the tagged-line readers in `src/parse.ts`: PubMed / MEDLINE
+ * Unit tests for the tagged-line readers in `src/read/`: PubMed / MEDLINE
  * (`parseMedline`, PubMed's `.nbib` export) and Refer / EndNote tagged
  * (`parseRefer`), through the whole-file and the streaming front ends.
  *

@@ -1,5 +1,5 @@
 /**
- * Unit tests for the bibliographic file-format parsers (`src/parse.ts`).
+ * Unit tests for the bibliographic file-format parsers (`src/read/`).
  *
  * Drives representative BibTeX / CSL-JSON / CSV / RIS content through the
  * parsers and asserts the CSL-aligned {@link BiblioRecord} mapping, the
