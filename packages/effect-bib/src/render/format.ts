@@ -214,9 +214,9 @@ export function formatNameList(names: readonly CslName[], opts: NameListOptions)
   if (names.length > opts.maxNames) {
     return `${rendered.slice(0, opts.displayBeforeEtAl).join(opts.delimiter)}, ${opts.etAl}`;
   }
-  if (rendered.length === 1) return rendered[0];
+  if (rendered.length === 1) return rendered[0] ?? "";
   const head = rendered.slice(0, -1).join(opts.delimiter);
-  return `${head}${opts.finalDelimiter}${rendered[rendered.length - 1]}`;
+  return `${head}${opts.finalDelimiter}${rendered[rendered.length - 1] ?? ""}`;
 }
 
 /**

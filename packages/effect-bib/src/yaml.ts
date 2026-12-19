@@ -56,14 +56,15 @@ function commentStart(text: string): number {
   const chars = Arr.fromIterable(text);
   const state = Arr.reduce(chars, { quote: "", at: -1, offset: 0 }, (acc, char, index) => {
     const next = { ...acc, offset: acc.offset + char.length };
+    const previous = chars[index - 1] ?? "";
     if (acc.at >= 0) return next;
     if (Str.isNonEmpty(acc.quote)) {
       return char === acc.quote ? { ...next, quote: "" } : next;
     }
-    if ((char === '"' || char === "'") && (index === 0 || /[\s[{,:]/.test(chars[index - 1]))) {
+    if ((char === '"' || char === "'") && (index === 0 || /[\s[{,:]/.test(previous))) {
       return { ...next, quote: char };
     }
-    if (char === "#" && (index === 0 || /\s/.test(chars[index - 1]))) {
+    if (char === "#" && (index === 0 || /\s/.test(previous))) {
       return { ...next, at: acc.offset };
     }
     return next;
@@ -87,11 +88,12 @@ function toLines(source: string): Line[] {
  * line a bounded number of times.
  */
 const linesFrom = (lines: readonly Line[], from: number, keep: (line: Line) => boolean): Line[] =>
-  Arr.unfold(from, (at) =>
-    at < lines.length && keep(lines[at])
-      ? Option.some([lines[at], at + 1] as const)
-      : Option.none(),
-  );
+  Arr.unfold(from, (at) => {
+    const line = lines[at];
+    return at < lines.length && line !== undefined && keep(line)
+      ? Option.some([line, at + 1] as const)
+      : Option.none();
+  });
 
 /** The next line with content, skipping blanks and comments; `None` at the end. */
 function peek(reader: Reader): Option.Option<Line> {
@@ -105,13 +107,14 @@ const KEY_LINE =
 
 /** A line's key and rest when it is a `key: value` line. */
 function keyLine(text: string): Option.Option<readonly [string, string]> {
-  return Option.flatMap(Str.match(KEY_LINE)(text), (match) => {
-    const key = match[1];
-    return Option.map(
-      key.startsWith('"') || key.startsWith("'") ? quoted(key) : Option.some(key.trim()),
-      (name) => [name, match[2] ?? ""] as const,
-    );
-  });
+  return Option.flatMap(Str.match(KEY_LINE)(text), (match) =>
+    Option.flatMap(Option.fromUndefinedOr(match[1]), (key) =>
+      Option.map(
+        key.startsWith('"') || key.startsWith("'") ? quoted(key) : Option.some(key.trim()),
+        (name) => [name, match[2] ?? ""] as const,
+      ),
+    ),
+  );
 }
 
 /** True for a sequence entry line (`-` or `- …`). */
@@ -456,7 +459,10 @@ function firstDocument(source: string): string {
   const start = Option.getOrElse(
     Option.map(
       Arr.findFirstIndex(lines, (line) => /^---\s*$/.test(line) || Str.isNonEmpty(line.trim())),
-      (index) => (/^---\s*$/.test(lines[index]) ? index + 1 : index),
+      (index) => {
+        const line = lines[index];
+        return line !== undefined && /^---\s*$/.test(line) ? index + 1 : index;
+      },
     ),
     () => lines.length,
   );

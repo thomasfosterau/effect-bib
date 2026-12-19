@@ -129,7 +129,7 @@ function attributes(source: string): HashMap.HashMap<string, string> {
     ),
     HashMap.empty<string, string>(),
     (found, match) => {
-      const name = match[1].toLowerCase();
+      const name = (match[1] ?? "").toLowerCase();
       return HashMap.has(found, name)
         ? found
         : HashMap.set(found, name, decodeEntities(match[2] ?? match[3] ?? match[4] ?? ""));

@@ -166,8 +166,9 @@ export function parseCsv(content: string, options: ParseOptions = {}): ParseOutc
 function csvOutcomes(content: string, config: Settings): ParseOutcome[] {
   // The header, the cap, and one row more to tell a truncated file.
   const rows = splitCsvRows(content, config.maxRecords + 1);
-  if (Arr.isArrayEmpty(rows)) return [];
-  const header = parseCsvLine(rows[0].text);
+  const first = rows[0];
+  if (first === undefined) return [];
+  const header = parseCsvLine(first.text);
   const index = csvHeaderIndex(header);
   if (index.title === undefined) return [{ outcome: "skipped", reason: "malformed" }];
 

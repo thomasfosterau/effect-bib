@@ -733,7 +733,7 @@ function howPublishedUrl(reader: Reader): Option.Option<string> {
       Str.match(/^\s*(?:\\url\s*\{([^{}]*)\}|(https?:\/\/\S+))\s*$/)(value),
       (match) => {
         MutableHashSet.add(reader.consumed, "howpublished");
-        return decodeVerbatim(reader, "howpublished")(match[1] ?? match[2]);
+        return decodeVerbatim(reader, "howpublished")(match[1] ?? match[2] ?? "");
       },
     ),
   );

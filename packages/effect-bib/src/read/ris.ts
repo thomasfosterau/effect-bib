@@ -61,8 +61,8 @@ function splitRisRecords(content: string, maxRecords: number): RisRecord[] {
     if (state.done || index % 2 === 1) return { ...state, offset: next };
     const match = /^([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line);
     if (match === null) return { ...state, offset: next };
-    const tag = match[1];
-    const value = match[2].trim();
+    const tag = match[1] ?? "";
+    const value = (match[2] ?? "").trim();
     if (tag === "TY") {
       if (Option.isSome(state.current) && !push(state.current.value)) {
         return { current: Option.none(), done: true, offset: next };
@@ -190,7 +190,11 @@ export function risNames(raw: readonly string[], maxAuthors: number): CslName[] 
     const parts = value.split(",");
     return Result.fromOption(
       parts.length >= 3
-        ? readCslName({ family: parts[0], given: parts[1], suffix: parts.slice(2).join(",") })
+        ? readCslName({
+            family: parts[0] ?? "",
+            given: parts[1] ?? "",
+            suffix: parts.slice(2).join(","),
+          })
         : parsePersonName(value),
       () => undefined,
     );

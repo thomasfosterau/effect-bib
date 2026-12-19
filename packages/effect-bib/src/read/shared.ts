@@ -242,7 +242,8 @@ function lineStarts(content: string): readonly number[] {
 function lineIndex(starts: readonly number[], offset: number, low: number, high: number): number {
   if (low >= high) return low;
   const mid = Math.ceil((low + high) / 2);
-  return starts[mid] <= offset
+  const start = starts[mid];
+  return start !== undefined && start <= offset
     ? lineIndex(starts, offset, mid, high)
     : lineIndex(starts, offset, low, mid - 1);
 }
@@ -257,7 +258,8 @@ export function locator(content: string): (offset: number) => SourcePosition {
   const starts = lineStarts(content);
   return (offset) => {
     const line = lineIndex(starts, offset, 0, starts.length - 1);
-    return { offset, line: line + 1, column: offset - starts[line] + 1 };
+    const start = starts[line];
+    return { offset, line: line + 1, column: offset - (start ?? 0) + 1 };
   };
 }
 

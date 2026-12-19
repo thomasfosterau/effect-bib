@@ -8,6 +8,7 @@
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 import { detectFormat, parseBibliographicFile } from "@thomasfosterau/effect-bib";
+import { expectAt } from "./assert.ts";
 
 describe("detectFormat", () => {
   it.each([
@@ -20,7 +21,7 @@ describe("detectFormat", () => {
     ["%0 Book\n%T T\n%@ 9780062316097\n", "refer"],
   ] as const)("recognises %j as %s, which its parser reads", (content, format) => {
     expect(detectFormat(content)).toEqual(Option.some(format));
-    expect(parseBibliographicFile(content, format)[0].outcome).toBe("parsed");
+    expect(expectAt(parseBibliographicFile(content, format), 0).outcome).toBe("parsed");
   });
 
   it("recognises a parenthesised BibTeX entry", () => {

@@ -129,9 +129,10 @@ function toCslDate(
 function parseEdtf(text: string): Option.Option<CslDate> {
   const sides = text.split("/");
   if (sides.length > 2) return Option.none();
-  if (sides.length === 2 && isOpenEnd(sides[0])) {
+  const [first = "", second = ""] = sides;
+  if (sides.length === 2 && isOpenEnd(first)) {
     // An open start: CSL's open side is a `0` part (as Pandoc writes it); the text is kept in `raw`.
-    return Option.map(readPoint(sides[1]), (end) =>
+    return Option.map(readPoint(second), (end) =>
       toCslDate(
         { parts: [0], season: Option.none(), circa: false },
         Option.some(end),
@@ -139,12 +140,12 @@ function parseEdtf(text: string): Option.Option<CslDate> {
       ),
     );
   }
-  const start = readPoint(sides[0]);
+  const start = readPoint(first);
   if (Option.isNone(start)) return Option.none();
   if (sides.length === 1) return Option.some(toCslDate(start.value, Option.none(), Option.none()));
-  if (isOpenEnd(sides[1]))
+  if (isOpenEnd(second))
     return Option.some(toCslDate(start.value, Option.none(), Option.some(text.trim())));
-  return Option.map(readPoint(sides[1]), (end) =>
+  return Option.map(readPoint(second), (end) =>
     toCslDate(start.value, Option.some(end), Option.none()),
   );
 }
@@ -225,11 +226,20 @@ export function dateFromParts(
 ): Option.Option<CslDate> {
   return Option.map(readBibtexDate(year), (date) => {
     const parts = date["date-parts"];
-    if (parts === undefined || parts.length !== 1 || parts[0].length !== 1) return date;
+    const firstParts = parts?.[0];
+    const firstYear = firstParts?.[0];
+    if (
+      parts === undefined ||
+      parts.length !== 1 ||
+      firstParts === undefined ||
+      firstParts.length !== 1 ||
+      firstYear === undefined
+    )
+      return date;
     if (Option.isNone(month)) return date;
     const refined = Option.isSome(day)
-      ? [parts[0][0], month.value, day.value]
-      : [parts[0][0], month.value];
+      ? [firstYear, month.value, day.value]
+      : [firstYear, month.value];
     return { ...date, "date-parts": [refined] };
   });
 }

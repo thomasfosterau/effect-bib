@@ -21,3 +21,11 @@ export function expectSome<A>(option: Option.Option<A>, what = "a value"): A {
     onSome: (value) => value,
   });
 }
+
+/** The value at an array index; fails the test when the index is absent. */
+export function expectAt<A>(values: readonly A[], index: number, what = "a value"): A {
+  const value = values[index];
+  return value === undefined
+    ? expect.fail(`expected ${what} at index ${index}, got undefined`)
+    : value;
+}

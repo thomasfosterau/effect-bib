@@ -61,6 +61,9 @@ const unescape = (text: string): string =>
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, "&");
 
+/** A JSON member, with an absent key read as JSON null for comparison. */
+const member = (object: Schema.JsonObject, key: string): Schema.Json => object[key] ?? null;
+
 /** A text value as compared: markup stripped, whitespace collapsed, NFC. */
 const plain = (value: Schema.Json): string =>
   P.isString(value) || P.isNumber(value)
@@ -76,18 +79,21 @@ const plain = (value: Schema.Json): string =>
 /** One CSL item's comparable projection: field → canonical text. */
 function projection(item: Schema.JsonObject): Record<string, string> {
   const fields: Array<readonly [string, string]> = [
-    ...TEXT_FIELDS.map((key) => [key, plain(item[key])] as const),
+    ...TEXT_FIELDS.map((key) => [key, plain(member(item, key))] as const),
     // CSL requires a type; Pandoc leaves an entry type it does not map untyped.
-    ["type", plain(item.type) === "" ? "document" : plain(item.type)],
+    ["type", plain(member(item, "type")) === "" ? "document" : plain(member(item, "type"))],
     // Pandoc lower-cases a genre it writes from a BibLaTeX key ("research report").
-    ["genre", plain(item.genre).toLowerCase()],
-    ...TITLE_FIELDS.map((key) => [key, plain(item[key]).toLowerCase()] as const),
-    ["page", plain(item.page).replace(/[–—-]+/g, "-")],
-    ["DOI", plain(item.DOI).toLowerCase()],
+    ["genre", plain(member(item, "genre")).toLowerCase()],
+    ...TITLE_FIELDS.map((key) => [key, plain(member(item, key)).toLowerCase()] as const),
+    ["page", plain(member(item, "page")).replace(/[–—-]+/g, "-")],
+    ["DOI", plain(member(item, "DOI")).toLowerCase()],
     // Ours is the canonical ISBN-13 of the first valid ISBN; Pandoc keeps the text.
-    ["ISBN", Option.getOrElse(decodeIsbn(plain(item.ISBN)), () => plain(item.ISBN))],
-    ...NAME_FIELDS.map((key) => [key, names(item[key])] as const),
-    ...DATE_FIELDS.map((key) => [key, date(item[key])] as const),
+    [
+      "ISBN",
+      Option.getOrElse(decodeIsbn(plain(member(item, "ISBN"))), () => plain(member(item, "ISBN"))),
+    ],
+    ...NAME_FIELDS.map((key) => [key, names(member(item, key))] as const),
+    ...DATE_FIELDS.map((key) => [key, date(member(item, key))] as const),
   ];
   return R.fromEntries(fields.filter(([, value]) => value !== ""));
 }
@@ -108,7 +114,9 @@ const names = (value: Schema.Json): string =>
         .map((name) =>
           ["literal", "family", "given", "dropping-particle", "non-dropping-particle", "suffix"]
             // Pandoc spaces run-together initials ("T.S." → "T. S.").
-            .map((part) => `${part}=${plain(name[part]).replace(/\.\s+(?=\p{Lu}\.)/gu, ".")}`)
+            .map(
+              (part) => `${part}=${plain(member(name, part)).replace(/\.\s+(?=\p{Lu}\.)/gu, ".")}`,
+            )
             .filter((part) => !part.endsWith("="))
             .join(";"),
         )
@@ -122,7 +130,7 @@ const date = (value: Schema.Json): string =>
     onSome: (fields) =>
       fields["date-parts"] !== undefined
         ? globalThis.JSON.stringify(fields["date-parts"])
-        : plain(fields.literal ?? fields.raw),
+        : plain(member(fields, "literal") ?? member(fields, "raw")),
   });
 
 /** The fields on which two projections differ (a field one side lacks included). */

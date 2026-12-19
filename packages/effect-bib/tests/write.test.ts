@@ -23,6 +23,7 @@ import {
   toCslYaml,
   toRis,
 } from "@thomasfosterau/effect-bib";
+import { expectAt } from "./assert.ts";
 
 /** The records of parsed outcomes, failing the test on a skipped one. */
 function records(outcomes: readonly ParseOutcome[]): BiblioRecord[] {
@@ -160,6 +161,8 @@ const corpus: BiblioRecord[] = [
   },
 ].map((item) => fromCslJson({ ...item, "citation-key": item.id }));
 
+const corpusAt = (index: number) => expectAt(corpus, index, "a corpus record");
+
 /** The CSL variables a BibLaTeX round trip keeps. */
 const BIBLATEX_KEYS = [
   "id",
@@ -223,7 +226,7 @@ describe("toBibtex", () => {
   });
 
   it("writes a BibLaTeX entry", () => {
-    expect(toBibtex([corpus[0]])).toBe(
+    expect(toBibtex([corpusAt(0)])).toBe(
       [
         "@book{harari2015,",
         "  author = {Harari, Yuval Noah},",
@@ -246,7 +249,7 @@ describe("toBibtex", () => {
   });
 
   it("writes a classic BibTeX entry: journal, year / month, ASCII accents", () => {
-    const bib = toBibtex([corpus[1], corpus[8]], { dialect: "bibtex" });
+    const bib = toBibtex([corpusAt(1), corpusAt(8)], { dialect: "bibtex" });
     expect(bib).toContain("@article{kuhn,");
     expect(bib).toContain("  journal = {Journal of Science},");
     expect(bib).toContain("  number = {1},");
@@ -262,17 +265,15 @@ describe("toBibtex", () => {
   });
 
   it("escapes LaTeX specials and keeps markup as commands", () => {
-    const [record] = [
-      fromCslJson({
-        type: "article-journal",
-        title: 'The <i>E. coli</i> <span class="nocase">DNA</span> and CO<sub>2</sub> <b>bold</b>',
-      }),
-    ];
+    const record = fromCslJson({
+      type: "article-journal",
+      title: 'The <i>E. coli</i> <span class="nocase">DNA</span> and CO<sub>2</sub> <b>bold</b>',
+    });
     const bib = toBibtex([record]);
     expect(bib).toContain(
       "  title = {The \\emph{E. coli} {DNA} and CO\\textsubscript{2} \\textbf{bold}},",
     );
-    expect(toBibtex([corpus[1]])).toContain(
+    expect(toBibtex([corpusAt(1)])).toContain(
       "  title = {Structure \\& Function of 50\\% of the\\_Things: \\$5 \\#1},",
     );
   });
@@ -297,13 +298,16 @@ describe("toBibtex", () => {
   });
 
   it("writes `and others` back and the tex.* passthrough", () => {
-    const [parsed] = records(
-      parseBibtex(
-        "@misc{k, title = {T}, author = {Doe, Jane and others}, howpublished = {Print}, foo = {Bar}}",
-        {
-          mode: "lenient",
-        },
+    const parsed = expectAt(
+      records(
+        parseBibtex(
+          "@misc{k, title = {T}, author = {Doe, Jane and others}, howpublished = {Print}, foo = {Bar}}",
+          {
+            mode: "lenient",
+          },
+        ),
       ),
+      0,
     );
     const bib = toBibtex([parsed]);
     expect(bib).toContain("  author = {Doe, Jane and others},");
@@ -315,7 +319,7 @@ describe("toBibtex", () => {
     expect(back.map((record) => project(record, BIBLATEX_KEYS))).toEqual(
       corpus.map((record) => project(record, BIBLATEX_KEYS)),
     );
-    expect(back[7].identifiers.arxiv).toBe("1706.03762");
+    expect(expectAt(back, 7).identifiers.arxiv).toBe("1706.03762");
   });
 
   it("round-trips the classic BibTeX types and fields", () => {
@@ -376,7 +380,7 @@ describe("toBibtex", () => {
 
 describe("toRis", () => {
   it("writes an RIS record with CRLF line ends", () => {
-    expect(toRis([corpus[1]])).toBe(
+    expect(toRis([corpusAt(1)])).toBe(
       [
         "TY  - JOUR",
         "ID  - kuhn",
@@ -457,7 +461,7 @@ describe("toRis", () => {
       ris.map((record) => record.issued?.["date-parts"]?.[0]?.[0]),
     );
     // Personal names (and their suffixes) survive; RIS has no corporate form.
-    expect(back[1].author?.slice(0, 2)).toEqual([
+    expect(expectAt(back, 1).author?.slice(0, 2)).toEqual([
       { family: "van der Berg", given: "Anna" },
       { family: "King", given: "Martin Luther", suffix: "Jr." },
     ]);
@@ -509,7 +513,7 @@ describe("CSL YAML", () => {
       "  URL: https://example.org/#frag",
       "...",
     ].join("\n");
-    const [record] = records(parseCslYaml(yaml));
+    const record = expectAt(records(parseCslYaml(yaml)), 0);
     expect(record).toMatchObject({
       type: "article-journal",
       id: "doe2020",
@@ -547,7 +551,9 @@ describe("CSL YAML", () => {
 });
 
 /** The single record a lenient read yields, or the outcome when it is not one. */
-const one = (yaml: string) => parseCslYaml(yaml, { mode: "lenient" });
+const one = (yaml: string): [ParseOutcome] => [
+  expectAt(parseCslYaml(yaml, { mode: "lenient" }), 0, "a parse outcome"),
+];
 
 describe("CSL YAML reader edge cases", () => {
   it("reads quoted escapes, multi-line scalars and null values", () => {
@@ -646,7 +652,7 @@ describe("writer edge cases", () => {
     expect(bibtex).toContain("  title = {中文 and {\\.z}},");
     expect(bibtex).not.toContain("entrysubtype");
     expect(bibtex).toContain("  year = {2020-05},");
-    const [back] = records(parseBibtex(biblatex, { mode: "lenient" }));
+    const back = expectAt(records(parseBibtex(biblatex, { mode: "lenient" })), 0);
     expect(back.editor).toEqual([
       { family: "Gogh", given: "Vincent", "non-dropping-particle": "van" },
     ]);
@@ -658,8 +664,10 @@ describe("writer edge cases", () => {
     ]);
     expect(ris.split("\r\n")[0]).toBe("TY  - GEN");
     expect(
-      records(parseRis("TY  - GEN\r\nTI  - T\r\nAU  - , , \r\nER  - ", { mode: "lenient" }))[0]
-        .author,
+      expectAt(
+        records(parseRis("TY  - GEN\r\nTI  - T\r\nAU  - , , \r\nER  - ", { mode: "lenient" })),
+        0,
+      ).author,
     ).toBeUndefined();
     expect(toRis([])).toBe("");
   });

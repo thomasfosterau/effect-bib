@@ -237,7 +237,7 @@ const isoYear = (year: number): string => {
 };
 
 /** One `date-parts` entry as an ISO 8601 date. */
-const isoPoint = (parts: readonly number[]): string =>
+const isoPoint = (parts: Arr.NonEmptyReadonlyArray<number>): string =>
   [isoYear(parts[0]), ...parts.slice(1, 3).map((part) => pad(part, 2))].join("-");
 
 /** True for a season the EDTF month codes 21–24 can carry. */
@@ -250,23 +250,21 @@ const isSeason = (season: CslDate["season"]): season is number =>
  */
 function edtf(date: CslDate): Option.Option<string> {
   const parts = date["date-parts"];
-  if (
-    parts === undefined ||
-    Arr.isReadonlyArrayEmpty(parts) ||
-    Arr.isReadonlyArrayEmpty(parts[0])
-  ) {
+  const first = parts?.[0];
+  if (parts === undefined || first === undefined || !Arr.isReadonlyArrayNonEmpty(first)) {
     return Option.fromUndefinedOr(date.literal ?? date.raw);
   }
   if (parts.length === 1 && date.raw !== undefined && date.raw.includes("/"))
     return Option.some(date.raw);
   const circa = date.circa === undefined || date.circa === false || date.circa === 0 ? "" : "~";
   const start =
-    parts[0].length === 1 && isSeason(date.season)
-      ? `${isoYear(parts[0][0])}-${20 + date.season}`
-      : isoPoint(parts[0]);
+    first.length === 1 && isSeason(date.season)
+      ? `${isoYear(first[0])}-${20 + date.season}`
+      : isoPoint(first);
+  const second = parts[1];
   const end =
-    parts.length > 1 && Arr.isReadonlyArrayNonEmpty(parts[1])
-      ? `/${isoPoint(parts[1])}${circa}`
+    second !== undefined && Arr.isReadonlyArrayNonEmpty(second)
+      ? `/${isoPoint(second)}${circa}`
       : "";
   return Option.some(`${start}${circa}${end}`);
 }
@@ -284,14 +282,19 @@ function issuedFields(writer: Writer): Field[] {
   if (issued === undefined) return [];
   if (writer.dialect === "biblatex") return Arr.fromOption(dateField("date", Option.some(issued)));
   const parts = issued["date-parts"];
+  const dateParts = parts?.[0];
   const single =
     parts !== undefined &&
     parts.length === 1 &&
-    parts[0].length > 1 &&
+    dateParts !== undefined &&
+    dateParts.length > 1 &&
     !isSeason(issued.season) &&
     (issued.circa === undefined || issued.circa === false || issued.circa === 0);
-  if (!single) return Arr.fromOption(dateField("year", Option.some(issued)));
-  const [year, month, day] = parts[0];
+  if (!single || dateParts === undefined)
+    return Arr.fromOption(dateField("year", Option.some(issued)));
+  const [year, month, day] = dateParts;
+  if (year === undefined || month === undefined)
+    return Arr.fromOption(dateField("year", Option.some(issued)));
   return [
     { name: "year", value: year < 0 ? isoYear(year) : year.toString() },
     {
@@ -590,6 +593,6 @@ export function toBibtex(
 ): string {
   const dialect = options.dialect ?? "biblatex";
   const keys = citationKeys(records);
-  const entries = Arr.map(records, (record, index) => writeEntry(record, keys[index], dialect));
+  const entries = Arr.zipWith(records, keys, (record, key) => writeEntry(record, key, dialect));
   return Arr.isArrayEmpty(entries) ? "" : `${entries.join("\n\n")}\n`;
 }

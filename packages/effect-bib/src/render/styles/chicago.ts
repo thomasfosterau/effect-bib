@@ -97,8 +97,9 @@ function noteNames(
   ctx: RenderContext,
   form: (name: CslName) => string,
 ): string {
-  if (Arr.isReadonlyArrayEmpty(names)) return "";
-  if (names.length >= 4) return `${form(names[0])} ${ctx.locale.etAl}`;
+  const first = Arr.head(names);
+  if (Option.isNone(first)) return "";
+  if (names.length >= 4) return `${form(first.value)} ${ctx.locale.etAl}`;
   return joinNames(names.map(form), ctx.locale.and);
 }
 
@@ -284,7 +285,9 @@ function noteFull(record: BiblioRecord, ctx: RenderContext): RichText {
 /** A later note: `Harari, Sapiens`, the title cut at its colon. */
 function noteShort(record: BiblioRecord, ctx: RenderContext): RichText {
   const names = noteNames(contributors(record), ctx, citationName);
-  const short = Option.map(plainField(record, "title"), (title) => title.split(":")[0].trim());
+  const short = Option.map(plainField(record, "title"), (title) =>
+    (title.split(":")[0] ?? "").trim(),
+  );
   const kind = referenceClass(record.type);
   const title = Option.map(short, (value) =>
     kind === "book" || kind === "generic" ? italic(text(value)) : text(`“${value}”`),

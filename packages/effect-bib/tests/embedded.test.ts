@@ -12,7 +12,7 @@ import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib";
-import { expectSome } from "./assert.ts";
+import { expectAt, expectSome } from "./assert.ts";
 
 /** A JSON value as JSON text. */
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Json));
@@ -297,7 +297,7 @@ describe("COinS", () => {
       identifiers: { isbn: "9780062316097" },
     });
     expect(coins[2]).toMatchObject({ "container-title": "The Book", page: "1-20" });
-    expect(coins[3].identifiers.pmid).toBe("15371539");
+    expect(expectAt(coins, 3).identifiers.pmid).toBe("15371539");
   });
 
   it("keeps at most maxRecords spans", () => {
@@ -333,7 +333,7 @@ describe("partial values", () => {
         `<span class="Z3988" title="rft.title=T&amp;rft.aulast=Doe&amp;rft.au=Doe%2C+"></span>`,
       ),
     );
-    expect(coins[0].author).toEqual([{ family: "Doe" }]);
+    expect(expectAt(coins, 0).author).toEqual([{ family: "Doe" }]);
   });
 });
 
@@ -354,7 +354,7 @@ describe("links", () => {
       { url: "https://example.org/page" },
     );
     expect(expectSome(record).URL).toBe("https://example.org/page");
-    expect(coins[0].URL).toBeUndefined();
+    expect(expectAt(coins, 0).URL).toBeUndefined();
   });
 
   it("takes a later source's safe URL over an unsafe one, and resolves relative links against the page", () => {

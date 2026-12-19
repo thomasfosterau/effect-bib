@@ -219,7 +219,7 @@ describe("BiblioLookup.byDoiCsl", () => {
     ["an agency with credentials", "https://user:pw@api.crossref.org/works/x"],
     ["an agency on another port", "https://api.crossref.org:8443/works/x"],
     ["an unparseable location", "https://[bad"],
-  ])("refuses a redirect to %s", ([, location]) =>
+  ] as const)("refuses a redirect to %s", ([, location]) =>
     Effect.gen(function* () {
       const { layer, urls } = stubRouter({ [url]: { status: 302, body: {}, location } });
       const failure = yield* Effect.flip(withLookup(layer, (lookup) => lookup.byDoiCsl(doi)));

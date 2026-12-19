@@ -699,7 +699,7 @@ export function yearOf(date?: CslDate): Option.Option<number> {
   if (first !== undefined) return sanitiseYear(first);
   return Option.flatMap(
     Option.flatMapNullishOr(Option.fromUndefinedOr(date?.raw), (raw) => /\b(\d{4})\b/.exec(raw)),
-    (match) => sanitiseYear(match[1]),
+    (match) => Option.flatMap(Option.fromUndefinedOr(match[1]), sanitiseYear),
   );
 }
 
@@ -1092,7 +1092,11 @@ function readCslNames(
     Arr.filterMap(
       CSL_NAME_VARS,
       (key): Result.Result<readonly [CslNameVar, readonly CslName[]], void> => {
-        const list = fromCslNameList(readCslNameArray(obj[key], maxNames));
+        const value = obj[key];
+        const list =
+          value === undefined
+            ? Option.none<readonly CslName[]>()
+            : fromCslNameList(readCslNameArray(value, maxNames));
         return Option.isNone(list) ? Result.failVoid : Result.succeed([key, list.value] as const);
       },
     ),

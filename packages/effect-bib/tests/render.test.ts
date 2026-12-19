@@ -50,7 +50,7 @@ import {
   toHtml,
   vancouverStyle,
 } from "@thomasfosterau/effect-bib";
-import { expectSome } from "./assert.ts";
+import { expectAt, expectSome } from "./assert.ts";
 
 // ── Test data builders (kept trivial for a low CRAP score) ────────────
 
@@ -214,8 +214,8 @@ describe("determinism", () => {
     const a: BiblioRecord = { ...book, title: "Same Title" };
     const b: BiblioRecord = { ...book, title: "Same Title", publisher: "Second" };
     const rendered = renderBibliography([a, b], { style: apaStyle });
-    expect(rendered.entries[0].text).toContain("Harper");
-    expect(rendered.entries[1].text).toContain("Second");
+    expect(expectAt(rendered.entries, 0).text).toContain("Harper");
+    expect(expectAt(rendered.entries, 1).text).toContain("Second");
   });
 });
 
@@ -663,11 +663,11 @@ describe("renderBibliography output shape", () => {
   it("numbers numeric-style entries and leaves author-date entries unlabelled", () => {
     const numeric = renderBibliography(mixed, { style: vancouverStyle });
     expect(numeric.style).toBe("vancouver");
-    expect(numeric.entries[0].label).toStrictEqual(Option.some("1."));
-    expect(numeric.entries[0].index).toBe(1);
+    expect(expectAt(numeric.entries, 0).label).toStrictEqual(Option.some("1."));
+    expect(expectAt(numeric.entries, 0).index).toBe(1);
 
     const dated = renderBibliography(mixed, { style: apaStyle });
-    expect(dated.entries[0].label).toStrictEqual(Option.none());
+    expect(expectAt(dated.entries, 0).label).toStrictEqual(Option.none());
   });
 });
 
@@ -705,6 +705,6 @@ describe("coverage edges", () => {
   it("APA sorting falls back to the title (and year 0) for author-less, undated records", () => {
     const anon: BiblioRecord = { ...bare("book"), title: "Anonymous" };
     const bib = renderBibliography([book, anon], { style: apaStyle });
-    expect(bib.entries[0].text).toContain("Anonymous");
+    expect(expectAt(bib.entries, 0).text).toContain("Anonymous");
   });
 });
