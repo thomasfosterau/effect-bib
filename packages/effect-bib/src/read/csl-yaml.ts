@@ -11,7 +11,7 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { readYaml } from "../yaml.ts";
-import { cslItemOutcomes, decodeCslItemArray } from "./csl-json.ts";
+import { cslItemOutcomes, readCslItemArray } from "./csl-json.ts";
 import { type ParseOptions, type ParseOutcome, settings, withinInputCap } from "./shared.ts";
 
 /** A parsed CSL YAML body: a `references:` mapping (Pandoc's form). */
@@ -68,7 +68,7 @@ export function parseCslYaml(content: string, options: ParseOptions = {}): Parse
     const items = Option.flatMap(readYaml(input), (data) =>
       Option.orElse(
         Option.map(decodeCslReferences(data), (body) => body.references),
-        () => decodeCslItemArray(data),
+        () => readCslItemArray(data),
       ),
     );
     return Option.match(items, {

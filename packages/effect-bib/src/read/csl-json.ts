@@ -99,13 +99,19 @@ function cslImportOutcome(
 /** Decodes an untrusted JSON document body; `None` when the text is not JSON. */
 const decodeJsonBody = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json));
 
+/** A parsed CSL body that is a bare array of items. */
+const decodeCslItemArray = Schema.decodeUnknownOption(Schema.Array(Schema.Json));
+
 /**
- * A parsed CSL body that is a bare array of items.
+ * A parsed CSL body as a bare top-level array of items, for the CSL YAML
+ * reader; `None` when the body is not one.
  *
  * @category internal
  * @since 0.3.1
  */
-export const decodeCslItemArray = Schema.decodeUnknownOption(Schema.Array(Schema.Json));
+export function readCslItemArray(data: Schema.Json): Option.Option<readonly Schema.Json[]> {
+  return decodeCslItemArray(data);
+}
 
 /** A parsed CSL body that is a `{ items: [...] }` envelope. */
 const decodeCslEnvelope = Schema.decodeUnknownOption(
