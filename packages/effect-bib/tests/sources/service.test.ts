@@ -6,10 +6,12 @@
 import { it } from "@effect/vitest";
 import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
+import * as TestClock from "effect/testing/TestClock";
 import { FetchHttpClient } from "effect/http";
 import {
   BiblioLookup,
@@ -306,6 +308,20 @@ describe("BiblioLookup.byTitle", () => {
       const { layer } = stubRouter({});
       const results = yield* withLookup(layer, (lookup) => lookup.byTitle("nothing matches this"));
       expect(results).toEqual([]);
+    }),
+  );
+
+  it.effect("applies the shared timeout to a fixed-host JSON lookup", () =>
+    Effect.gen(function* () {
+      const layer = FetchHttpClient.layer.pipe(
+        Layer.provide(Layer.succeed(FetchHttpClient.Fetch, () => Promise.race([]))),
+      );
+      const fiber = yield* Effect.forkChild(
+        Effect.flip(withLookup(layer, (lookup) => lookup.byTitle("Sapiens"))),
+      );
+      yield* TestClock.adjust("11 seconds");
+      const failure = yield* Fiber.join(fiber);
+      expect(failure).toMatchObject({ source: "openalex", description: "timed out" });
     }),
   );
 });

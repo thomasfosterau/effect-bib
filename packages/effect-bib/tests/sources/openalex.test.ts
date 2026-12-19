@@ -8,8 +8,10 @@ import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Arr from "effect/Array";
+import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { FetchHttpClient } from "effect/http";
 import { decodeDoi } from "@thomasfosterau/effect-bib";
 import {
   lookupOpenAlexByDoi,
@@ -155,6 +157,36 @@ describe("lookupOpenAlexByDoi", () => {
           ),
         ),
       ).toBeInstanceOf(LookupFailed);
+    }),
+  );
+
+  it.effect("does not expose the request URL or contact in a transport error", () =>
+    Effect.gen(function* () {
+      const path = `https://api.openalex.org/works/doi:${encodeURIComponent(REQUESTED_DOI)}?${MAILTO}`;
+      const layer = FetchHttpClient.layer.pipe(
+        Layer.provide(
+          Layer.succeed(FetchHttpClient.Fetch, () =>
+            Promise.reject(new TypeError(`socket failed for ${path}&api_key=secret`)),
+          ),
+        ),
+      );
+      const failure = yield* Effect.flip(
+        withLayer(
+          Effect.gen(function* () {
+            const client = yield* filteredClient;
+            return yield* lookupOpenAlexByDoi(client, REQUESTED_DOI, CONTACT);
+          }),
+          layer,
+        ),
+      );
+      expect(failure).toMatchObject({
+        source: "openalex",
+        description: expect.stringMatching(/^request failed: [A-Za-z]+$/),
+      });
+      expect(failure.description).not.toContain(CONTACT.email);
+      expect(failure.description).not.toContain("mailto");
+      expect(failure.description).not.toContain("https://");
+      expect(failure.description).not.toContain("secret");
     }),
   );
 });

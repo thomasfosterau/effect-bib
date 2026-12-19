@@ -23,6 +23,7 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 | `vp run -r docgen` | Compile and execute every JSDoc `@example` |
 | `vp run ci` | Everything CI runs, in the same order |
 | `vp test run tests/<file>` | One test file, from inside `packages/effect-bib` |
+| `vp run --filter ./packages/effect-bib bench` | Repeated warm timings for the scanner, readers, streaming and rendering; run before and after any hot-path conversion |
 
 `vp check` (format + lint) and `vp run check` (the type gate) are different commands.
 
@@ -31,6 +32,7 @@ The main branch is `trunk`. Branch off `trunk`, open a pull request into `trunk`
 ## Coding guidelines
 
 - **Effect.** Use Effect (v4) idioms throughout, and prefer Effect's own modules (`Option`, `Array`, `Match`, `Schema`, `effect/http`, …) to hand-rolled equivalents; convert existing code when you touch it, where practical. Exceptions: non-Effect APIs (adapt them at the edge) and hot paths where measurement shows plain code is needed. Read the installed package rather than guessing an API: `node_modules/effect/` ships `AGENTS.md`, `ai-docs/`, typings and source. The lint config enforces the house idioms (absent values are `Option`; Effect modules are namespace imports, with the `Arr` / `P` / `R` / `Str` / `Eq` / `Bool` aliases); fix findings in code rather than disabling a rule.
+- **Lookup failures and responses.** Error descriptions use fixed reason tags, statuses and source names, never `String(error)`, request URLs, contact parameters, credentials or upstream body text. `RefusedUrl` redacts userinfo, query and fragment. Every upstream body has a time and streamed-byte bound, including fixed-host JSON lookups.
 - **Exports** follow Effect v4's layout: `index.ts` re-exports PascalCase modules as namespaces (`export * as Record from "./Record.ts"`), each also importable through its own PascalCase subpath. The current flat root predates this; new modules follow it.
 - **Imports.** Relative imports carry their `.ts` extension. Tests import from `vite-plus/test` or `@effect/vitest`, never `vitest`.
 - **Comments.** A file-level comment only when it gives real context, in under 50 words. Doc comments where they help someone reading IntelliSense, adding to the signature rather than restating it; every export carries `@since`, and the entry points an `@example` that `docgen` executes (assert with `node:assert`, don't `console.log`). Inline comments only for what the code can't say. Don't reference issues, PRs or CI runs in comments.

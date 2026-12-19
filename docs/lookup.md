@@ -49,7 +49,7 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
   const lookupLayer = biblioLookupClientLayer({ contact }).pipe(Layer.provide(pinned));
   ```
 
-`byDoiCsl` uses the same policy for its redirects (the resolver included, when you pass one), on top of its registration-agency allow-list, and the same time and size bounds.
+`byDoiCsl` uses the same policy for its redirects (the resolver included, when you pass one), on top of its registration-agency allow-list, and the same time and size bounds. The fixed-host OpenLibrary, Crossref and OpenAlex JSON lookups also have a ten-second timeout and a `MAX_INPUT_LENGTH`-byte streamed body cap.
 
 ## Layers and contact
 
@@ -70,7 +70,7 @@ program.pipe(Effect.provide(lookupLayer)); // Effect<Option<BiblioRecord>, Looku
 
 ## Errors
 
-**Errors** — `InvalidIdentifier { kind: "isbn" | "doi", value }` and `RefusedUrl { url, reason }` (fix the input, don't retry) and `LookupFailed { source: LookupSource, description }` (transport, non-404 status, refused redirect, bound exceeded or decode failure); `LookupError` is their union and `LookupSource` is `"openlibrary" | "crossref" | "openalex" | "doi" | "web"`.
+**Errors** — `InvalidIdentifier { kind: "isbn" | "doi", value }` and `RefusedUrl { url, reason }` (fix the input, don't retry) and `LookupFailed { source: LookupSource, description }` (transport, non-404 status, refused redirect, bound exceeded or decode failure); `LookupError` is their union and `LookupSource` is `"openlibrary" | "crossref" | "openalex" | "doi" | "web"`. A `RefusedUrl` omits credentials, query and fragment from `url`, and uses `<unparseable URL>` for unparseable input. `LookupFailed.description` contains only a fixed reason, status or source name: never a request URL, contact parameter, credential or unnecessary upstream response detail, so errors are safe to log.
 
 ## Per-source functions
 

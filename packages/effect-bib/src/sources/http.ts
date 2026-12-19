@@ -16,9 +16,11 @@ import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientResponse, type HttpClientError } from "effect/http";
+import { HttpClient, type HttpClientError } from "effect/http";
+import { MAX_INPUT_LENGTH } from "../parse.ts";
 import { sanitiseText } from "../record.ts";
 import { LookupFailed, type LookupSource } from "./errors.ts";
+import { readBoundedText, withFetchTimeout } from "./fetch-policy.ts";
 
 /** Classifies an HttpClientError as a 404 (→ not found) or a real fault. */
 function isNotFound(error: HttpClientError.HttpClientError): boolean {
@@ -42,14 +44,17 @@ export function firstString(values: Option.Option<readonly unknown[]>): Option.O
 function describeHttpError(error: HttpClientError.HttpClientError): string {
   return error.reason._tag === "StatusCodeError"
     ? `upstream returned HTTP ${error.reason.response.status}`
-    : `request failed: ${String(error)}`;
+    : `request failed: ${error.reason._tag}`;
 }
 
 /**
- * Builds a JSON GET helper bound to a base URL and a source name. Decodes
- * the body through `schema`, mapping 404 → `Option.none()` and every other
- * failure → a {@link LookupFailed} on the typed channel. Shared by every
+ * Builds a JSON GET helper bound to a base URL and a source name. Reads at
+ * most `MAX_INPUT_LENGTH` bytes within the shared ten-second timeout, then
+ * decodes the body through `schema`, mapping 404 → `Option.none()` and every
+ * other failure → a {@link LookupFailed} on the typed channel. Shared by every
  * source client so the untrusted-response discipline lives in one place.
+ * Descriptions contain only fixed reason tags, statuses and source names:
+ * never request URLs, contact parameters, credentials or upstream body text.
  *
  * @since 0.1.0
  */
@@ -60,18 +65,23 @@ export const jsonGet =
     schema: S,
   ): Effect.Effect<Option.Option<S["Type"]>, LookupFailed, S["DecodingServices"]> =>
     client.get(`${base}${path}`).pipe(
-      Effect.flatMap(HttpClientResponse.schemaBodyJson(schema)),
-      Effect.asSome,
+      Effect.flatMap((response) =>
+        readBoundedText(response, MAX_INPUT_LENGTH, source).pipe(
+          Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
+          Effect.asSome,
+        ),
+      ),
+      (exchange) => withFetchTimeout(exchange, source),
       Effect.catchTags({
         HttpClientError: (error) =>
           isNotFound(error)
             ? Effect.succeed(Option.none<S["Type"]>())
             : Effect.fail(new LookupFailed({ source, description: describeHttpError(error) })),
-        SchemaError: (error) =>
+        SchemaError: () =>
           Effect.fail(
             new LookupFailed({
               source,
-              description: `${source} response did not match the expected shape: ${String(error)}`,
+              description: `${source} response did not match the expected shape`,
             }),
           ),
       }),

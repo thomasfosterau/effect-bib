@@ -366,10 +366,10 @@ function follow(
  *
  * @since 0.1.0
  */
-export const withFetchTimeout = <A, E>(
-  exchange: Effect.Effect<A, E>,
+export const withFetchTimeout = <A, E, R>(
+  exchange: Effect.Effect<A, E, R>,
   source: LookupSource,
-): Effect.Effect<A, E | LookupFailed> =>
+): Effect.Effect<A, E | LookupFailed, R> =>
   exchange.pipe(
     Effect.timeoutOrElse({
       duration: FETCH_TIMEOUT,

@@ -5,11 +5,12 @@
  */
 
 import { it } from "@effect/vitest";
-import { describe, expect } from "vite-plus/test";
+import { assert, describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
 import { FetchHttpClient, type HttpClient } from "effect/http";
 import {
@@ -210,8 +211,41 @@ describe("BiblioLookup.byUrl", () => {
       const { layer, urls } = stubRouter({});
       const failure = yield* Effect.flip(byUrl(layer, url));
       expect(failure).toBeInstanceOf(RefusedUrl);
-      expect(failure).toMatchObject({ url });
       expect(urls).toEqual([]);
+    }),
+  );
+
+  it.effect("redacts credentials, query and fragment from RefusedUrl", () =>
+    Effect.gen(function* () {
+      const credential = yield* Effect.flip(
+        byUrl(stubRouter({}).layer, "https://user:secret@example.org/paper"),
+      );
+      assert(Schema.is(RefusedUrl)(credential));
+      expect(credential).toMatchObject({
+        url: "https://example.org/paper",
+        reason: "embedded credentials",
+      });
+      expect(credential.url).not.toContain("secret");
+      expect(credential.reason).not.toContain("secret");
+      expect(String(credential)).not.toContain("secret");
+      const query = yield* Effect.flip(
+        byUrl(stubRouter({}).layer, "https://example.org:8443/paper?api_key=secret#access_token"),
+      );
+      assert(Schema.is(RefusedUrl)(query));
+      expect(query).toMatchObject({ url: "https://example.org:8443/paper" });
+      expect(query.url).not.toContain("secret");
+      expect(query.url).not.toContain("access_token");
+      expect(query.reason).not.toContain("secret");
+      expect(String(query)).not.toContain("secret");
+      expect(String(query)).not.toContain("access_token");
+    }),
+  );
+
+  it.effect("does not echo an unparseable URL in RefusedUrl", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(byUrl(stubRouter({}).layer, "not a url"));
+      expect(failure).toMatchObject({ url: "<unparseable URL>", reason: "an unparseable URL" });
+      expect(String(failure)).not.toContain("not a url");
     }),
   );
 
@@ -371,6 +405,23 @@ describe("BiblioLookup.byUrl over a raw response", () => {
       const failure = yield* Effect.flip(byUrl(layer, START));
       expect(failure).toBeInstanceOf(LookupFailed);
       expect(failure).toMatchObject({ description: expect.stringContaining("no content type") });
+    }),
+  );
+
+  it.effect("does not echo an upstream content type in LookupFailed", () =>
+    Effect.gen(function* () {
+      const layer = answering(
+        () =>
+          new Response(null, {
+            status: 200,
+            headers: { "content-type": "text/plain secret" },
+          }),
+      );
+      const failure = yield* Effect.flip(byUrl(layer, START));
+      expect(failure).toMatchObject({
+        description: "not an HTML page (unsupported content type)",
+      });
+      expect(String(failure)).not.toContain("secret");
     }),
   );
 

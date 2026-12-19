@@ -8,7 +8,7 @@ import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { decodeDoi } from "@thomasfosterau/effect-bib";
+import { decodeDoi, MAX_INPUT_LENGTH } from "@thomasfosterau/effect-bib";
 import {
   CrossrefResponse,
   lookupCrossrefByDoi,
@@ -151,25 +151,52 @@ describe("lookupCrossrefByDoi", () => {
     }),
   );
 
-  it.effect("fails with LookupFailed when the body has the wrong shape", () =>
+  it.effect("fails safely with LookupFailed when the body has the wrong shape", () =>
     Effect.gen(function* () {
       const { layer } = stubRouter({
         [`https://api.crossref.org/works/${encodeURIComponent(REQUESTED_DOI)}`]: {
           status: 200,
-          body: { message: "not an object" },
+          body: { message: "not an object secret https://user:pw@example.org/?api_key=secret" },
         },
       });
-      expect(
-        yield* Effect.flip(
-          withLayer(
-            Effect.gen(function* () {
-              const client = yield* filteredClient;
-              return yield* lookupCrossrefByDoi(client, REQUESTED_DOI);
-            }),
-            layer,
-          ),
+      const failure = yield* Effect.flip(
+        withLayer(
+          Effect.gen(function* () {
+            const client = yield* filteredClient;
+            return yield* lookupCrossrefByDoi(client, REQUESTED_DOI);
+          }),
+          layer,
         ),
-      ).toBeInstanceOf(LookupFailed);
+      );
+      expect(failure).toBeInstanceOf(LookupFailed);
+      expect(failure.description).toBe("crossref response did not match the expected shape");
+      expect(failure.description).not.toContain("secret");
+      expect(failure.description).not.toContain("https://");
+    }),
+  );
+
+  it.effect("refuses a fixed-host JSON body declared over the input cap", () =>
+    Effect.gen(function* () {
+      const { layer } = stubRouter({
+        [`https://api.crossref.org/works/${encodeURIComponent(REQUESTED_DOI)}`]: {
+          status: 200,
+          body: { message: { title: ["X"] } },
+          headers: { "content-length": String(MAX_INPUT_LENGTH + 1) },
+        },
+      });
+      const failure = yield* Effect.flip(
+        withLayer(
+          Effect.gen(function* () {
+            const client = yield* filteredClient;
+            return yield* lookupCrossrefByDoi(client, REQUESTED_DOI);
+          }),
+          layer,
+        ),
+      );
+      expect(failure).toMatchObject({
+        source: "crossref",
+        description: expect.stringContaining("larger than"),
+      });
     }),
   );
 });
