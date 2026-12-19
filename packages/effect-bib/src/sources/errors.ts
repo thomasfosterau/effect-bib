@@ -53,7 +53,8 @@ export class LookupFailed extends Schema.TaggedError<
  * A URL the caller supplied that the request policy will not fetch — a
  * non-http(s) scheme, embedded credentials, a non-default port, or a
  * private, loopback, link-local, unique-local or local-network host — with
- * the reason. Fix the input, don't retry.
+ * the reason. Fix the input, don't retry. The `url` omits credentials, query
+ * and fragment so refusing a request does not disclose them in an error log.
  *
  * @since 0.1.0
  */

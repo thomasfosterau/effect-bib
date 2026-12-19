@@ -11,7 +11,7 @@ Reference management on [Effect](https://effect.website): typed CSL-JSON records
 pnpm add @thomasfosterau/effect-bib effect
 ```
 
-`effect` `^4.0.0` is a peer; `@thomasfosterau/effect-parse` is an optional peer, needed by the root entry's parsers.
+`effect` `^4.0.6` is a peer; `@thomasfosterau/effect-parse` is an optional peer, needed by the root entry's parsers.
 
 ## Example
 
@@ -30,7 +30,7 @@ assert.strictEqual(renderReference(record, { style: apaStyle }), "(n.d.). Sapien
 
 | Package | Entry points |
 | --- | --- |
-| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (records, identifiers, parsers and writers, dedup, rendering; browser-safe), `./record` (the record model alone, `effect` only), `./sources` (Crossref / OpenAlex / OpenLibrary lookup over `HttpClient`) |
+| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (records, identifiers, parsers and writers, dedup, rendering; browser-safe), `./record` (the record model alone, `effect` only), `./sources` (Crossref / OpenAlex / OpenLibrary lookup over `HttpClient`), `./xml` (EndNote XML and MODS) |
 
 ## Docs
 

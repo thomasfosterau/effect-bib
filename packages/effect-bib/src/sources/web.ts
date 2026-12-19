@@ -52,6 +52,23 @@ export interface WebPageOptions {
 const failed = (description: string): LookupFailed =>
   new LookupFailed({ source: "web", description });
 
+const redactedUrl = (value: string): string =>
+  Result.match(Result.try({ try: () => new URL(value), catch: () => "unparseable" }), {
+    onFailure: () => "<unparseable URL>",
+    onSuccess: (url) => {
+      if (url.username === "" && url.password === "" && url.search === "" && url.hash === "")
+        return value;
+      url.username = "";
+      url.password = "";
+      url.search = "";
+      url.hash = "";
+      return url.href;
+    },
+  });
+
+const refused = (url: string, reason: string): RefusedUrl =>
+  new RefusedUrl({ url: redactedUrl(url), reason });
+
 /** Reads the final response: `None` on a 404, the page's embedded metadata from an HTML 2xx. */
 function readPage({
   url,
@@ -62,7 +79,9 @@ function readPage({
     return Effect.fail(failed(`upstream returned HTTP ${response.status}`));
   const type = mediaType(response);
   if (!Arr.contains(HTML_TYPES, type))
-    return Effect.fail(failed(`not an HTML page (${type === "" ? "no content type" : type})`));
+    return Effect.fail(
+      failed(`not an HTML page (${type === "" ? "no content type" : "unsupported content type"})`),
+    );
   return readBoundedText(response, MAX_INPUT_LENGTH, "web").pipe(
     Effect.map((html) => {
       const found = readEmbeddedMetadata(html, { url: url.href });
@@ -82,8 +101,10 @@ function readPage({
  * with credentials or a non-default port, or naming a private, loopback,
  * link-local, unique-local, reserved or local-network host (or, with
  * `options.resolveAddresses`, a host resolving to one) — fails with
- * {@link RefusedUrl} before any request. A redirect is re-checked against
- * the same policy and followed by hand, at most five deep; a refused one,
+ * {@link RefusedUrl} before any request; its `url` omits credentials, query
+ * and fragment, and is `<unparseable URL>` when the input cannot be parsed.
+ * A redirect is re-checked against the same policy and followed by hand, at
+ * most five deep; a refused one,
  * any other status, a response that is not `text/html` /
  * `application/xhtml+xml`, a body over `MAX_INPUT_LENGTH` bytes or an
  * exchange over ten seconds fails with {@link LookupFailed}. The body is
@@ -111,7 +132,7 @@ export const lookupWebPage: (
   "lookupWebPage",
 )(function* (client: HttpClient.HttpClient, url: string, options: WebPageOptions = {}) {
   const start = checkUrl(url);
-  if (Result.isFailure(start)) return yield* new RefusedUrl({ url, reason: start.failure });
+  if (Result.isFailure(start)) return yield* refused(url, start.failure);
   const policy: FetchPolicy = {
     source: "web",
     allowHop: Option.none(),
@@ -125,7 +146,7 @@ export const lookupWebPage: (
       hopRefusal(start.success, policy),
       (refusal): Effect.Effect<Option.Option<EmbeddedMetadata>, LookupFailed | RefusedUrl> =>
         Option.isSome(refusal)
-          ? Effect.fail(new RefusedUrl({ url, reason: refusal.value }))
+          ? Effect.fail(refused(url, refusal.value))
           : fetchGuarded(page, start.success, policy, readPage),
     ),
     "web",
