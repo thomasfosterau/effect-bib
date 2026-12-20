@@ -80,6 +80,14 @@ import {
   parseMods,
   XmlImportFormat,
 } from "@thomasfosterau/effect-bib/xml";
+import {
+  type CffWriteOptions,
+  detectYamlFormat,
+  parseBibliographicYaml,
+  parseCff,
+  toCff,
+  YamlImportFormat,
+} from "@thomasfosterau/effect-bib/yaml";
 
 /** A compile-time assertion: `T` must be exactly `true`. */
 type Assert<T extends true> = T;
@@ -113,6 +121,7 @@ export const closedUnionSchemas = [
   SkipReason,
 ] as const;
 export const xmlClosedUnionSchema = XmlImportFormat;
+export const yamlClosedUnionSchema = YamlImportFormat;
 
 // ── identifiers ───────────────────────────────────────────────────────────
 
@@ -139,6 +148,11 @@ export const outcomes: ParseOutcome[] = parseBibliographicFile("", "bibtex");
 export const endnote = parseEndnoteXml("", { mode: "lenient" });
 export const mods = parseMods("");
 export const xmlFormat: Option.Option<XmlImportFormat> = detectXmlFormat("");
+export const cff: ParseOutcome[] = parseCff("");
+export const cffDispatch: ParseOutcome[] = parseBibliographicYaml("", "cff");
+export const cffYaml: string = toCff(record, { message: "Cite this work" });
+export const cffOptions: CffWriteOptions = { message: "Cite this work" };
+export const yamlFormat: Option.Option<YamlImportFormat> = detectYamlFormat("");
 export const lenient: ParseOutcome[] = parseBibliographicFile("", "bibtex", {
   mode: "lenient",
   maxRecords: 10_000,
@@ -273,5 +287,8 @@ export type Checks = [
   /** _xmlParsersNeedNothing */ Assert<Equals<Effect.Services<typeof mods>, never>>,
   /** _xmlParsersYieldOutcomes */ Assert<Equals<Effect.Success<typeof mods>, ParseOutcome[]>>,
   /** _xmlFormats */ Assert<Equals<XmlImportFormat, "endnote-xml" | "mods">>,
+  /** _yamlFormats */ Assert<Equals<YamlImportFormat, "cff">>,
+  /** _cffParsersYieldOutcomes */ Assert<Equals<typeof cff, ParseOutcome[]>>,
+  /** _cffDispatcherYieldsOutcomes */ Assert<Equals<typeof cffDispatch, ParseOutcome[]>>,
   /** _recoveredNeverFails */ Assert<Equals<Effect.Error<typeof recovered>, never>>,
 ];

@@ -2,7 +2,8 @@
  * Walks the real import graphs (source and built) to prove the entry-point
  * split: `.` reaches only `effect` and effect-parse, never `sources/`, `xml/`
  * or an `effect` platform module (`fixtures/forbidden-effect-modules.mjs`);
- * `./record` reaches only `effect`; `./xml` adds only `effect/encoding/Xml`.
+ * `./record` reaches only `effect`; `./xml` adds only `effect/encoding/Xml`;
+ * `./yaml` adds only `effect/encoding/Yaml`.
  */
 
 import { spawnSync } from "node:child_process";
@@ -160,9 +161,12 @@ describe("root entry point", () => {
     expect(nonEffect(graph)).toEqual([]);
   });
 
-  it("reaches no `sources/` or `xml/` module", () => {
+  it("reaches no `sources/`, `xml/` or `yaml/` module", () => {
     expect(
-      root.modules.filter((module) => module.startsWith("sources/") || module.startsWith("xml/")),
+      root.modules.filter(
+        (module) =>
+          module.startsWith("sources/") || module.startsWith("xml/") || module.startsWith("yaml/"),
+      ),
     ).toEqual([]);
   });
 
@@ -279,6 +283,31 @@ describe("xml entry point", () => {
   });
 });
 
+describe("yaml entry point", () => {
+  const yaml = graphFrom(path.join(SRC, "yaml", "index.ts"), SRC);
+
+  it("reaches effect/encoding/Yaml and no other formerly-unstable surface", () => {
+    expect(sorted(Arr.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
+      "effect/encoding/Yaml",
+    ]);
+  });
+
+  it("reaches no `sources/` module", () => {
+    expect(yaml.modules.filter((module) => module.startsWith("sources/"))).toEqual([]);
+  });
+
+  it("exports the CFF reader, writer, dispatcher and format detector", async () => {
+    const entry = await import("@thomasfosterau/effect-bib/yaml");
+    expect(sorted(R.keys(entry))).toEqual([
+      "YamlImportFormat",
+      "detectYamlFormat",
+      "parseBibliographicYaml",
+      "parseCff",
+      "toCff",
+    ]);
+  });
+});
+
 describe("package exports map", () => {
   // The two exports maps stay raw, so `toEqual` below sees every condition
   // in them rather than only the ones a schema would keep.
@@ -294,21 +323,23 @@ describe("package exports map", () => {
     ),
   )(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-  it("points the workspace entries at the four source barrels", () => {
+  it("points the workspace entries at the five source barrels", () => {
     expect(manifest.exports).toEqual({
       ".": "./src/index.ts",
       "./record": "./src/record/index.ts",
       "./sources": "./src/sources/index.ts",
       "./xml": "./src/xml/index.ts",
+      "./yaml": "./src/yaml/index.ts",
     });
   });
 
-  it("publishes the same four subpaths from dist/", () => {
+  it("publishes the same five subpaths from dist/", () => {
     expect(manifest.publishConfig.exports).toEqual({
       ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
       "./record": { types: "./dist/record/index.d.ts", default: "./dist/record/index.js" },
       "./sources": { types: "./dist/sources/index.d.ts", default: "./dist/sources/index.js" },
       "./xml": { types: "./dist/xml/index.d.ts", default: "./dist/xml/index.js" },
+      "./yaml": { types: "./dist/yaml/index.d.ts", default: "./dist/yaml/index.js" },
     });
   });
 
@@ -362,6 +393,13 @@ describe("built artifact", () => {
     expect(unstable(graphFrom(built, DIST))).toEqual([]);
   });
 
+  it.skipIf(unbuilt)("ships a yaml entry that resolves only effect/encoding/Yaml", () => {
+    const yaml = graphFrom(path.join(DIST, "yaml", "index.js"), DIST);
+    expect(sorted(Arr.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
+      "effect/encoding/Yaml",
+    ]);
+  });
+
   it.skipIf(unbuilt)("ships declarations for every entry point", () => {
     const missing = Arr.filter(
       [
@@ -373,6 +411,8 @@ describe("built artifact", () => {
         "sources/index.d.ts",
         "xml/index.js",
         "xml/index.d.ts",
+        "yaml/index.js",
+        "yaml/index.d.ts",
       ],
       (file) => !fs.existsSync(path.join(DIST, file)),
     );
