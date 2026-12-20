@@ -270,6 +270,7 @@ describe("xml entry point", () => {
   it("exports the XML parsers and the format detector", async () => {
     const entry = await import("@thomasfosterau/effect-bib/xml");
     expect(sorted(R.keys(entry))).toEqual([
+      "XmlImportFormat",
       "detectXmlFormat",
       "parseBibliographicXml",
       "parseEndnoteXml",

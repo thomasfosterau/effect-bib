@@ -15,6 +15,8 @@ import {
   apaStyle,
   type Arxiv,
   type BiblioRecord,
+  CiteMode,
+  CitePosition,
   type EmbeddedMetadata,
   bestConfidentMatch,
   type CslItemType,
@@ -27,23 +29,28 @@ import {
   decodePmcid,
   decodePmid,
   fromCslJson,
+  HighlightSkipReason,
+  ImportFormat,
   type Isbn,
   isbnForms,
+  LatexDialect,
+  LocatorLabel,
   type MatchInput,
   parseBibliographicFile,
   parseCslMarkup,
-  type ParseMode,
+  ParseMode,
   type ParseOptions,
   type ParseOutcome,
   type Pmcid,
   type Pmid,
   recordMatchInput,
   type RecordLimits,
+  ReferenceClass,
   renderBibliography,
   renderReference,
   type RichText,
   scoreMatch,
-  type SkipReason,
+  SkipReason,
   type SourcePosition,
   toCslJson,
   vancouverStyle,
@@ -71,7 +78,7 @@ import {
   detectXmlFormat,
   parseEndnoteXml,
   parseMods,
-  type XmlImportFormat,
+  XmlImportFormat,
 } from "@thomasfosterau/effect-bib/xml";
 
 /** A compile-time assertion: `T` must be exactly `true`. */
@@ -93,6 +100,19 @@ type OptionalSlot<T, K extends keyof T, V> =
 
 declare const raw: string;
 declare const client: HttpClient.HttpClient;
+
+export const closedUnionSchemas = [
+  CiteMode,
+  CitePosition,
+  HighlightSkipReason,
+  ImportFormat,
+  LatexDialect,
+  LocatorLabel,
+  ParseMode,
+  ReferenceClass,
+  SkipReason,
+] as const;
+export const xmlClosedUnionSchema = XmlImportFormat;
 
 // ── identifiers ───────────────────────────────────────────────────────────
 
@@ -193,6 +213,25 @@ export type Checks = [
     Equals<SkipReason, "no-identifier" | "no-title" | "malformed" | "too-large" | "truncated">
   >,
   /** _parseModes */ Assert<Equals<ParseMode, "import" | "lenient">>,
+  /** _importFormats */ Assert<
+    Equals<
+      ImportFormat,
+      "bibtex" | "zotero-json" | "csl-yaml" | "csv" | "ris" | "medline" | "refer"
+    >
+  >,
+  /** _highlightSkipReasons */ Assert<
+    Equals<HighlightSkipReason, "bookmark" | "no-text" | "malformed" | "too-large" | "truncated">
+  >,
+  /** _citeModes */ Assert<
+    Equals<CiteMode, "normal" | "suppress-author" | "author-only" | "author-in-text">
+  >,
+  /** _citePositions */ Assert<
+    Equals<CitePosition, "first" | "subsequent" | "ibid" | "ibid-with-locator">
+  >,
+  /** _referenceClasses */ Assert<
+    Equals<ReferenceClass, "book" | "chapter" | "article" | "webpage" | "generic">
+  >,
+  /** _latexDialects */ Assert<Equals<LatexDialect, "bibtex" | "biblatex">>,
   /** _parseOptionsAreLimits */ Assert<
     Equals<keyof RecordLimits & keyof ParseOptions, keyof RecordLimits>
   >,

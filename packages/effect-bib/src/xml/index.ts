@@ -13,5 +13,5 @@ export {
   parseBibliographicXml,
   parseEndnoteXml,
   parseMods,
-  type XmlImportFormat,
+  XmlImportFormat,
 } from "./xml.ts";

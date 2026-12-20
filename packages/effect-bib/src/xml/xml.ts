@@ -17,6 +17,7 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as Xml from "effect/encoding/Xml";
@@ -35,12 +36,19 @@ import type { RawFields } from "../raw-fields.ts";
 import { type CslItemType, type CslName, parsePersonName, readCslName } from "../record.ts";
 
 /**
+ * The runtime schema for {@link XmlImportFormat}.
+ *
+ * @since 0.4.0
+ */
+export const XmlImportFormat = Schema.Literals(["endnote-xml", "mods"]);
+
+/**
  * The XML formats the `./xml` entry reads: `endnote-xml` (EndNote's
  * "XML" export) and `mods` (MODS 3.x, a `<modsCollection>` or one `<mods>`).
  *
  * @since 0.3.0
  */
-export type XmlImportFormat = "endnote-xml" | "mods";
+export type XmlImportFormat = typeof XmlImportFormat.Type;
 
 /** The most text one record element may hold, in UTF-16 code units; a larger one is `malformed`. */
 const MAX_RECORD_SIZE = 1_000_000;

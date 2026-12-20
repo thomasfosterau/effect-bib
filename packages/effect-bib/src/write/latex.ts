@@ -19,6 +19,7 @@ import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import { parseCslMarkup } from "../render/markup.ts";
 import type { RichText, Styled } from "../render/rich.ts";
 
@@ -113,12 +114,19 @@ function accented(char: string): Option.Option<string> {
 }
 
 /**
+ * The runtime schema for {@link LatexDialect}.
+ *
+ * @since 0.4.0
+ */
+export const LatexDialect = Schema.Literals(["bibtex", "biblatex"]);
+
+/**
  * The writer's LaTeX dialect: UTF-8 kept (`biblatex`), or ASCII with accent
  * commands (`bibtex`).
  *
  * @since 0.1.0
  */
-export type LatexDialect = "bibtex" | "biblatex";
+export type LatexDialect = typeof LatexDialect.Type;
 
 /**
  * Plain text as LaTeX: the specials escaped, the parser's ligatures (`--`,

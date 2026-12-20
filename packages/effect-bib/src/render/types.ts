@@ -14,44 +14,53 @@
  */
 
 import type * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type { BiblioRecord } from "../record.ts";
 import type { RichText } from "./rich.ts";
+
+/**
+ * The runtime schema for {@link LocatorLabel}.
+ *
+ * @since 0.4.0
+ */
+export const LocatorLabel = Schema.Literals([
+  "act",
+  "appendix",
+  "article-locator",
+  "book",
+  "canon",
+  "chapter",
+  "column",
+  "elocation",
+  "equation",
+  "figure",
+  "folio",
+  "issue",
+  "line",
+  "note",
+  "opus",
+  "page",
+  "paragraph",
+  "part",
+  "rule",
+  "scene",
+  "section",
+  "sub-verbo",
+  "supplement",
+  "table",
+  "timestamp",
+  "title-locator",
+  "verse",
+  "version",
+  "volume",
+]);
 
 /**
  * The kinds of locator a cite can point to (CSL 1.0.2's locator terms).
  *
  * @since 0.1.0
  */
-export type LocatorLabel =
-  | "act"
-  | "appendix"
-  | "article-locator"
-  | "book"
-  | "canon"
-  | "chapter"
-  | "column"
-  | "elocation"
-  | "equation"
-  | "figure"
-  | "folio"
-  | "issue"
-  | "line"
-  | "note"
-  | "opus"
-  | "page"
-  | "paragraph"
-  | "part"
-  | "rule"
-  | "scene"
-  | "section"
-  | "sub-verbo"
-  | "supplement"
-  | "table"
-  | "timestamp"
-  | "title-locator"
-  | "verse"
-  | "version"
-  | "volume";
+export type LocatorLabel = typeof LocatorLabel.Type;
 
 /**
  * The localisable terms a style draws on. A {@link Locale} is a typed data

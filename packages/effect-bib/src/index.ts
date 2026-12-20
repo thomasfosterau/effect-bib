@@ -19,7 +19,7 @@ export * from "./identifiers.ts";
 // Named, not `export *`: `parse.ts` also exports the streaming front end's
 // internal `parseBibtexDocument`, which is not part of the package's API.
 export {
-  type ImportFormat,
+  ImportFormat,
   MAX_INPUT_LENGTH,
   MAX_RECORDS,
   parseBibliographicFile,
@@ -27,7 +27,7 @@ export {
   parseCslYaml,
   parseCsv,
   type ParsedEntry,
-  type ParseMode,
+  ParseMode,
   type ParseOptions,
   type ParseOutcome,
   parseMedline,
@@ -35,7 +35,7 @@ export {
   parseRis,
   parseZoteroJson,
   type SkippedEntry,
-  type SkipReason,
+  SkipReason,
   type SourcePosition,
 } from "./parse.ts";
 export * from "./record.ts";

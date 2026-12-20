@@ -24,6 +24,7 @@ import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import type { BiblioRecord, CslName } from "../record.ts";
@@ -44,13 +45,25 @@ import type {
 // ── Public types ──────────────────────────────────────────────────────
 
 /**
+ * The runtime schema for {@link CiteMode}.
+ *
+ * @since 0.4.0
+ */
+export const CiteMode = Schema.Literals([
+  "normal",
+  "suppress-author",
+  "author-only",
+  "author-in-text",
+]);
+
+/**
  * How a cite shows its source: `normal` (`(Ray, 2004)`), `suppress-author`
  * (`(2004)`, when the text already names the author), `author-only` (`Ray`),
  * or `author-in-text` (`Ray (2004)`, a narrative citation).
  *
  * @since 0.1.0
  */
-export type CiteMode = "normal" | "suppress-author" | "author-only" | "author-in-text";
+export type CiteMode = typeof CiteMode.Type;
 
 /**
  * One cite in a citation cluster: the id of the record it cites, and an
@@ -84,13 +97,20 @@ export interface CitationCluster {
 }
 
 /**
+ * The runtime schema for {@link CitePosition}.
+ *
+ * @since 0.4.0
+ */
+export const CitePosition = Schema.Literals(["first", "subsequent", "ibid", "ibid-with-locator"]);
+
+/**
  * Where a cite falls relative to earlier cites of the same source: its
  * `first` citation, a `subsequent` one, or `ibid` (the same source as the
  * cite just before, `ibid-with-locator` when only the locator differs).
  *
  * @since 0.1.0
  */
-export type CitePosition = "first" | "subsequent" | "ibid" | "ibid-with-locator";
+export type CitePosition = typeof CitePosition.Type;
 
 /**
  * One rendered cluster.
