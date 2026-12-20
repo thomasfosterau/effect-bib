@@ -91,8 +91,15 @@ const MAX_BRACE_DEPTH = 32;
 const skipMany = <A>(self: Parser.Parser<A>): Parser.Parser<void> =>
   Parser.asVoid(Parser.repeat(self));
 
+/** A backslash and the following character, which therefore has no structural role. */
+const escaped = Parser.asVoid(Parser.seq(Token.literal("\\"), Token.any));
+
+/** A run of ordinary text, keeping escaped delimiters out of the grammar. */
+const scanText = (stops: string): Parser.Parser<void> =>
+  Parser.asVoid(Parser.alt(Token.takeTill(`\\${stops}`, { min: 1 }), escaped, Token.literal("\\")));
+
 /** A run of characters that are not braces. */
-const unbracedRun = Token.takeTill("{}", { min: 1 });
+const unbracedRun = scanText("{}");
 
 /** A balanced `{…}` group, nested at most `depth` levels. */
 function bracedTo(depth: number): Parser.Parser<void> {
@@ -115,7 +122,7 @@ export const braced: Parser.Parser<void> = bracedTo(MAX_BRACE_DEPTH);
 const parenthesised: Parser.Parser<void> = Parser.asVoid(
   Parser.delimited(
     Token.literal("("),
-    skipMany(Parser.alt(Token.takeTill("{})", { min: 1 }), braced)),
+    skipMany(Parser.alt(scanText("{})"), braced)),
     Token.literal(")"),
   ),
 );
@@ -206,7 +213,7 @@ const strayClose = Token.literal("}");
 /** A `"…"` value; braces inside it still balance. */
 const quoted = Parser.delimited(
   Token.literal('"'),
-  skipMany(Parser.alt(Token.takeTill('{}"', { min: 1 }), braced, Parser.asVoid(strayClose))),
+  skipMany(Parser.alt(scanText('{}"'), braced, Parser.asVoid(strayClose))),
   Token.literal('"'),
 );
 
@@ -217,7 +224,7 @@ const unterminatedQuote = Parser.preceded(Token.literal('"'), Token.rest);
 const fieldValue = Parser.taken(
   skipMany(
     Parser.alt(
-      Token.takeTill('{}",', { min: 1 }),
+      scanText('{}",'),
       braced,
       Parser.asVoid(strayClose),
       Parser.asVoid(quoted),

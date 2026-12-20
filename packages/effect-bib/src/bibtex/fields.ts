@@ -253,8 +253,15 @@ export const LANGUAGES = HashMap.fromIterable<string, string>([
   ["arabic", "ar"],
 ]);
 
-/** Fields whose value is not LaTeX text: only the escaped specials are unescaped. */
+/** Fields whose value is not LaTeX text: escaped specials and percent escapes are decoded. */
 const VERBATIM_FIELDS = HashSet.make("url", "doi", "eprint", "pdf", "verba", "verbb", "verbc");
+
+const VERBATIM_PERCENT = HashMap.fromIterable([
+  ["25", "%"],
+  ["7B", "{"],
+  ["7D", "}"],
+  ["5C", "\\"],
+]);
 
 /** Fields dropped outright: `file` is a path on the exporting machine. */
 const IGNORED_FIELDS = HashSet.make("file");
@@ -317,13 +324,21 @@ function ungroup(value: string): string {
 
 /**
  * Sanitises a verbatim field: the brace groups that wrap the whole value
- * removed, and `\_`, `\%`, `\#`, `\&`, `\$` and `\~` unescaped.
+ * removed, `\_`, `\%`, `\#`, `\&`, `\$` and `\~` unescaped, and the writer's
+ * `%25`, `%7B`, `%7D` and `%5C` escapes decoded.
  */
 const decodeVerbatim =
   (reader: Reader, key: string) =>
   (source: string): Option.Option<string> =>
     Option.flatMap(budgeted(reader, key, source), (clamped) =>
-      sanitiseText(ungroup(clamped).replace(/\\([_%#&$~])/g, "$1"), reader.limits.maxFieldLength),
+      sanitiseText(
+        ungroup(clamped)
+          .replace(/\\([_%#&$~])/g, "$1")
+          .replace(/%(25|7B|7D|5C)/gi, (_, code: string) =>
+            HashMap.getUnsafe(VERBATIM_PERCENT, code.toUpperCase()),
+          ),
+        reader.limits.maxFieldLength,
+      ),
     );
 
 /** A field's source, without marking it used. */

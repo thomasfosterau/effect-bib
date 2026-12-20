@@ -368,6 +368,22 @@ describe("toBibtex", () => {
     expect(readBack("bibtex")).toEqual(issued);
   });
 
+  it("writes open date ranges verbatim in both dialects", () => {
+    const dates = [
+      { "date-parts": [[2001]], raw: "2001/.." },
+      { "date-parts": [[2001, 2, 3]], raw: "2001-02-03/" },
+      { "date-parts": [[0], [1034]], raw: "/1034" },
+      { "date-parts": [[0], [1565, 2]], raw: "../1565-02" },
+    ];
+    const written = dates.map((issued) => fromCslJson({ type: "book", title: "T", issued }));
+    for (const dialect of ["biblatex", "bibtex"] as const) {
+      const bib = toBibtex(written, { dialect });
+      for (const issued of dates) expect(bib).toContain(`= {${issued.raw}}`);
+      const back = records(parseBibtex(bib, { mode: "lenient" }));
+      expect(back.map((record) => record.issued)).toEqual(written.map((record) => record.issued));
+    }
+  });
+
   it("writes a type with no entry type of its own as @misc", () => {
     const bib = toBibtex([fromCslJson({ type: "article", title: "A preprint" })]);
     expect(bib.split("\n")[0]).toBe("@misc{preprint,");
@@ -656,6 +672,103 @@ describe("writer edge cases", () => {
     expect(back.editor).toEqual([
       { family: "Gogh", given: "Vincent", "non-dropping-particle": "van" },
     ]);
+  });
+
+  it("round-trips escaped BibTeX braces, literal names and verbatim escapes", () => {
+    const record = fromCslJson({
+      type: "paper-conference",
+      id: "property",
+      title: "{",
+      note: "}",
+      abstract: "` `` \\emph",
+      author: [{ literal: "`" }, { literal: "\\emph" }, { literal: "--–" }],
+      URL: "%7B { } \\emph",
+    });
+    for (const dialect of ["biblatex", "bibtex"] as const) {
+      const back = expectAt(
+        records(parseBibtex(toBibtex([record], { dialect }), { mode: "lenient" })),
+        0,
+      );
+      expect(back.title).toBe(record.title);
+      expect(back.note).toBe(record.note);
+      expect(back.abstract).toBe(record.abstract);
+      expect(back.author).toEqual(record.author);
+      expect(back.URL).toBe(record.URL);
+    }
+  });
+
+  it("round-trips every RIS field the writer emits, including literal dates", () => {
+    const recordsIn = [
+      fromCslJson({
+        type: "song",
+        id: "property",
+        "citation-key": "property",
+        title: "Title",
+        "title-short": "Short",
+        author: [{ family: "}  A" }],
+        editor: [{ family: "King", given: "Martin Luther", suffix: "Jr." }],
+        translator: [{ family: "Translator", given: "Kim" }],
+        "container-title": "Container",
+        "container-title-short": "Short container",
+        "collection-title": "Collection",
+        issued: { "date-parts": [[-44, 3, 15]] },
+        volume: "1",
+        issue: "2",
+        page: "1-20",
+        edition: "2",
+        publisher: "Publisher",
+        "publisher-place": "Place",
+        ISBN: "9780062316097",
+        ISSN: "0028-0836",
+        DOI: "10.1037/0003-066X.59.1.29",
+        URL: "https://example.org/property",
+        language: "en",
+        genre: "Genre",
+        keyword: "one, two",
+        abstract: "Abstract",
+        note: "Note",
+      }),
+      fromCslJson({
+        type: "pamphlet",
+        id: "literal",
+        "citation-key": "literal",
+        title: "Undated",
+        issued: { literal: "n.d." },
+      }),
+    ];
+    const keys = [
+      "id",
+      "citation-key",
+      "type",
+      "title",
+      "title-short",
+      "author",
+      "editor",
+      "translator",
+      "container-title",
+      "container-title-short",
+      "collection-title",
+      "issued",
+      "volume",
+      "issue",
+      "page",
+      "edition",
+      "publisher",
+      "publisher-place",
+      "ISBN",
+      "ISSN",
+      "DOI",
+      "URL",
+      "language",
+      "genre",
+      "keyword",
+      "abstract",
+      "note",
+    ];
+    const back = records(parseRis(toRis(recordsIn), { mode: "lenient" }));
+    expect(back.map((record) => project(record, keys))).toEqual(
+      recordsIn.map((record) => project(record, keys)),
+    );
   });
 
   it("writes a type RIS has no tag for as GEN, and skips an empty RIS name", () => {
