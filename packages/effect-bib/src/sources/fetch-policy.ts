@@ -313,9 +313,11 @@ type RequestEffect = Effect.Effect<
 >;
 
 const withoutFetchCredentials = (init: globalThis.RequestInit): globalThis.RequestInit => {
-  const headers = new globalThis.Headers(init.headers);
-  for (const name of SENSITIVE_HEADERS) headers.delete(name);
-  return { ...init, headers, credentials: "omit" };
+  const headers = Arr.filter(
+    Arr.fromIterable(new globalThis.Headers(init.headers).entries()),
+    ([name]) => !Arr.contains(SENSITIVE_HEADERS, name),
+  );
+  return { ...init, headers: new globalThis.Headers(headers), credentials: "omit" };
 };
 
 /** Sends one hop with redirects left to the caller, so each is checked before it is followed. */
