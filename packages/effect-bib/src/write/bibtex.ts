@@ -181,10 +181,13 @@ const needsBraces = (part: string): boolean =>
   part.includes(",") ||
   part.split(/\s+/).some((word) => /^\P{Lu}*\p{Ll}/u.test(word) || word.toLowerCase() === "and");
 
-/** One name as BibTeX: `von Last, Jr, First`, a literal name as one `{…}` group. */
+/** One name as BibTeX: `von Last, Jr, First`, a literal name as a protected `{…}` group. */
 function bibtexName(name: CslName, dialect: BibtexDialect): string {
   const latex = (value: string): string => textToLatex(value, dialect);
-  if (name.literal !== undefined) return `{${latex(name.literal)}}`;
+  if (name.literal !== undefined) {
+    const value = latex(name.literal);
+    return value.startsWith("\\") ? `{{${value}}}` : `{${value}}`;
+  }
   const rawFamily = name.family ?? "";
   const family = needsBraces(rawFamily) ? `{${latex(rawFamily)}}` : latex(rawFamily);
   const particle = name["dropping-particle"] ?? name["non-dropping-particle"];
@@ -244,6 +247,8 @@ const isoPoint = (parts: Arr.NonEmptyReadonlyArray<number>): string =>
 const isSeason = (season: CslDate["season"]): season is number =>
   P.isNumber(season) && Number.isInteger(season) && season >= 1 && season <= 4;
 
+const openRange = (date: CslDate): boolean => date.raw?.includes("/") ?? false;
+
 /**
  * A CSL date as an EDTF value (`2015-03-14`, `2001/2004`, `2015-21`,
  * `2015~`), an open range as its raw text, else the literal or raw text.
@@ -254,8 +259,8 @@ function edtf(date: CslDate): Option.Option<string> {
   if (parts === undefined || first === undefined || !Arr.isReadonlyArrayNonEmpty(first)) {
     return Option.fromUndefinedOr(date.literal ?? date.raw);
   }
-  if (parts.length === 1 && date.raw !== undefined && date.raw.includes("/"))
-    return Option.some(date.raw);
+  if ((parts.length === 1 || first[0] === 0) && openRange(date))
+    return Option.fromUndefinedOr(date.raw);
   const circa = date.circa === undefined || date.circa === false || date.circa === 0 ? "" : "~";
   const start =
     first.length === 1 && isSeason(date.season)
@@ -286,6 +291,7 @@ function issuedFields(writer: Writer): Field[] {
   const single =
     parts !== undefined &&
     parts.length === 1 &&
+    !openRange(issued) &&
     dateParts !== undefined &&
     dateParts.length > 1 &&
     !isSeason(issued.season) &&

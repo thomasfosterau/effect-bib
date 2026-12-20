@@ -34,6 +34,7 @@ const SPECIALS = HashMap.fromIterable<string, string>([
   ["_", "\\_"],
   ["~", "\\textasciitilde{}"],
   ["^", "\\textasciicircum{}"],
+  ["`", "\\textasciigrave{}"],
 ]);
 
 /** Characters with a LaTeX spelling of their own (the `bibtex` dialect). */
@@ -128,9 +129,7 @@ export type LatexDialect = "bibtex" | "biblatex";
  */
 function escapeLatex(value: string, dialect: LatexDialect): string {
   const chars = Arr.fromIterable(value.normalize("NFC"));
-  return Arr.map(chars, (char, index) => {
-    const next = chars[index + 1];
-    if ((char === "-" && next === "-") || (char === "'" && next === "'")) return `${char}{}`;
+  const tokens = Arr.map(chars, (char) => {
     const special = HashMap.get(SPECIALS, char);
     if (Option.isSome(special)) return special.value;
     if (dialect === "biblatex" || char.charCodeAt(0) < 128) return char;
@@ -138,7 +137,15 @@ function escapeLatex(value: string, dialect: LatexDialect): string {
       Option.orElse(HashMap.get(LETTERS, char), () => accented(char)),
       () => char,
     );
-  }).join("");
+  });
+  return Arr.reduce(tokens, "", (output, token) => {
+    const previous = output.slice(-1);
+    const separator =
+      (previous === "-" || previous === "'" || previous === "`") && previous === token.charAt(0)
+        ? "{}"
+        : "";
+    return `${output}${separator}${token}`;
+  });
 }
 
 /** The LaTeX command each styled span writes as (`NoCase` is a bare group). */
@@ -174,10 +181,10 @@ export const textToLatex = (value: string, dialect: LatexDialect): string =>
   richToLatex(parseCslMarkup(value), dialect);
 
 /**
- * A verbatim field value (a URL, a DOI): braces and backslashes, which would
- * unbalance or escape the field, percent-encoded; everything else as written.
+ * A verbatim field value (a URL, a DOI): percent signs, braces and backslashes
+ * percent-encoded so the reader restores the original text; everything else as written.
  *
  * @since 0.1.0
  */
 export const verbatimLatex = (value: string): string =>
-  value.replace(/\{/g, "%7B").replace(/\}/g, "%7D").replace(/\\/g, "%5C");
+  value.replace(/%/g, "%25").replace(/\{/g, "%7B").replace(/\}/g, "%7D").replace(/\\/g, "%5C");

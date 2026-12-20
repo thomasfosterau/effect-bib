@@ -14,12 +14,16 @@ import * as HashMap from "effect/HashMap";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import type * as Types from "effect/Types";
 import { decodeIsbn, decodeIssn } from "../identifiers.ts";
 import {
+  type BiblioRecord,
+  type CslDate,
   type CslItemType,
   type CslName,
   parsePersonName,
   readCslName,
+  sanitiseText,
   sanitiseYear,
 } from "../record.ts";
 import {
@@ -131,6 +135,21 @@ const RIS_TYPES = HashMap.fromIterable<string, CslItemType>([
   ["DATA", "dataset"],
   ["ENCYC", "entry-encyclopedia"],
   ["DICT", "entry-dictionary"],
+  ["COMP", "software"],
+  ["PAT", "patent"],
+  ["MANSCPT", "manuscript"],
+  ["MAP", "map"],
+  ["MPCT", "motion_picture"],
+  ["SOUND", "song"],
+  ["STAND", "standard"],
+  ["CASE", "legal_case"],
+  ["STAT", "legislation"],
+  ["BILL", "bill"],
+  ["HEAR", "hearing"],
+  ["ART", "graphic"],
+  ["PAMP", "pamphlet"],
+  ["PCOMM", "personal_communication"],
+  ["BLOG", "post-weblog"],
 ]);
 
 /** Maps an RIS `TY` type to a CSL item type, defaulting to `document`. */
@@ -155,6 +174,33 @@ function risYear(value: Option.Option<string>): Option.Option<number> {
   const astronomical = Number(digits);
   if (sign === "-" || astronomical === 0) return Option.some(-astronomical - 1);
   return sanitiseYear(astronomical);
+}
+
+/** A full RIS `DA` date, or the literal text when it is not a structured date. */
+function risDate(raw: string, maxLength: number): Option.Option<CslDate> {
+  const clean = sanitiseText(raw, maxLength);
+  if (Option.isNone(clean)) return Option.none();
+  const parts = clean.value.split("/");
+  const rawYear = parts[0] ?? "";
+  if (!/^-?\d{4}$/.test(rawYear) || parts.length > 4 || (parts[3] ?? "") !== "") {
+    return Option.some({ literal: clean.value });
+  }
+  const year = risYear(Option.some(rawYear));
+  if (Option.isNone(year)) return Option.some({ literal: clean.value });
+  const rawMonth = parts[1] ?? "";
+  const rawDay = parts[2] ?? "";
+  const month = rawMonth === "" ? Option.none<number>() : Option.some(Number(rawMonth));
+  const day = rawDay === "" ? Option.none<number>() : Option.some(Number(rawDay));
+  if (
+    Option.exists(month, (value) => !Number.isInteger(value) || value < 1 || value > 12) ||
+    Option.exists(day, (value) => !Number.isInteger(value) || value < 1 || value > 31) ||
+    (Option.isSome(day) && Option.isNone(month))
+  ) {
+    return Option.some({ literal: clean.value });
+  }
+  return Option.some({
+    "date-parts": [[year.value, ...Arr.getSomes([month, day])]],
+  });
 }
 
 /** Builds a CSL `page` range from RIS `SP` / `EP` tags. */
@@ -201,11 +247,51 @@ export function risNames(raw: readonly string[], maxAuthors: number): CslName[] 
   }).slice(0, maxAuthors);
 }
 
+/** The CSL fields beyond the shared RIS field bag. */
+function risAdditions(record: RisRecord, config: Settings): Partial<BiblioRecord> {
+  const additions: Types.Mutable<Partial<BiblioRecord>> = {};
+  const clean = (value: Option.Option<string>): Option.Option<string> =>
+    Option.flatMap(value, (text) => sanitiseText(text, config.maxFieldLength));
+  const assign = <K extends keyof BiblioRecord>(
+    key: K,
+    value: Option.Option<NonNullable<BiblioRecord[K]>>,
+  ): void => {
+    if (Option.isSome(value)) Object.assign(additions, { [key]: value.value });
+  };
+  const names = (tag: string): Option.Option<readonly CslName[]> => {
+    const value = risNames(risValues(record, tag), config.maxAuthors);
+    return Arr.isReadonlyArrayNonEmpty(value) ? Option.some(value) : Option.none();
+  };
+  const keywords = Arr.getSomes(
+    Arr.map(risValues(record, "KW"), (value) => clean(Option.some(value))),
+  );
+  assign("title-short", clean(risFirst(record, "ST")));
+  assign("translator", names("A4"));
+  assign("container-title-short", clean(risFirst(record, "J2")));
+  assign("collection-title", clean(risFirst(record, "T3")));
+  assign(
+    "issued",
+    Option.flatMap(risFirst(record, "DA"), (value) => risDate(value, config.maxFieldLength)),
+  );
+  assign("edition", clean(risFirst(record, "ET")));
+  assign("publisher-place", clean(risFirst(record, "CY")));
+  assign("URL", clean(risFirst(record, "UR")));
+  assign("language", clean(risFirst(record, "LA")));
+  assign("genre", clean(risFirst(record, "M3")));
+  assign(
+    "keyword",
+    Arr.isReadonlyArrayNonEmpty(keywords) ? Option.some(keywords.join(", ")) : Option.none(),
+  );
+  assign("abstract", clean(risFirst(record, "AB")));
+  assign("note", clean(risFirst(record, "N1")));
+  return additions;
+}
+
 /** Maps one RIS record multimap to a {@link ParseOutcome}. */
 function risRecordOutcome(record: RisRecord, config: Settings): ParseOutcome {
   const serials = risSerials(record);
   const key = risFirst(record, "ID");
-  return toOutcome(
+  const outcome = toOutcome(
     {
       type: Option.some(risType(risFirst(record, "TY"))),
       title: Option.firstSomeOf([
@@ -226,7 +312,6 @@ function risRecordOutcome(record: RisRecord, config: Settings): ParseOutcome {
         risFirst(record, "JO"),
         risFirst(record, "JF"),
         risFirst(record, "T2"),
-        risFirst(record, "J2"),
       ]),
       volume: risFirst(record, "VL"),
       issue: risFirst(record, "IS"),
@@ -245,6 +330,11 @@ function risRecordOutcome(record: RisRecord, config: Settings): ParseOutcome {
     "ris",
     config,
   );
+  if (outcome.outcome !== "parsed") return outcome;
+  return {
+    ...outcome,
+    record: { ...outcome.record, ...risAdditions(record, config) },
+  };
 }
 
 /**

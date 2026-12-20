@@ -107,6 +107,7 @@ const SYMBOL_WORDS = HashMap.fromIterable<string, string>([
   ["textasciitilde", "~"],
   ["textbackslash", "\\"],
   ["textasciicircum", "^"],
+  ["textasciigrave", "`"],
   ["textunderscore", "_"],
   ["textbar", "|"],
   ["textless", "<"],
