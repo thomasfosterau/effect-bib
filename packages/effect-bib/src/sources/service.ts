@@ -53,6 +53,13 @@ import { lookupWebPage } from "./web.ts";
 const userAgent = (contact: LookupContact): string =>
   `${contact.product} (mailto:${contact.email})`;
 
+/** Decodes a DOI or fails with the public identifier error. */
+const decodeDoiOrFail = Effect.fnUntraced(function* (raw: string) {
+  const doi = decodeDoi(raw);
+  if (Option.isNone(doi)) return yield* new InvalidIdentifier({ kind: "doi", value: raw });
+  return doi.value;
+});
+
 /**
  * Options for {@link biblioLookupLayer} and {@link biblioLookupClientLayer}.
  *
@@ -154,7 +161,6 @@ export class BiblioLookup extends Context.Service<
  * exported because both layers live in this module.
  */
 // Kept local: the package depends on nothing but `effect`.
-// fallow-ignore-next-line code-duplication
 const makeBiblioLookup = Effect.fnUntraced(function* ({
   contact,
   resolveAddresses,
@@ -189,17 +195,15 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   });
 
   const byDoiRecord = Effect.fn("BiblioLookup.byDoiRecord")(function* (raw: string) {
-    const doi = decodeDoi(raw);
-    if (Option.isNone(doi)) return yield* new InvalidIdentifier({ kind: "doi", value: raw });
-    return yield* lookupCrossrefByDoi(client, doi.value);
+    const doi = yield* decodeDoiOrFail(raw);
+    return yield* lookupCrossrefByDoi(client, doi);
   });
 
   const byDoiCsl = Effect.fn("BiblioLookup.byDoiCsl")(function* (raw: string) {
-    const doi = decodeDoi(raw);
-    if (Option.isNone(doi)) return yield* new InvalidIdentifier({ kind: "doi", value: raw });
+    const doi = yield* decodeDoiOrFail(raw);
     return yield* lookupDoiCsl(
       client,
-      doi.value,
+      doi,
       resolveAddresses === undefined ? {} : { resolveAddresses },
     );
   });

@@ -519,10 +519,10 @@ function quote(value: string): string {
 const yamlKey = (key: string): string => (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) ? key : quote(key));
 
 /** True for a JSON array. */
-const isList = (value: Yaml): value is Schema.JsonArray => globalThis.Array.isArray(value);
+const isList = (value: Yaml): value is Schema.JsonArray => Arr.isArray(value);
 
 /** True for a JSON object. */
-const isObject = (value: Yaml): value is Schema.JsonObject => P.isObject(value) && !isList(value);
+const isObject = (value: Yaml): value is Schema.JsonObject => P.isObject(value);
 
 /** A scalar as YAML. */
 function yamlScalar(value: Yaml): string {

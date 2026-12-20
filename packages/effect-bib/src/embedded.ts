@@ -66,11 +66,10 @@ type Item = Schema.JsonObject;
 type Fields = Readonly<Record<string, Option.Option<Schema.Json>>>;
 
 /** True for a JSON array. */
-const isList = (value: Schema.Json): value is Schema.JsonArray => globalThis.Array.isArray(value);
+const isList = (value: Schema.Json): value is Schema.JsonArray => Arr.isArray(value);
 
 /** True for a JSON object. */
-const isNode = (value: Schema.Json): value is Schema.JsonObject =>
-  P.isObject(value) && !isList(value);
+const isNode = (value: Schema.Json): value is Schema.JsonObject => P.isObject(value);
 
 /** True for an empty string or list, which an item leaves out. */
 const isBlank = (value: Schema.Json): boolean =>

@@ -137,8 +137,15 @@ const MONTH_MACROS = [
 interface Field {
   readonly name: string;
   readonly value: string;
-  readonly bare?: boolean;
+  readonly bare: Option.Option<true>;
 }
+
+/** A field, braced unless it is a bare macro. */
+const makeField = (name: string, value: string, bare = false): Field => ({
+  name,
+  value,
+  bare: bare ? Option.some(true) : Option.none(),
+});
 
 /** One entry being written: the record, the dialect and the entry type. */
 interface Writer {
@@ -167,14 +174,11 @@ const textField = (
   name: string,
   value: Option.Option<string>,
 ): Option.Option<Field> =>
-  Option.map(value, (text) => ({
-    name,
-    value: textToLatex(text, writer.dialect),
-  }));
+  Option.map(value, (text) => makeField(name, textToLatex(text, writer.dialect)));
 
 /** A verbatim field (a URL, an identifier), when the record has it. */
 const verbatimField = (name: string, value: Option.Option<string>): Option.Option<Field> =>
-  Option.map(value, (text) => ({ name, value: verbatimLatex(text) }));
+  Option.map(value, (text) => makeField(name, verbatimLatex(text)));
 
 /** True when a name part must be braced: a lower-case word (read as `von`), a comma, or an `and`. */
 const needsBraces = (part: string): boolean =>
@@ -222,7 +226,7 @@ function namesField(
   if (Option.isNone(names) || Arr.isReadonlyArrayEmpty(names.value)) return Option.none();
   const list = names.value.map((entry) => bibtexName(entry, writer.dialect));
   const others = HashSet.has(etAlFields(writer.record), name) ? [...list, "others"] : list;
-  return Option.some({ name, value: others.join(" and ") });
+  return Option.some(makeField(name, others.join(" and ")));
 }
 
 /** A non-negative number zero-padded to `width` digits. */
@@ -276,10 +280,7 @@ function edtf(date: CslDate): Option.Option<string> {
 
 /** A BibLaTeX date field, when the record has the date. */
 const dateField = (name: string, date: Option.Option<CslDate>): Option.Option<Field> =>
-  Option.map(Option.flatMap(date, edtf), (value): Field => ({
-    name,
-    value: verbatimLatex(value),
-  }));
+  Option.map(Option.flatMap(date, edtf), (value) => makeField(name, verbatimLatex(value)));
 
 /** The issued date: BibLaTeX's `date`, or BibTeX's `year` / `month` / `day`. */
 function issuedFields(writer: Writer): Field[] {
@@ -302,13 +303,9 @@ function issuedFields(writer: Writer): Field[] {
   if (year === undefined || month === undefined)
     return Arr.fromOption(dateField("year", Option.some(issued)));
   return [
-    { name: "year", value: year < 0 ? isoYear(year) : year.toString() },
-    {
-      name: "month",
-      value: MONTH_MACROS[month - 1] ?? month.toString(),
-      bare: month >= 1 && month <= 12,
-    },
-    ...(day === undefined ? [] : [{ name: "day", value: day.toString() }]),
+    makeField("year", year < 0 ? isoYear(year) : year.toString()),
+    makeField("month", MONTH_MACROS[month - 1] ?? month.toString(), month >= 1 && month <= 12),
+    ...(day === undefined ? [] : [makeField("day", day.toString())]),
   ];
 }
 
@@ -397,24 +394,23 @@ function publisherField(writer: Writer): Option.Option<Field> {
 function languageField(writer: Writer): Option.Option<Field> {
   return Option.map(Option.fromUndefinedOr(writer.record.language), (tag) =>
     Option.match(HashMap.get(BABEL_NAMES, tag), {
-      onNone: (): Field => ({ name: "language", value: textToLatex(tag, writer.dialect) }),
-      onSome: (babel): Field => ({
-        name: writer.dialect === "biblatex" ? "langid" : "language",
-        value: babel,
-      }),
+      onNone: () => makeField("language", textToLatex(tag, writer.dialect)),
+      onSome: (babel) => makeField(writer.dialect === "biblatex" ? "langid" : "language", babel),
     }),
   );
 }
 
 /** The genre as `type`: BibLaTeX's localisable key when it has one, else the text. */
 const genreField = (writer: Writer): Option.Option<Field> =>
-  Option.map(Option.fromUndefinedOr(writer.record.genre), (genre) => ({
-    name: "type",
-    value: Option.getOrElse(
-      Option.filter(HashMap.get(GENRE_KEYS, genre), () => writer.dialect === "biblatex"),
-      () => textToLatex(genre, writer.dialect),
+  Option.map(Option.fromUndefinedOr(writer.record.genre), (genre) =>
+    makeField(
+      "type",
+      Option.getOrElse(
+        Option.filter(HashMap.get(GENRE_KEYS, genre), () => writer.dialect === "biblatex"),
+        () => textToLatex(genre, writer.dialect),
+      ),
     ),
-  }));
+  );
 
 /** The identifiers: ISBN, ISSN, DOI, PubMed and arXiv (as an `eprint`). */
 function identifierFields(writer: Writer): Option.Option<Field>[] {
@@ -427,9 +423,10 @@ function identifierFields(writer: Writer): Option.Option<Field>[] {
     verbatimField("pmcid", Option.fromUndefinedOr(pmcid)),
     verbatimField("eprint", Option.fromUndefinedOr(arxiv)),
     Option.map(Option.fromUndefinedOr(arxiv), () =>
-      writer.dialect === "biblatex"
-        ? { name: "eprinttype", value: "arxiv" }
-        : { name: "archiveprefix", value: "arXiv" },
+      makeField(
+        writer.dialect === "biblatex" ? "eprinttype" : "archiveprefix",
+        writer.dialect === "biblatex" ? "arxiv" : "arXiv",
+      ),
     ),
   ];
 }
@@ -442,10 +439,10 @@ function optionsField(record: BiblioRecord): Option.Option<Field> {
     ...(record.translator ?? []),
     ...(record["container-author"] ?? []),
   ];
-  const nonDropping = names.some((name) => name["non-dropping-particle"] !== undefined);
-  const dropping = names.some((name) => name["dropping-particle"] !== undefined);
+  const nonDropping = Arr.some(names, (name) => name["non-dropping-particle"] !== undefined);
+  const dropping = Arr.some(names, (name) => name["dropping-particle"] !== undefined);
   return nonDropping && !dropping
-    ? Option.some({ name: "options", value: "useprefix=true" })
+    ? Option.some(makeField("options", "useprefix=true"))
     : Option.none();
 }
 
@@ -458,12 +455,14 @@ function passthroughFields(writer: Writer, written: HashSet.HashSet<string>): Fi
         return Result.failVoid;
       const name = key.slice(4).toLowerCase();
       if (!/^[a-z][a-z0-9_-]*$/.test(name) || HashSet.has(written, name)) return Result.failVoid;
-      return Result.succeed({
-        name,
-        value: /^(?:url|doi|eprint|pdf|verb[abc])$/.test(name)
-          ? verbatimLatex(value)
-          : textToLatex(value, writer.dialect),
-      });
+      return Result.succeed(
+        makeField(
+          name,
+          /^(?:url|doi|eprint|pdf|verb[abc])$/.test(name)
+            ? verbatimLatex(value)
+            : textToLatex(value, writer.dialect),
+        ),
+      );
     },
   );
 }
@@ -485,10 +484,9 @@ function entryFields(writer: Writer): Field[] {
     textField(writer, "volumes", Option.fromUndefinedOr(record["number-of-volumes"])),
     ...numberingFields(writer),
     textField(writer, "chapter", Option.fromUndefinedOr(record["chapter-number"])),
-    Option.map(Option.fromUndefinedOr(record.page), (page) => ({
-      name: "pages",
-      value: textToLatex(page.replace(/-+/g, "-"), writer.dialect).replace(/-/g, "--"),
-    })),
+    Option.map(Option.fromUndefinedOr(record.page), (page) =>
+      makeField("pages", textToLatex(page.replace(/-+/g, "-"), writer.dialect).replace(/-/g, "--")),
+    ),
     textField(writer, "pagetotal", Option.fromUndefinedOr(record["number-of-pages"])),
     textField(writer, "version", Option.fromUndefinedOr(record.version)),
     publisherField(writer),
@@ -510,7 +508,7 @@ function entryFields(writer: Writer): Field[] {
     textField(writer, "pubstate", Option.fromUndefinedOr(record.status)),
     genreField(writer),
     Option.flatMap(HashMap.get(ENTRY_SUBTYPES, record.type), (value) =>
-      biblatex ? Option.some({ name: "entrysubtype", value }) : Option.none(),
+      biblatex ? Option.some(makeField("entrysubtype", value)) : Option.none(),
     ),
     languageField(writer),
     textField(writer, "keywords", Option.fromUndefinedOr(record.keyword)),
@@ -531,8 +529,9 @@ function entryFields(writer: Writer): Field[] {
 /** One entry as text. */
 function writeEntry(record: BiblioRecord, key: string, dialect: BibtexDialect): string {
   const writer: Writer = { record, dialect, kind: entryType(record, dialect) };
-  const body = entryFields(writer).map(
-    (field) => `  ${field.name} = ${field.bare === true ? field.value : `{${field.value}}`},`,
+  const body = Arr.map(
+    entryFields(writer),
+    (field) => `  ${field.name} = ${Option.isSome(field.bare) ? field.value : `{${field.value}}`},`,
   );
   return [`@${writer.kind}{${key},`, ...body, "}"].join("\n");
 }

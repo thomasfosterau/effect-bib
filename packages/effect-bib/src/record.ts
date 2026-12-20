@@ -99,8 +99,7 @@ const MAX_PUBLICATION_YEAR = 2200;
 const isJsonArray = (value: Schema.Json): value is Schema.JsonArray => Arr.isArray(value);
 
 /** Narrows a JSON value to a plain object (not an array). */
-const isJsonObject = (value: Schema.Json): value is Schema.JsonObject =>
-  P.isObject(value) && !Arr.isArray(value);
+const isJsonObject = (value: Schema.Json): value is Schema.JsonObject => P.isObject(value);
 
 /** Decodes one untrusted field as a string; `None` for anything else. */
 const decodeString = Schema.decodeUnknownOption(Schema.String);

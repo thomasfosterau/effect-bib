@@ -59,9 +59,7 @@ function authorPart(record: BiblioRecord): string {
 
 /** The first significant title word, folded. */
 function titleWord(record: BiblioRecord): string {
-  const words = stripCslMarkup(record.title ?? "")
-    .split(/\s+/)
-    .map(fold);
+  const words = Arr.map(Str.split(stripCslMarkup(record.title ?? ""), /\s+/), fold);
   return Option.getOrElse(
     Arr.findFirst(words, (word) => Str.isNonEmpty(word) && !HashSet.has(STOP_WORDS, word)),
     () => "",
