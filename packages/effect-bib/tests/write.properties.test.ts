@@ -8,11 +8,13 @@
 import { it } from "@effect/vitest";
 import * as Arbitrary from "effect/Arbitrary";
 import * as Arr from "effect/Array";
+import * as Eq from "effect/Equal";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import type * as Types from "effect/Types";
 import { assert, describe, expect } from "vite-plus/test";
 import {
@@ -20,6 +22,7 @@ import {
   type BiblioRecord,
   type CslDate,
   type CslItemType,
+  type CslJsonItem,
   type CslName,
   fromCslJson,
   parseBibtex,
@@ -47,9 +50,9 @@ const isList = (value: Schema.Json): value is Schema.JsonArray => globalThis.Arr
 const isObject = (value: Schema.Json): value is Schema.JsonObject =>
   P.isObject(value) && !isList(value);
 
-const optional = <A>(self: Arbitrary.Arbitrary<A>): Arbitrary.Arbitrary<A | undefined> =>
+const optional = <A>(self: Arbitrary.Arbitrary<A>): Arbitrary.Arbitrary<Option.Option<A>> =>
   Arbitrary.all([Arbitrary.schema(Schema.Boolean), self]).pipe(
-    Arbitrary.map(([present, value]) => (present ? value : undefined)),
+    Arbitrary.map(([present, value]) => (present ? Option.some(value) : Option.none())),
   );
 
 const literals = <const A extends readonly [string, ...string[]]>(values: A) =>
@@ -146,11 +149,14 @@ const structuredDate: Arbitrary.Arbitrary<CslDate> = Arbitrary.all([
   optional(integer(1, 4)),
   Arbitrary.schema(Schema.Boolean),
 ]).pipe(
-  Arbitrary.map(([parts, season, circa]) => ({
-    "date-parts": parts,
-    ...(season !== undefined && parts.length === 1 && parts[0]?.length === 1 ? { season } : {}),
-    ...(circa ? { circa: true } : {}),
-  })),
+  Arbitrary.map(([parts, season, circa]) => {
+    const date: Types.Mutable<CslDate> = { "date-parts": parts };
+    if (Option.isSome(season) && parts.length === 1 && parts[0]?.length === 1) {
+      date.season = season.value;
+    }
+    if (circa) date.circa = true;
+    return date;
+  }),
 );
 
 const literalDate = Arbitrary.map(
@@ -171,30 +177,37 @@ const openDate: Arbitrary.Arbitrary<CslDate> = Arbitrary.all([
   Arbitrary.schema(Schema.Boolean),
   Arbitrary.schema(Schema.Boolean),
 ]).pipe(
-  Arbitrary.map(([start, end, year, month, day, full, openStart]) => {
-    const point = full ? [year, month, day] : [year];
-    const text = `${year.toString().padStart(4, "0")}${full ? `-${month.toString().padStart(2, "0")}-${day.toString().padStart(2, "0")}` : ""}`;
+  Arbitrary.map(([start, end, openYear, openMonth, openDay, full, openStart]) => {
+    const point = full ? [openYear, openMonth, openDay] : [openYear];
+    const text = `${openYear.toString().padStart(4, "0")}${full ? `-${openMonth.toString().padStart(2, "0")}-${openDay.toString().padStart(2, "0")}` : ""}`;
     return openStart
       ? { "date-parts": [[0], point], raw: `${start}${text}` }
       : { "date-parts": [point], raw: `${text}${end}` };
   }),
 );
 
-const date: Arbitrary.Arbitrary<CslDate> = integer(0, 2).pipe(
+const dateArbitrary: Arbitrary.Arbitrary<CslDate> = integer(0, 2).pipe(
   Arbitrary.flatMap((kind) => (kind === 0 ? structuredDate : kind === 1 ? literalDate : openDate)),
 );
 
-const withFields = (type: CslItemType, fields: object): BiblioRecord =>
-  Object.assign(
-    {
-      type,
-      id: "property",
-      "citation-key": "property",
-      identifiers: {},
-      provenance: { source: "manual" },
-    } satisfies BiblioRecord,
-    fields,
-  );
+type RecordField = readonly [
+  key: keyof BiblioRecord,
+  value: Option.Option<NonNullable<BiblioRecord[keyof BiblioRecord]>>,
+];
+
+const withFields = (type: CslItemType, fields: readonly RecordField[]): BiblioRecord => {
+  const record: Types.Mutable<BiblioRecord> = {
+    type,
+    id: "property",
+    "citation-key": "property",
+    identifiers: {},
+    provenance: { source: "manual" },
+  };
+  Arr.forEach(fields, ([key, value]) => {
+    if (Option.isSome(value)) Object.assign(record, { [key]: value.value });
+  });
+  return record;
+};
 
 const BIBTEX_KEYS = [
   "id",
@@ -239,35 +252,35 @@ const bibtexRecord = Arbitrary.all({
   abstract: optional(riskyText),
   originalTitle: optional(riskyText),
   URL: optional(riskyText),
-  issued: optional(date),
-  accessed: optional(date),
-  eventDate: optional(date),
+  issued: optional(dateArbitrary),
+  accessed: optional(dateArbitrary),
+  eventDate: optional(dateArbitrary),
 }).pipe(
   Arbitrary.map((fields) =>
-    withFields(fields.type, {
-      title: fields.title,
-      "title-short": fields.titleShort,
-      author: fields.authors,
-      editor: fields.editors,
-      "container-title": fields.containerTitle,
-      edition: fields.edition,
-      volume: fields.volume,
-      issue: fields.issue,
-      genre: fields.genre,
-      language: fields.language,
-      keyword: fields.keyword,
-      note: fields.note,
-      abstract: fields.abstract,
-      "original-title": fields.originalTitle,
-      URL: fields.URL,
-      issued: fields.issued,
-      accessed: fields.accessed,
-      "event-date": fields.eventDate,
-    }),
+    withFields(fields.type, [
+      ["title", Option.some(fields.title)],
+      ["title-short", fields.titleShort],
+      ["author", Option.some(fields.authors)],
+      ["editor", Option.some(fields.editors)],
+      ["container-title", fields.containerTitle],
+      ["edition", fields.edition],
+      ["volume", fields.volume],
+      ["issue", fields.issue],
+      ["genre", fields.genre],
+      ["language", fields.language],
+      ["keyword", fields.keyword],
+      ["note", fields.note],
+      ["abstract", fields.abstract],
+      ["original-title", fields.originalTitle],
+      ["URL", fields.URL],
+      ["issued", fields.issued],
+      ["accessed", fields.accessed],
+      ["event-date", fields.eventDate],
+    ]),
   ),
 );
 
-const CLASSIC_VERBATIM_KEYS = [
+const CLASSIC_VERBATIM_KEYS: ReadonlySet<string> = new Set([
   "id",
   "citation-key",
   "type",
@@ -276,7 +289,7 @@ const CLASSIC_VERBATIM_KEYS = [
   "issued",
   "accessed",
   "event-date",
-];
+]);
 
 const classicText = (value: Schema.Json): Schema.Json => {
   if (P.isString(value)) return value.replaceAll("’", "'");
@@ -290,7 +303,7 @@ const expectedBibtex = (record: BiblioRecord, dialect: "biblatex" | "bibtex") =>
   return dialect === "biblatex"
     ? projected
     : R.map(projected, (value, key) =>
-        CLASSIC_VERBATIM_KEYS.includes(key) ? value : classicText(value),
+        CLASSIC_VERBATIM_KEYS.has(key) ? value : classicText(value),
       );
 };
 
@@ -299,11 +312,12 @@ const personalName = Arbitrary.all({
   given: optional(nameText),
   suffix: optional(nameText),
 }).pipe(
-  Arbitrary.map((name) => ({
-    family: name.family,
-    ...(name.given !== undefined ? { given: name.given } : {}),
-    ...(name.suffix !== undefined ? { suffix: name.suffix } : {}),
-  })),
+  Arbitrary.map((name) => {
+    const result: Types.Mutable<CslName> = { family: name.family };
+    if (Option.isSome(name.given)) result.given = name.given.value;
+    if (Option.isSome(name.suffix)) result.suffix = name.suffix.value;
+    return result;
+  }),
 );
 
 const RIS_KEYS = [
@@ -386,107 +400,120 @@ const risRecord = Arbitrary.all({
   note: optional(riskyText),
 }).pipe(
   Arbitrary.map((fields) =>
-    withFields(fields.type, {
-      title: fields.title,
-      "title-short": fields.titleShort,
-      author: fields.authors,
-      editor: fields.editors,
-      translator: fields.translators,
-      "container-title": fields.containerTitle,
-      "container-title-short": fields.containerTitleShort,
-      "collection-title": fields.collectionTitle,
-      issued: fields.issued,
-      volume: fields.volume,
-      issue: fields.issue,
-      page: fields.page,
-      edition: fields.edition,
-      publisher: fields.publisher,
-      "publisher-place": fields.publisherPlace,
-      URL: fields.URL,
-      language: fields.language,
-      genre: fields.genre,
-      keyword: fields.keyword,
-      abstract: fields.abstract,
-      note: fields.note,
-    }),
+    withFields(fields.type, [
+      ["title", Option.some(fields.title)],
+      ["title-short", fields.titleShort],
+      ["author", Option.some(fields.authors)],
+      ["editor", Option.some(fields.editors)],
+      ["translator", Option.some(fields.translators)],
+      ["container-title", fields.containerTitle],
+      ["container-title-short", fields.containerTitleShort],
+      ["collection-title", fields.collectionTitle],
+      ["issued", fields.issued],
+      ["volume", fields.volume],
+      ["issue", fields.issue],
+      ["page", fields.page],
+      ["edition", fields.edition],
+      ["publisher", fields.publisher],
+      ["publisher-place", fields.publisherPlace],
+      ["URL", fields.URL],
+      ["language", fields.language],
+      ["genre", fields.genre],
+      ["keyword", fields.keyword],
+      ["abstract", fields.abstract],
+      ["note", fields.note],
+    ]),
   ),
 );
 
-const risText = (value: string | undefined): string | undefined => {
-  if (value === undefined) return undefined;
-  const clean = stripCslMarkup(value).replace(/\s+/g, " ").trim();
-  return clean === "" ? undefined : clean;
-};
-
-const risNames = (names: readonly CslName[] | undefined): Schema.JsonArray | undefined => {
-  if (names === undefined) return undefined;
-  const clean = Arr.filterMap(names, (name): Result.Result<Schema.JsonObject, void> => {
-    const family = risText(name.family);
-    const given = risText(name.given);
-    const suffix = risText(name.suffix);
-    if (family === undefined && given === undefined && suffix === undefined) return Result.failVoid;
-    const cleanName: Types.Mutable<Schema.JsonObject> = {};
-    if (family !== undefined) cleanName.family = family;
-    if (given !== undefined) cleanName.given = given;
-    if (suffix !== undefined) cleanName.suffix = suffix;
-    return Result.succeed(cleanName);
+const risText = (value: Option.Option<string>): Option.Option<string> =>
+  Option.flatMap(value, (text) => {
+    const clean = stripCslMarkup(text).replace(/\s+/g, " ").trim();
+    return Str.isEmpty(clean) ? Option.none() : Option.some(clean);
   });
-  return clean.length === 0 ? undefined : clean;
-};
 
-const risDate = (date: CslDate | undefined): Schema.JsonObject | undefined => {
-  if (date === undefined) return undefined;
-  const first = date["date-parts"]?.[0];
-  if (first !== undefined && first.length > 0) return { "date-parts": [first.slice(0, 3)] };
-  const literal = risText(date.literal ?? date.raw);
-  return literal === undefined ? undefined : { literal };
-};
+const risNames = (names: Option.Option<readonly CslName[]>): Option.Option<Schema.JsonArray> =>
+  Option.flatMap(names, (list) => {
+    const clean = Arr.filterMap(list, (name): Result.Result<Schema.JsonObject, void> => {
+      const family = risText(Option.fromUndefinedOr(name.family));
+      const given = risText(Option.fromUndefinedOr(name.given));
+      const suffix = risText(Option.fromUndefinedOr(name.suffix));
+      if (Option.isNone(family) && Option.isNone(given) && Option.isNone(suffix)) {
+        return Result.failVoid;
+      }
+      const cleanName: Types.Mutable<Schema.JsonObject> = {};
+      if (Option.isSome(family)) cleanName.family = family.value;
+      if (Option.isSome(given)) cleanName.given = given.value;
+      if (Option.isSome(suffix)) cleanName.suffix = suffix.value;
+      return Result.succeed(cleanName);
+    });
+    return Arr.match(clean, {
+      onEmpty: () => Option.none<Schema.JsonArray>(),
+      onNonEmpty: (values) => Option.some<Schema.JsonArray>(values),
+    });
+  });
 
-const risPage = (page: string | undefined): string | undefined => {
-  if (page === undefined) return undefined;
-  const [first = "", ...rest] = page.split(/\s*[-–]+\s*/);
-  const start = risText(first);
-  const end = risText(rest.join("-"));
-  return start === undefined ? end : end === undefined ? start : `${start}-${end}`;
-};
+const risDate = (date: Option.Option<CslDate>): Option.Option<Schema.JsonObject> =>
+  Option.flatMap(date, (value) => {
+    const first = value["date-parts"]?.[0];
+    if (first !== undefined && Arr.isReadonlyArrayNonEmpty(first)) {
+      return Option.some<Schema.JsonObject>({ "date-parts": [first.slice(0, 3)] });
+    }
+    const literal = risText(Option.fromUndefinedOr(value.literal ?? value.raw));
+    return Option.isSome(literal)
+      ? Option.some<Schema.JsonObject>({ literal: literal.value })
+      : Option.none();
+  });
 
-const risKeyword = (keyword: string | undefined): string | undefined => {
-  if (keyword === undefined) return undefined;
-  const clean = Arr.getSomes(
-    keyword.split(/\s*[,;]\s*/).map((part) => Option.fromUndefinedOr(risText(part))),
-  );
-  return clean.length === 0 ? undefined : clean.join(", ");
-};
+const risPage = (page: Option.Option<string>): Option.Option<string> =>
+  Option.flatMap(page, (value) => {
+    const [first = "", ...rest] = value.split(/\s*[-–]+\s*/);
+    const start = risText(Option.some(first));
+    const end = risText(Option.some(rest.join("-")));
+    return Option.match(Option.all([start, end]), {
+      onNone: () => Option.orElse(start, () => end),
+      onSome: ([startPage, endPage]) => Option.some(`${startPage}-${endPage}`),
+    });
+  });
 
-const expectedRis = (record: BiblioRecord): Record<string, Schema.Json> => {
-  const expected: Record<string, Schema.Json> = {};
-  const add = (key: string, value: Schema.Json | undefined): void => {
-    if (value !== undefined) expected[key] = value;
+const risKeyword = (keyword: Option.Option<string>): Option.Option<string> =>
+  Option.flatMap(keyword, (value) => {
+    const clean = Arr.getSomes(value.split(/\s*[,;]\s*/).map((part) => risText(Option.some(part))));
+    return Arr.match(clean, {
+      onEmpty: () => Option.none<string>(),
+      onNonEmpty: (values) => Option.some(values.join(", ")),
+    });
+  });
+
+const expectedRis = (record: BiblioRecord): CslJsonItem => {
+  const expected: Types.Mutable<CslJsonItem> = {};
+  const add = (key: string, value: Option.Option<Schema.Json>): void => {
+    if (Option.isSome(value)) expected[key] = value.value;
   };
-  add("id", record.id);
-  add("citation-key", record["citation-key"]);
-  add("type", record.type);
-  add("title", risText(record.title));
-  add("title-short", risText(record["title-short"]));
-  add("author", risNames(record.author));
-  add("editor", risNames(record.editor));
-  add("translator", risNames(record.translator));
-  add("container-title", risText(record["container-title"]));
-  add("container-title-short", risText(record["container-title-short"]));
-  add("collection-title", risText(record["collection-title"]));
-  add("issued", risDate(record.issued));
-  add("volume", risText(record.volume));
-  add("issue", risText(record.issue));
-  add("page", risPage(record.page));
-  add("edition", risText(record.edition));
-  add("publisher", risText(record.publisher));
-  add("publisher-place", risText(record["publisher-place"]));
-  add("URL", risText(record.URL));
-  add("language", risText(record.language));
-  add("genre", risText(record.genre));
-  add("keyword", risKeyword(record.keyword));
-  add("abstract", risText(record.abstract));
-  add("note", risText(record.note));
+  add("id", Option.fromUndefinedOr(record.id));
+  add("citation-key", Option.fromUndefinedOr(record["citation-key"]));
+  add("type", Option.some(record.type));
+  add("title", risText(Option.fromUndefinedOr(record.title)));
+  add("title-short", risText(Option.fromUndefinedOr(record["title-short"])));
+  add("author", risNames(Option.fromUndefinedOr(record.author)));
+  add("editor", risNames(Option.fromUndefinedOr(record.editor)));
+  add("translator", risNames(Option.fromUndefinedOr(record.translator)));
+  add("container-title", risText(Option.fromUndefinedOr(record["container-title"])));
+  add("container-title-short", risText(Option.fromUndefinedOr(record["container-title-short"])));
+  add("collection-title", risText(Option.fromUndefinedOr(record["collection-title"])));
+  add("issued", risDate(Option.fromUndefinedOr(record.issued)));
+  add("volume", risText(Option.fromUndefinedOr(record.volume)));
+  add("issue", risText(Option.fromUndefinedOr(record.issue)));
+  add("page", risPage(Option.fromUndefinedOr(record.page)));
+  add("edition", risText(Option.fromUndefinedOr(record.edition)));
+  add("publisher", risText(Option.fromUndefinedOr(record.publisher)));
+  add("publisher-place", risText(Option.fromUndefinedOr(record["publisher-place"])));
+  add("URL", risText(Option.fromUndefinedOr(record.URL)));
+  add("language", risText(Option.fromUndefinedOr(record.language)));
+  add("genre", risText(Option.fromUndefinedOr(record.genre)));
+  add("keyword", risKeyword(Option.fromUndefinedOr(record.keyword)));
+  add("abstract", risText(Option.fromUndefinedOr(record.abstract)));
+  add("note", risText(Option.fromUndefinedOr(record.note)));
   return expected;
 };
 
@@ -495,7 +522,11 @@ const yamlText = Arbitrary.all([
   literals(["\0", "\b", "\f", "\u0085", "\u2028", "\u2029"]),
 ]).pipe(Arbitrary.map(([text, control]) => `${text}${control}`));
 
-const yamlRecord = Arbitrary.all([Arbitrary.schema(BiblioRecordSchema), yamlText, date]).pipe(
+const yamlRecord = Arbitrary.all([
+  Arbitrary.schema(BiblioRecordSchema),
+  yamlText,
+  dateArbitrary,
+]).pipe(
   Arbitrary.map(([record, text, issued]) =>
     Object.assign({}, record, {
       title: text,
@@ -531,7 +562,7 @@ describe("writer round-trip properties", () => {
     [bibtexRecord],
     ([record]) => {
       const back = parsedOne(parseBibtex(toBibtex([record]), { mode: "lenient" }));
-      expect(project(back, BIBTEX_KEYS)).toEqual(expectedBibtex(record, "biblatex"));
+      return Eq.equals(project(back, BIBTEX_KEYS), expectedBibtex(record, "biblatex"));
     },
     { arbitrary: { runs: 80, size: 5, seed: 257001 } },
   );
@@ -543,7 +574,7 @@ describe("writer round-trip properties", () => {
       const back = parsedOne(
         parseBibtex(toBibtex([record], { dialect: "bibtex" }), { mode: "lenient" }),
       );
-      expect(project(back, BIBTEX_KEYS)).toEqual(expectedBibtex(record, "bibtex"));
+      return Eq.equals(project(back, BIBTEX_KEYS), expectedBibtex(record, "bibtex"));
     },
     { arbitrary: { runs: 80, size: 5, seed: 257002 } },
   );
@@ -553,7 +584,7 @@ describe("writer round-trip properties", () => {
     [risRecord],
     ([record]) => {
       const back = parsedOne(parseRis(toRis([record]), { mode: "lenient" }));
-      expect(project(back, RIS_KEYS)).toEqual(expectedRis(record));
+      return Eq.equals(project(back, RIS_KEYS), expectedRis(record));
     },
     { arbitrary: { runs: 80, size: 5, seed: 257003 } },
   );
@@ -563,7 +594,7 @@ describe("writer round-trip properties", () => {
     [yamlRecord],
     ([record]) => {
       const back = parsedOne(parseCslYaml(toCslYaml([record]), { mode: "lenient" }));
-      expect(toCslJson(back)).toEqual(expectedYaml(record));
+      return Eq.equals(toCslJson(back), expectedYaml(record));
     },
     { arbitrary: { runs: 40, size: 2, seed: 257004 } },
   );

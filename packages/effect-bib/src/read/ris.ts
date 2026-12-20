@@ -177,8 +177,8 @@ function risYear(value: Option.Option<string>): Option.Option<number> {
 }
 
 /** A full RIS `DA` date, or the literal text when it is not a structured date. */
-function risDate(value: string, maxLength: number): Option.Option<CslDate> {
-  const clean = sanitiseText(value, maxLength);
+function risDate(raw: string, maxLength: number): Option.Option<CslDate> {
+  const clean = sanitiseText(raw, maxLength);
   if (Option.isNone(clean)) return Option.none();
   const parts = clean.value.split("/");
   const rawYear = parts[0] ?? "";

@@ -376,12 +376,12 @@ describe("toBibtex", () => {
       { "date-parts": [[0], [1565, 2]], raw: "../1565-02" },
     ];
     const written = dates.map((issued) => fromCslJson({ type: "book", title: "T", issued }));
-    for (const dialect of ["biblatex", "bibtex"] as const) {
+    Arr.forEach(["biblatex", "bibtex"] as const, (dialect) => {
       const bib = toBibtex(written, { dialect });
-      for (const issued of dates) expect(bib).toContain(`= {${issued.raw}}`);
+      Arr.forEach(dates, (issued) => expect(bib).toContain(`= {${issued.raw}}`));
       const back = records(parseBibtex(bib, { mode: "lenient" }));
       expect(back.map((record) => record.issued)).toEqual(written.map((record) => record.issued));
-    }
+    });
   });
 
   it("writes a type with no entry type of its own as @misc", () => {
@@ -684,7 +684,7 @@ describe("writer edge cases", () => {
       author: [{ literal: "`" }, { literal: "\\emph" }, { literal: "--–" }],
       URL: "%7B { } \\emph",
     });
-    for (const dialect of ["biblatex", "bibtex"] as const) {
+    Arr.forEach(["biblatex", "bibtex"] as const, (dialect) => {
       const back = expectAt(
         records(parseBibtex(toBibtex([record], { dialect }), { mode: "lenient" })),
         0,
@@ -694,7 +694,7 @@ describe("writer edge cases", () => {
       expect(back.abstract).toBe(record.abstract);
       expect(back.author).toEqual(record.author);
       expect(back.URL).toBe(record.URL);
-    }
+    });
   });
 
   it("round-trips every RIS field the writer emits, including literal dates", () => {
