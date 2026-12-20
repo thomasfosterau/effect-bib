@@ -1,6 +1,6 @@
 # Publishing
 
-Releases use [Changesets](https://github.com/changesets/changesets) and npm [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC) through `vp pm publish` (pnpm); there is no `NPM_TOKEN`, no npm CLI and no publish script.
+Releases use [Changesets](https://github.com/changesets/changesets) and npm [trusted publishing](https://docs.npmjs.com/trusted-publishers) (OIDC) through `vp pm publish` (pnpm); there is no `NPM_TOKEN`, no npm CLI in the release workflow and no publish script.
 
 ## Flow
 
@@ -18,6 +18,27 @@ The release jobs install with `--ignore-scripts` and set `pnpm_config_verify_dep
 ## One-time setup
 
 1. **Settings → Actions → General**: allow GitHub Actions to create pull requests.
-2. **npm package → Settings → Trusted Publisher**: GitHub Actions, repository `thomasfosterau/effect-bib`, workflow `release.yml`, environment `release`. Remove any automation tokens. A new package name must be published once by hand first, from a clean `trunk` as `thomasfosterau`: `vp install --frozen-lockfile`, `vp run release:dry-run`, then `vp run release`, then `git push origin --tags`. Never publish from a package directory.
+2. **npm package → Settings → Trusted Publisher**: GitHub Actions, repository `thomasfosterau/effect-bib`, workflow `release.yml`, environment `release`. Remove any automation tokens. For a package not yet on npm, follow **First publish / new package** below.
 3. **Settings → Environments → `release`**: deployments from `trunk` only; the owner as a required reviewer.
 4. **Protect `trunk`**: require PRs and the `ci (node lts)` / `ci (node latest)` checks.
+
+## First publish / new package
+
+npm can attach a Trusted Publisher only to a package that already exists. Check out the Version Packages PR head and confirm which package versions are absent from npm. Use the repository-pinned pnpm through `vp` for installation, building and packing; use the npm CLI only for login, tarball publication and logout. Publish **only the unpublished package(s)**. Do not use the release task for this manual step: it can publish other unpublished packages and create local tags.
+
+```sh
+vp install --frozen-lockfile
+vp run -r build
+PACK_DIR="$PWD/.first-publish"
+mkdir -p "$PACK_DIR"
+(cd <package-directory> && vp pm pack --pack-destination "$PACK_DIR")
+npm login
+npm publish "$PACK_DIR/<tarball>" --access public
+npm logout
+```
+
+Run from the repository root. Replace `<package-directory>` with only the unpublished package's directory (`.` for a root package) and `<tarball>` with the filename printed by `vp pm pack`. Repeat only the pack, login, publish and logout steps for each additional unpublished package; never republish a version already on npm.
+
+Do not push local tags, including with `git push origin --tags`. After the Version Packages PR merges, the release workflow skips versions already on npm and creates the tags and GitHub releases.
+
+After the first publish creates the npm package, configure its Trusted Publisher on npmjs.com for GitHub Actions: repository `thomasfosterau/effect-bib`, workflow `release.yml`, environment `release`. Under **Allowed actions**, enable **Allow `npm publish` / Direct publishing**. npm defaults new Trusted Publishers to staged publishing only; without this setting, the release workflow fails with `403 OIDC permission denied for this action`. Configure the Trusted Publisher within 2 days of running the release workflow so it does not expire; a new unused binding expires after 2 days.
