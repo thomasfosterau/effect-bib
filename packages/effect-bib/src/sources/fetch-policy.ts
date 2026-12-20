@@ -27,7 +27,16 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
-import { FetchHttpClient, Headers, type HttpClient, type HttpClientResponse } from "effect/http";
+import {
+  FetchHttpClient,
+  Headers,
+  HttpBody,
+  HttpClientRequest,
+  UrlParams,
+  type HttpClient,
+  type HttpClientError,
+  type HttpClientResponse,
+} from "effect/http";
 import { LookupFailed, type LookupSource } from "./errors.ts";
 
 /**
@@ -36,6 +45,9 @@ import { LookupFailed, type LookupSource } from "./errors.ts";
  * @since 0.1.0
  */
 const MAX_REDIRECTS = 5;
+
+const REDIRECT_STATUSES: readonly number[] = [301, 302, 303, 307, 308];
+const SENSITIVE_HEADERS: readonly string[] = ["authorization", "proxy-authorization", "cookie"];
 
 /**
  * The time allowed for one guarded exchange, every redirect and the body
@@ -219,7 +231,7 @@ const LOCAL_SUFFIXES = ["localhost", "local", "internal", "home.arpa", "localdom
 
 /** Why a host (as `URL.hostname` spells it) may not be fetched, or `None`. */
 function hostRefusal(hostname: string): Option.Option<string> {
-  const host = Str.toLowerCase(hostname.endsWith(".") ? hostname.slice(0, -1) : hostname);
+  const host = Str.toLowerCase(hostname.replace(/\.+$/, ""));
   if (host.startsWith("[") && host.endsWith("]")) return addressRefusal(host.slice(1, -1));
   if (Option.isSome(parse4(host))) return addressRefusal(host);
   if (!host.includes(".")) return Option.some(`a single-label host (${host})`);
@@ -295,13 +307,25 @@ export function hopRefusal(url: URL, policy: FetchPolicy): Effect.Effect<Option.
     );
 }
 
+type RequestEffect = Effect.Effect<
+  HttpClientRequest.HttpClientRequest,
+  HttpClientError.HttpClientError
+>;
+
+const withoutFetchCredentials = (init: globalThis.RequestInit): globalThis.RequestInit => {
+  const headers = new globalThis.Headers(init.headers);
+  for (const name of SENSITIVE_HEADERS) headers.delete(name);
+  return { ...init, headers, credentials: "omit" };
+};
+
 /** Sends one hop with redirects left to the caller, so each is checked before it is followed. */
 function send(
   client: HttpClient.HttpClient,
-  url: string,
+  request: RequestEffect,
   source: LookupSource,
+  stripCredentials = false,
 ): Effect.Effect<HttpClientResponse.HttpClientResponse, LookupFailed> {
-  const request = client.get(url).pipe(
+  const response = client.postprocess(request).pipe(
     // A client under `filterStatusOk` turns a 3xx or 404 into an error; read the response either way.
     Effect.catchTag("HttpClientError", (error) =>
       error.reason._tag === "StatusCodeError"
@@ -311,12 +335,17 @@ function send(
           ),
     ),
   );
-  return Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) =>
-    Effect.provideService(request, FetchHttpClient.RequestInit, {
+  return Effect.flatMap(Effect.serviceOption(FetchHttpClient.RequestInit), (init) => {
+    const requestInit: globalThis.RequestInit = {
       ...Option.getOrElse(init, () => ({})),
       redirect: "manual",
-    }),
-  );
+    };
+    return Effect.provideService(
+      response,
+      FetchHttpClient.RequestInit,
+      stripCredentials ? withoutFetchCredentials(requestInit) : requestInit,
+    );
+  });
 }
 
 /**
@@ -330,31 +359,90 @@ export interface GuardedResponse {
   readonly response: HttpClientResponse.HttpClientResponse;
 }
 
+const removeSensitiveHeaders = (
+  request: HttpClientRequest.HttpClientRequest,
+): HttpClientRequest.HttpClientRequest =>
+  Arr.reduce(SENSITIVE_HEADERS, request, (result, name) =>
+    HttpClientRequest.removeHeader(result, name),
+  );
+
+const discard = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<void> =>
+  Effect.ignore(Effect.asVoid(Stream.runHead(response.stream)));
+
+const redirectRequest = (
+  request: HttpClientRequest.HttpClientRequest,
+  from: URL,
+  to: URL,
+  status: number,
+): HttpClientRequest.HttpClientRequest => {
+  let next = request;
+  if (
+    ((status === 301 || status === 302) && request.method === "POST") ||
+    (status === 303 && request.method !== "GET" && request.method !== "HEAD")
+  ) {
+    next = HttpClientRequest.setMethod(next, "GET");
+    next = HttpClientRequest.setBody(next, HttpBody.empty);
+    next = HttpClientRequest.removeHeader(next, "content-encoding");
+    next = HttpClientRequest.removeHeader(next, "content-language");
+    next = HttpClientRequest.removeHeader(next, "content-location");
+  }
+  if (from.origin !== to.origin) next = removeSensitiveHeaders(next);
+  const requestUrl = new URL(to.href);
+  const hash: Option.Option<string> =
+    requestUrl.hash === "" ? Option.none() : Option.some(requestUrl.hash.slice(1));
+  requestUrl.hash = "";
+  return HttpClientRequest.makeWith(
+    next.method,
+    requestUrl.href,
+    UrlParams.empty,
+    hash,
+    next.headers,
+    next.body,
+  );
+};
+
 /** Follows the exchange from `url`, checking each hop before it is sent. */
 function follow(
   client: HttpClient.HttpClient,
   url: URL,
   policy: FetchPolicy,
   hops: number,
+  request: RequestEffect,
+  stripCredentials: boolean,
 ): Effect.Effect<GuardedResponse, LookupFailed> {
   const failed = (description: string) => new LookupFailed({ source: policy.source, description });
   const checked = hops === 0 ? Effect.succeed(Option.none<string>()) : hopRefusal(url, policy);
   return Effect.flatMap(checked, (refusal) => {
     if (Option.isSome(refusal))
       return Effect.fail(failed(`refused a redirect to ${refusal.value}`));
-    return Effect.flatMap(send(client, url.href, policy.source), (response) => {
-      if (response.status < 300 || response.status >= 400) return Effect.succeed({ url, response });
-      if (hops >= MAX_REDIRECTS) return Effect.fail(failed("too many redirects"));
-      return Option.match(Headers.get(response.headers, "location"), {
-        onNone: () => Effect.fail(failed(`redirect ${response.status} without a location`)),
-        onSome: (location) =>
-          Result.match(
-            Result.try({ try: () => new URL(location, url), catch: () => "unparseable" }),
-            {
-              onFailure: () => Effect.fail(failed("redirect to an unparseable location")),
-              onSuccess: (next) => follow(client, next, policy, hops + 1),
-            },
-          ),
+    return Effect.flatMap(send(client, request, policy.source, stripCredentials), (response) => {
+      if (!Arr.contains(REDIRECT_STATUSES, response.status))
+        return Effect.succeed({ url, response });
+      return Effect.flatMap(discard(response), () => {
+        if (hops >= MAX_REDIRECTS) return Effect.fail(failed("too many redirects"));
+        return Option.match(Headers.get(response.headers, "location"), {
+          onNone: () => Effect.fail(failed(`redirect ${response.status} without a location`)),
+          onSome: (location) =>
+            Result.match(
+              Result.try({ try: () => new URL(location, url), catch: () => "unparseable" }),
+              {
+                onFailure: () => Effect.fail(failed("redirect to an unparseable location")),
+                onSuccess: (next) => {
+                  if (url.protocol === "https:" && next.protocol === "http:")
+                    return Effect.fail(failed("refused a redirect to an insecure scheme"));
+                  const nextRequest = redirectRequest(response.request, url, next, response.status);
+                  return follow(
+                    client,
+                    next,
+                    policy,
+                    hops + 1,
+                    Effect.succeed(nextRequest),
+                    stripCredentials || url.origin !== next.origin,
+                  );
+                },
+              },
+            ),
+        });
       });
     });
   });
@@ -378,13 +466,15 @@ export const withFetchTimeout = <A, E, R>(
   );
 
 /**
- * Fetches `url` under the policy and hands the first non-3xx response,
+ * Fetches `url` under the policy and hands the first non-redirect response,
  * whatever its status, to `read`. The caller has already checked `url`
  * itself (with {@link hopRefusal}, or because it is a fixed endpoint); every
  * redirect is checked with {@link hopRefusal} before it is sent and followed
- * by hand, at most {@link MAX_REDIRECTS}. A refused redirect or a transport
- * fault is a {@link LookupFailed}. Wrap the whole exchange, `read`
- * included, in {@link withFetchTimeout}.
+ * by hand, at most {@link MAX_REDIRECTS}. Only 301, 302, 303, 307 and 308
+ * are redirects; credentials are stripped across origins and HTTPS cannot
+ * downgrade to HTTP. A refused redirect or a transport fault is a
+ * {@link LookupFailed}. Wrap the whole exchange, `read` included, in
+ * {@link withFetchTimeout}.
  *
  * @since 0.1.0
  */
@@ -393,7 +483,11 @@ export const fetchGuarded = <A, E>(
   url: URL,
   policy: FetchPolicy,
   read: (answer: GuardedResponse) => Effect.Effect<A, E>,
-): Effect.Effect<A, E | LookupFailed> => Effect.flatMap(follow(client, url, policy, 0), read);
+): Effect.Effect<A, E | LookupFailed> =>
+  Effect.flatMap(
+    follow(client, url, policy, 0, client.preprocess(HttpClientRequest.get(url.href)), false),
+    read,
+  );
 
 /** A body over the cap, raised while it streams in. */
 const tooLarge = (source: LookupSource, maxBytes: number): LookupFailed =>
