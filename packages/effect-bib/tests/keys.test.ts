@@ -188,6 +188,8 @@ describe("generic citation-key fields", () => {
     expect(generated("[auth]", empty)).toBe("ref");
     expect(generated("[authEtAl]", empty)).toBe("ref");
     expect(generated("[authors2]", empty)).toBe("ref");
+    expect(generated("[author]", empty)).toBe("ref");
+    expect(generated("[editor]", empty)).toBe("ref");
     expect(generated("[year]", empty)).toBe("ref");
   });
 });
