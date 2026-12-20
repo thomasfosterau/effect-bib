@@ -9,6 +9,7 @@ import { it } from "@effect/vitest";
 import * as Arbitrary from "effect/Arbitrary";
 import * as Arr from "effect/Array";
 import * as Eq from "effect/Equal";
+import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as R from "effect/Record";
@@ -280,7 +281,7 @@ const bibtexRecord = Arbitrary.all({
   ),
 );
 
-const CLASSIC_VERBATIM_KEYS: ReadonlySet<string> = new Set([
+const CLASSIC_VERBATIM_KEYS = HashSet.make(
   "id",
   "citation-key",
   "type",
@@ -289,7 +290,7 @@ const CLASSIC_VERBATIM_KEYS: ReadonlySet<string> = new Set([
   "issued",
   "accessed",
   "event-date",
-]);
+);
 
 const classicText = (value: Schema.Json): Schema.Json => {
   if (P.isString(value)) return value.replaceAll("’", "'");
@@ -303,7 +304,7 @@ const expectedBibtex = (record: BiblioRecord, dialect: "biblatex" | "bibtex") =>
   return dialect === "biblatex"
     ? projected
     : R.map(projected, (value, key) =>
-        CLASSIC_VERBATIM_KEYS.has(key) ? value : classicText(value),
+        HashSet.has(CLASSIC_VERBATIM_KEYS, key) ? value : classicText(value),
       );
 };
 
