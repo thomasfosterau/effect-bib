@@ -95,6 +95,8 @@ export interface ParsedEntry {
   readonly outcome: "parsed";
   readonly record: BiblioRecord;
   readonly position?: SourcePosition;
+  /** CFF's `preferred-citation` marker; absent for every other outcome. */
+  readonly preferred?: boolean;
 }
 
 /**

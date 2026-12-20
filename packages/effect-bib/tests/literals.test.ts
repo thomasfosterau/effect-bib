@@ -13,6 +13,7 @@ import {
   SkipReason,
 } from "@thomasfosterau/effect-bib";
 import { XmlImportFormat } from "@thomasfosterau/effect-bib/xml";
+import { YamlImportFormat } from "@thomasfosterau/effect-bib/yaml";
 
 const expectLiterals = <const A extends readonly [string, ...string[]]>(
   schema: Schema.Literals<A>,
@@ -96,5 +97,11 @@ describe("closed-union runtime schemas", () => {
     expect.hasAssertions();
     expectLiterals(XmlImportFormat, ["endnote-xml", "mods"]);
     expect(Schema.decodeUnknownOption(XmlImportFormat)("not-a-member")).toEqual(Option.none());
+  });
+
+  it("lists and decodes YAML members", () => {
+    expect.hasAssertions();
+    expectLiterals(YamlImportFormat, ["cff"]);
+    expect(Schema.decodeUnknownOption(YamlImportFormat)("not-a-member")).toEqual(Option.none());
   });
 });

@@ -42,7 +42,8 @@
     ".": "./src/index.ts",
     "./record": "./src/record/index.ts",
     "./sources": "./src/sources/index.ts",
-    "./xml": "./src/xml/index.ts"
+    "./xml": "./src/xml/index.ts",
+    "./yaml": "./src/yaml/index.ts"
   },
   "publishConfig": {
     "exports": {
@@ -61,6 +62,10 @@
       "./xml": {
         "types": "./dist/xml/index.d.ts",
         "default": "./dist/xml/index.js"
+      },
+      "./yaml": {
+        "types": "./dist/yaml/index.d.ts",
+        "default": "./dist/yaml/index.js"
       }
     },
     "access": "public"

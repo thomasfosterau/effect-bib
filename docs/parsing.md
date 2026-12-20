@@ -1,6 +1,6 @@
 # Parsing and writing
 
-Reading BibTeX, RIS, CSV, CSL-JSON, CSL YAML, MEDLINE and Refer files into records, and writing records back out. All from the root entry (`@thomasfosterau/effect-bib`).
+Reading BibTeX, RIS, CSV, CSL-JSON, CSL YAML, MEDLINE and Refer files into records, and writing records back out. Those formats use the root entry (`@thomasfosterau/effect-bib`); EndNote XML / MODS and CITATION.cff use the separate `./xml` and `./yaml` entries described below.
 
 Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and executes (`vp run -r docgen`); variables an example defines earlier (`record`, `outcomes`, `article`, …) are elided here. Per-export detail (signatures, defaults, bounds) is in the doc comments, which show on hover and ship in the package `.d.ts`.
 
@@ -58,6 +58,18 @@ assert.strictEqual(thesis.outcome === "parsed" ? thesis.record.genre : undefined
 
 **`parseCslYaml(content)`** reads CSL YAML: a Pandoc bibliography file, or a Markdown document's front matter, holding `references:` (or a bare list of items). It reads the YAML subset bibliographies are written in (block mappings and lists, one-line flow lists, plain, quoted and block scalars, comments); anything else (anchors, aliases, tags) is one `"malformed"` outcome rather than a misreading.
 
+## CITATION.cff
+
+The `./yaml` entry point reads CFF with full YAML through `effect/encoding/Yaml`, which keeps that experimental module out of the root entry. **`parseCff(content, options?)`** returns the root work, then `preferred-citation`, then `references`. Only the preferred citation's parsed outcome has `preferred: true`. **`detectYamlFormat(content)`** recognises a top-level `cff-version:` key, and **`parseBibliographicYaml(content, format, options?)`** dispatches to the reader. The root entry's `detectFormat` and `parseBibliographicFile` deliberately keep their existing format union.
+
+The root's `type` maps `software` and `dataset` to the same CSL types and defaults to `software`; common reference types map to their CSL equivalents. `title`, `version` and `abstract` map directly. Person `authors` / `editors` map `family-names`, `given-names`, `name-particle` (to `non-dropping-particle`), `name-suffix` and validated ORCIDs; an entity `name` becomes a CSL `literal`. `date-released`, then `date-published`, then `year`, supplies `issued` as `date-parts`.
+
+The first valid top-level / `identifiers` DOI supplies `identifiers.doi`. `url`, then an identifier of type `url`, then `repository-code` supplies `URL`; the repository URL also survives as `extra["cff.repository-code"]`. SPDX `license` uses the record's native `license` slot (lists join with `OR`), and `keywords` joins with `, ` in `keyword`. The root `message` survives as `extra["cff.message"]`. Common reference `journal`, `volume`, `issue`, `pages`, `publisher`, `isbn` and `issn` fields map to their CSL equivalents. Contacts, commits, identifier descriptions, scope text and other unmodelled keys are dropped; this is not full CFF JSON Schema validation.
+
+Parsing is total and takes the same `ParseOptions` bounds as the root readers. Malformed YAML or a missing / unsupported `cff-version` is one `malformed` outcome; a bad field is dropped without discarding valid siblings. The default `import` mode still requires a title and ISBN / DOI, so use `mode: "lenient"` for the common software case described only by a URL or repository. Input, record, author and field caps apply, with `too-large` and `truncated` outcomes as elsewhere.
+
+**`toCff(record, { message? })`** writes CFF 1.2.0 with the required `cff-version`, `message`, `title` and `authors`, plus the mapped fields present on the record. It writes person and entity authors, ORCIDs, version, complete ISO `YYYY-MM-DD` date parts, DOI, URL, repository-code, license, abstract and keywords. The message option overrides `extra["cff.message"]` and the built-in default. A record without a usable title or author returns `""` rather than invalid CFF. Preferred citations, references, unrelated CSL fields, partial / literal / raw dates, provenance and unrelated `extra` keys are not written; CSL markup is stripped.
+
 ## As an Effect, and streaming
 
 **`parseBibliographic(content, format, options?): Effect<ParseOutcome[], InputTooLarge>`** is the same parse as an `Effect`, failing with the typed `InputTooLarge` error (`{ format, maxInputLength, message }`) where the pure parser yields a `"too-large"` outcome. **`parseBibliographicStream(chunks, format, options?): Stream<ParseOutcome, E | InputTooLarge, R>`** reads a large file as a `Stream` of text chunks and emits each entry's outcome as soon as the entry is complete, so the file never has to be in memory at once: BibTeX, RIS and CSV stream entry by entry with the whole-file parse's outcomes and positions (BibTeX `@string` macros carried forward; a `crossref` / `xdata` child read with its parent from a window of the last 1000 entries, or held back until a later parent arrives); CSL-JSON and CSL YAML are read whole at the end. In a stream, `maxInputLength` bounds the text held at once (an unfinished entry, the macros, the waiting children), not the whole stream, and the record cap ends the stream with one `"truncated"` outcome.
@@ -105,5 +117,13 @@ const classic = toBibtex([record], { dialect: "bibtex" });
 assert.ok(classic.includes('  title = {The {DNA} of Sch{\\"o}n},'));
 assert.ok(classic.includes("  month = mar,"));
 ```
+
+### Citation key patterns
+
+**`citationKeys(records, { pattern?, regenerate? })`** exposes the key generator used by `toBibtex`, which accepts the same options. The default `CitationKeyPattern.default` is exactly the original lower-case `authorYEARword` behavior. `regenerate: false` (the default) keeps a record's own cleaned `citation-key` / string `id`; `true` replaces it. `CitationKeyPattern.parse(source)` compiles a pattern or returns an `InvalidKeyPattern` with the UTF-16 `offset` of bad syntax, an unsupported marker, or an unsupported modifier—patterns never fail later at write time.
+
+The documented JabRef subset accepts literal text; special `[auth]`, `[authors]`, `[authEtAl]`, `[authorsN]`, `[title]`, `[shorttitle]`, `[veryshorttitle]` and `[firstpage]`; and generic entry fields including `[YEAR]`, `[MONTH]`, `[DAY]`, `[AUTHOR]`, `[journal]`, `[volume]`, `[issue]`, `[pages]`, `[doi]`, `[isbn]`, `[issn]` and `[url]`. Special marker names are case-sensitive; generic fields are case-insensitive. Authors fall back to editors. Title markers use the original stop-word list (`a`, `an`, `the`, `on`, `of`, `and`, `in`, `to`, `for`, `at`), `shorttitle` takes three significant words and `veryshorttitle` one. `firstpage` is the lowest page number.
+
+Modifiers run left to right: `:lower`, `:upper`, `:abbr` (the initial of each whitespace-separated word), and `:truncateN`. Expansion happens before final cleaning, so `[journal:abbr]` reads `Journal of Fish Biology` as `JoFB`. Every generated key then loses the BibTeX-unsafe whitespace, comma, brace, parenthesis, quote, `#`, `%`, apostrophe, `=`, backslash and `~` characters; an empty result is `ref`. Collision suffixes remain `a` … `z`, `aa` …, applied after cleaning. Patterns are bounded to 1024 characters and 128 parts; author counts and truncation lengths are at most 1,000,000. Better BibTeX formulas, `:regex`, and arbitrary regular expressions are outside the subset.
 
 **`toRis(records): string`** writes RIS (CRLF line ends, `Last, First, Suffix` names, `PY` / `DA` dates, `SP` / `EP` pages, plain text), and **`toCslYaml(records): string`** writes CSL YAML: a `references:` list between `---` and `...`, both a Pandoc bibliography file and a front-matter block. For each format, `parse(write(records))` keeps every field the format models.

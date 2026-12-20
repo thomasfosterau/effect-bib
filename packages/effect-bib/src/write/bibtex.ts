@@ -15,7 +15,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import { GENRES, LANGUAGES } from "../bibtex/fields.ts";
 import type { BiblioRecord, CslDate, CslItemType, CslName } from "../record.ts";
-import { citationKeys } from "./keys.ts";
+import { type CitationKeyOptions, citationKeys } from "./keys.ts";
 import { type LatexDialect, textToLatex, verbatimLatex } from "./latex.ts";
 
 /**
@@ -30,11 +30,11 @@ export type BibtexDialect = LatexDialect;
 
 /**
  * How {@link toBibtex} writes: the {@link BibtexDialect} (default
- * `biblatex`).
+ * `biblatex`) and the citation-key options.
  *
  * @since 0.1.0
  */
-export interface BibtexWriteOptions {
+export interface BibtexWriteOptions extends CitationKeyOptions {
   readonly dialect?: BibtexDialect;
 }
 
@@ -545,9 +545,10 @@ function writeEntry(record: BiblioRecord, key: string, dialect: BibtexDialect): 
  * `doi` / `pmid` / `pmcid` and an arXiv id to an `eprint`, and the
  * `tex.<field>` passthrough `parseBibtex` kept back to its field. Each
  * entry's key is the record's `citation-key` (else a string `id`), cleaned
- * of characters a key cannot hold, or a generated `authorYEARword` key; a
- * key already used gets a letter suffix. `options.dialect` picks BibLaTeX
- * (the default: UTF-8, `date`, `journaltitle`, `location`) or classic
+ * of characters a key cannot hold, or a generated `authorYEARword` key;
+ * `options.pattern` selects a compiled custom pattern and `options.regenerate`
+ * replaces own keys. A key already used gets a letter suffix. `options.dialect`
+ * picks BibLaTeX (the default: UTF-8, `date`, `journaltitle`, `location`) or classic
  * BibTeX (ASCII with accent commands, `year` / `month`, `journal`,
  * `address`). Pure and total.
  *
@@ -597,7 +598,7 @@ export function toBibtex(
   options: BibtexWriteOptions = {},
 ): string {
   const dialect = options.dialect ?? "biblatex";
-  const keys = citationKeys(records);
+  const keys = citationKeys(records, options);
   const entries = Arr.zipWith(records, keys, (record, key) => writeEntry(record, key, dialect));
   return Arr.isArrayEmpty(entries) ? "" : `${entries.join("\n\n")}\n`;
 }

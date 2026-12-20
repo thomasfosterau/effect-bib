@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-bib`
 
-Bibliographic toolkit on Effect: CSL-JSON records as Effect Schema, checksummed ISBN / DOI / ISSN / ORCID identifiers, BibTeX / RIS / CSV / CSL-JSON / CSL YAML parsing and BibTeX / BibLaTeX / RIS / CSL YAML writing, same-work dedup scoring, APA / Vancouver / Chicago rendering, and Crossref / OpenAlex / OpenLibrary lookup over Effect's `HttpClient`.
+Bibliographic toolkit on Effect: CSL-JSON records as Effect Schema, checksummed ISBN / DOI / ISSN / ORCID identifiers, BibTeX / RIS / CSV / CSL-JSON / CSL YAML / CITATION.cff parsing and BibTeX / BibLaTeX / RIS / CSL YAML / CITATION.cff writing, same-work dedup scoring, APA / Vancouver / Chicago rendering, and Crossref / OpenAlex / OpenLibrary lookup over Effect's `HttpClient`.
 
 > [!CAUTION]
 > Experimental and pre-1.0, largely written with Claude Code. The API may change between minor versions.
@@ -38,6 +38,7 @@ assert.strictEqual(renderReference(record, { style: apaStyle }), "(n.d.). Sapien
 | `./record` | `effect` only | The record model alone: `BiblioRecord` and its CSL schemas, provenance, the identifier brands and decoders, `toCslJson` / `fromCslJson` and the name, date and sanitising helpers (the root's own bindings) |
 | `./sources` | `effect/http` | The `BiblioLookup` service and its layers, per-source lookup functions and response schemas, the typed error channel |
 | `./xml` | `effect/encoding/Xml` (experimental) | The EndNote XML and MODS parsers and `detectXmlFormat` |
+| `./yaml` | `effect/encoding/Yaml` (experimental) | The CITATION.cff 1.2.0 reader and writer, `parseBibliographicYaml` and `detectYamlFormat` |
 
 ## Links
 
