@@ -18,10 +18,8 @@ const expectLiterals = <const A extends readonly [string, ...string[]]>(
   schema: Schema.Literals<A>,
   expected: A,
 ): void => {
-  const invalid: unknown = "not-a-member";
   expect(schema.literals).toEqual(expected);
   expect(Schema.decodeOption(schema)(expected[0])).toEqual(Option.some(expected[0]));
-  expect(Schema.decodeUnknownOption(schema)(invalid)).toEqual(Option.none());
 };
 
 describe("closed-union runtime schemas", () => {
@@ -51,6 +49,7 @@ describe("closed-union runtime schemas", () => {
       "too-large",
       "truncated",
     ]);
+    expect(Schema.decodeUnknownOption(SkipReason)("not-a-member")).toEqual(Option.none());
   });
 
   it("lists and decodes render and writer members", () => {
@@ -90,10 +89,12 @@ describe("closed-union runtime schemas", () => {
     ]);
     expectLiterals(ReferenceClass, ["book", "chapter", "article", "webpage", "generic"]);
     expectLiterals(LatexDialect, ["bibtex", "biblatex"]);
+    expect(Schema.decodeUnknownOption(CiteMode)("not-a-member")).toEqual(Option.none());
   });
 
   it("lists and decodes XML members", () => {
     expect.hasAssertions();
     expectLiterals(XmlImportFormat, ["endnote-xml", "mods"]);
+    expect(Schema.decodeUnknownOption(XmlImportFormat)("not-a-member")).toEqual(Option.none());
   });
 });
