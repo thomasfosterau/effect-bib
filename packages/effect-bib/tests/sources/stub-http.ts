@@ -66,6 +66,7 @@ export const withLayer: {
 /** What {@link stubRouter} hands a test: the captured requests, the routing fetch and its layer. */
 export interface StubRouter {
   readonly urls: string[];
+  readonly requests: Request[];
   readonly userAgents: string[];
   readonly accepts: string[];
   /** Each request's `redirect` mode (`"follow"`, fetch's default, when unset). */
@@ -87,6 +88,7 @@ export interface StubRouter {
  */
 export function stubRouter(routes: Record<string, StubRoute>): StubRouter {
   const urls: string[] = [];
+  const requests: Request[] = [];
   const userAgents: string[] = [];
   const accepts: string[] = [];
   const redirects: string[] = [];
@@ -94,6 +96,7 @@ export function stubRouter(routes: Record<string, StubRoute>): StubRouter {
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const request = new Request(input, init);
     urls.push(request.url);
+    requests.push(request);
     userAgents.push(request.headers.get("user-agent") ?? "");
     accepts.push(request.headers.get("accept") ?? "");
     redirects.push(init?.redirect ?? "follow");
@@ -108,10 +111,11 @@ export function stubRouter(routes: Record<string, StubRoute>): StubRouter {
     const contentType = route.contentType ?? "application/json";
     if (contentType !== "") headers.set("content-type", contentType);
     if (route.location !== undefined) headers.set("location", route.location);
-    return new Response(route.raw ?? toJsonText(route.body), { status: route.status, headers });
+    const body = route.status === 304 ? null : (route.raw ?? toJsonText(route.body));
+    return new Response(body, { status: route.status, headers });
   };
   const layer = FetchHttpClient.layer.pipe(
     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)),
   );
-  return { urls, userAgents, accepts, redirects, fetch, layer };
+  return { urls, requests, userAgents, accepts, redirects, fetch, layer };
 }

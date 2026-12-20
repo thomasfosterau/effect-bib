@@ -12,12 +12,13 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { FetchHttpClient, type HttpClient } from "effect/http";
+import { FetchHttpClient, HttpBody, HttpClient, HttpClientRequest } from "effect/http";
 import {
   BiblioLookup,
   biblioLookupClientLayer,
   type BiblioLookupOptions,
   LookupFailed,
+  lookupWebPage,
   RefusedUrl,
 } from "@thomasfosterau/effect-bib/sources";
 import { addressRefusal, type ResolveAddresses } from "../../src/sources/fetch-policy.ts";
@@ -171,6 +172,32 @@ describe("BiblioLookup.byUrl", () => {
       }),
   );
 
+  it.effect.each([307, 308])("follows a %i redirect by hand", (status) =>
+    Effect.gen(function* () {
+      const next = "https://www.example.com/articles/1";
+      const { layer, urls, redirects } = stubRouter({
+        [START]: redirect(next, status),
+        [next]: html(),
+      });
+      yield* byUrl(layer, START);
+      expect(urls).toEqual([START, next]);
+      expect(redirects).toEqual(["manual", "manual"]);
+    }),
+  );
+
+  it.effect.each([300, 304, 305, 306])("does not follow a non-redirect %i response", (status) =>
+    Effect.gen(function* () {
+      const next = "https://www.example.com/articles/1";
+      const { layer, urls } = stubRouter({
+        [START]: redirect(next, status),
+        [next]: html(),
+      });
+      const failure = yield* Effect.flip(byUrl(layer, START));
+      expect(failure).toMatchObject({ description: `upstream returned HTTP ${status}` });
+      expect(urls).toEqual([START]);
+    }),
+  );
+
   it.effect.each([
     ["an unparseable URL", "not a url"],
     ["the ftp scheme", "ftp://example.org/paper"],
@@ -201,9 +228,11 @@ describe("BiblioLookup.byUrl", () => {
     ["IPv6 documentation (3fff::/20)", "http://[3fff::1]/"],
     ["localhost", "http://localhost/"],
     ["localhost with a trailing dot", "http://localhost./"],
+    ["localhost with multiple trailing dots", "http://localhost../"],
     ["a .localhost name", "http://app.localhost/"],
     ["a .local name", "http://printer.local/"],
     ["an .internal name", "http://metadata.google.internal/computeMetadata/v1/"],
+    ["an .internal name with multiple trailing dots", "http://service.internal../"],
     ["a .home.arpa name", "http://router.home.arpa/"],
     ["a single-label host", "http://intranet/"],
   ] as const)("refuses %s with RefusedUrl before any request", ([, url]) =>
@@ -249,6 +278,122 @@ describe("BiblioLookup.byUrl", () => {
     }),
   );
 
+  it.effect("strips sensitive headers on a cross-origin redirect", () =>
+    Effect.gen(function* () {
+      const next = "https://www.example.com/articles/1";
+      const { layer, requests } = stubRouter({ [START]: redirect(next), [next]: html() });
+      const found = yield* Effect.gen(function* () {
+        const client = yield* HttpClient.HttpClient;
+        const secured = client.pipe(
+          HttpClient.filterStatusOk,
+          HttpClient.mapRequest(HttpClientRequest.setHeader("authorization", "Bearer secret")),
+          HttpClient.mapRequest(HttpClientRequest.setHeader("proxy-authorization", "Basic secret")),
+          HttpClient.mapRequest(HttpClientRequest.setHeader("cookie", "session=secret")),
+        );
+        return yield* lookupWebPage(secured, START);
+      }).pipe(withLayer(layer));
+      expectSome(found, "page metadata");
+      expect(requests).toHaveLength(2);
+      expect(requests[0]?.headers.get("authorization")).toBe("Bearer secret");
+      expect(requests[0]?.headers.get("proxy-authorization")).toBe("Basic secret");
+      expect(requests[0]?.headers.get("cookie")).toBe("session=secret");
+      expect(requests[1]?.headers.get("authorization")).toBeNull();
+      expect(requests[1]?.headers.get("proxy-authorization")).toBeNull();
+      expect(requests[1]?.headers.get("cookie")).toBeNull();
+      expect(requests[1]?.headers.get("accept")).toContain("text/html");
+    }),
+  );
+
+  it.effect("strips fetch default credentials on a cross-origin redirect", () =>
+    Effect.gen(function* () {
+      const next = "https://www.example.com/articles/1";
+      const { layer, requests } = stubRouter({ [START]: redirect(next), [next]: html() });
+      const defaults = Layer.succeed(FetchHttpClient.RequestInit, {
+        headers: {
+          authorization: "Bearer default",
+          "proxy-authorization": "Basic default",
+          cookie: "session=default",
+        },
+      });
+      const found = yield* Effect.gen(function* () {
+        const client = yield* HttpClient.HttpClient;
+        return yield* lookupWebPage(client.pipe(HttpClient.filterStatusOk), START);
+      }).pipe(withLayer(Layer.merge(layer, defaults)));
+      expectSome(found, "page metadata");
+      expect(requests[0]?.headers.get("authorization")).toBe("Bearer default");
+      expect(requests[0]?.headers.get("proxy-authorization")).toBe("Basic default");
+      expect(requests[0]?.headers.get("cookie")).toBe("session=default");
+      expect(requests[1]?.headers.get("authorization")).toBeNull();
+      expect(requests[1]?.headers.get("proxy-authorization")).toBeNull();
+      expect(requests[1]?.headers.get("cookie")).toBeNull();
+    }),
+  );
+
+  it.effect("rewrites the method and removes the body on a 303 redirect", () =>
+    Effect.gen(function* () {
+      const next = "https://example.org/next";
+      const { layer, requests } = stubRouter({
+        [START]: redirect(next, 303),
+        [next]: html(),
+      });
+      const found = yield* Effect.gen(function* () {
+        const client = yield* HttpClient.HttpClient;
+        const posting = client.pipe(
+          HttpClient.mapRequest(HttpClientRequest.setMethod("POST")),
+          HttpClient.mapRequest(HttpClientRequest.setBody(HttpBody.text("payload", "text/plain"))),
+          HttpClient.mapRequest(HttpClientRequest.setHeader("content-encoding", "gzip")),
+          HttpClient.mapRequest(HttpClientRequest.setHeader("content-language", "en")),
+          HttpClient.mapRequest(HttpClientRequest.setHeader("content-location", "/payload")),
+        );
+        return yield* lookupWebPage(posting, START);
+      }).pipe(withLayer(layer));
+      expectSome(found, "page metadata");
+      expect(requests.map((request) => request.method)).toEqual(["POST", "GET"]);
+      expect(requests[0]?.body).not.toBeNull();
+      expect(requests[1]?.body).toBeNull();
+      expect(requests[1]?.headers.get("content-type")).toBeNull();
+      expect(requests[1]?.headers.get("content-encoding")).toBeNull();
+      expect(requests[1]?.headers.get("content-language")).toBeNull();
+      expect(requests[1]?.headers.get("content-location")).toBeNull();
+    }),
+  );
+
+  it.effect("cancels an intermediate response body before following its redirect", () =>
+    Effect.gen(function* () {
+      const next = "https://www.example.com/articles/1";
+      let cancelled = false;
+      const fetch: typeof globalThis.fetch = (input, init) => {
+        const request = new Request(input, init);
+        if (request.url !== START) {
+          return Promise.resolve(
+            new Response(PAGE, {
+              status: 200,
+              headers: { "content-type": "text/html; charset=utf-8" },
+            }),
+          );
+        }
+        return Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode("redirect"));
+              },
+              cancel() {
+                cancelled = true;
+              },
+            }),
+            { status: 302, headers: { location: next } },
+          ),
+        );
+      };
+      const layer = FetchHttpClient.layer.pipe(
+        Layer.provide(Layer.succeed(FetchHttpClient.Fetch, fetch)),
+      );
+      yield* byUrl(layer, START);
+      expect(cancelled).toBe(true);
+    }),
+  );
+
   it.effect.each([
     ["a loopback address", "https://127.0.0.1/"],
     ["the metadata address over http", "http://169.254.169.254/latest/meta-data/"],
@@ -257,6 +402,7 @@ describe("BiblioLookup.byUrl", () => {
     ["a host with credentials", "https://user:pw@example.com/"],
     ["a non-default port", "https://example.com:8443/"],
     ["the file scheme", "file:///etc/passwd"],
+    ["an HTTPS-to-HTTP downgrade", "http://example.org/paper"],
     ["an unparseable location", "https://[bad"],
   ] as const)("refuses a redirect to %s with LookupFailed", ([, location]) =>
     Effect.gen(function* () {
