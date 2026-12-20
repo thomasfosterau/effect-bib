@@ -10,11 +10,11 @@
 // The experimental Yaml module is this entry point's reason to exist; CI pins a tested effect minor.
 // @effect-diagnostics experimentalApiUsage:off
 import * as Arr from "effect/Array";
-import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Yaml from "effect/encoding/Yaml";
 import { decodeDoi } from "../identifiers.ts";
@@ -348,11 +348,10 @@ function readWork(
       ),
     ),
   );
-  return {
-    ...record,
-    provenance: { source: "cff" },
-    ...(!R.isEmptyRecord(preserved) ? { extra: { ...record.extra, ...preserved } } : {}),
-  };
+  const result: BiblioRecord = { ...record, provenance: { source: "cff" } };
+  return R.isEmptyRecord(preserved)
+    ? result
+    : { ...result, extra: { ...record.extra, ...preserved } };
 }
 
 /** Applies the shared import policy to one CFF work. */
@@ -429,13 +428,8 @@ const workInput = (
  */
 export function parseCff(content: string, options: ParseOptions = {}): ParseOutcome[] {
   return withinInputCap(content, settings(options), (input, config) => {
-    const parsed = Effect.runSync(
-      Effect.option(
-        Effect.try({
-          try: () => Yaml.parse(input),
-          catch: () => "malformed",
-        }),
-      ),
+    const parsed = Result.getSuccess(
+      Result.try({ try: () => Yaml.parse(input), catch: () => "malformed" }),
     );
     const root = Option.flatMap(parsed, decodeRoot);
     if (Option.isNone(root)) return [{ outcome: "skipped", reason: "malformed" }];
@@ -464,12 +458,12 @@ export function parseCff(content: string, options: ParseOptions = {}): ParseOutc
       ...references,
     ];
     const [works, truncated] = capped(all, config);
-    const outcomes = Arr.map(works, (input): ParseOutcome => {
-      const outcome = Option.match(input.work, {
+    const outcomes = Arr.map(works, (candidate): ParseOutcome => {
+      const outcome = Option.match(candidate.work, {
         onNone: (): ParseOutcome => ({ outcome: "skipped", reason: "malformed" }),
-        onSome: (work) => workOutcome(work, input.fallback, config, input.extra),
+        onSome: (work) => workOutcome(work, candidate.fallback, config, candidate.extra),
       });
-      return input.preferred && outcome.outcome === "parsed"
+      return candidate.preferred && outcome.outcome === "parsed"
         ? { ...outcome, preferred: true }
         : outcome;
     });

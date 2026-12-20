@@ -15,6 +15,7 @@ import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
+import * as Match from "effect/Match";
 import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
@@ -214,8 +215,13 @@ const contributors = (record: BiblioRecord): readonly CslName[] =>
 const surname = (name: CslName): string => name.family ?? name.literal ?? name.given ?? "";
 
 /** Display names joined with `separator`. */
-function displayNames(names: readonly CslName[] | undefined, separator: string): string {
-  return Arr.getSomes(Arr.map(names ?? [], cslNameDisplay)).join(separator);
+function displayNames(names: Option.Option<readonly CslName[]>, separator: string): string {
+  return Arr.getSomes(
+    Arr.map(
+      Option.getOrElse(names, () => []),
+      cslNameDisplay,
+    ),
+  ).join(separator);
 }
 
 /** A word with an upper-case initial and lower-case remainder. */
@@ -332,7 +338,9 @@ function genericValue(record: BiblioRecord, field: GenericField): string {
     return P.isString(value) || P.isNumber(value) ? String(value) : "";
   }
   if (field[0] === "identifier") return record.identifiers[field[1]] ?? "";
-  if (field[0] === "names") return displayNames(record[field[1]], " and ");
+  if (field[0] === "names") {
+    return displayNames(Option.fromUndefinedOr(record[field[1]]), " and ");
+  }
   const special = field[1];
   if (special === "title") return stripCslMarkup(record.title ?? "");
   if (special === "number") return record.issue ?? record.number ?? "";
@@ -381,18 +389,23 @@ function compilePart(
   pattern: string,
   part: RawPart,
 ): Result.Result<CompiledPart, InvalidKeyPattern> {
-  if (part._tag === "literal") return Result.succeed({ _tag: "literal", text: part.text });
-  if (!supportedMarker(part.marker)) {
-    return invalid(pattern, part.offset, part.marker, "Unsupported key-pattern marker");
-  }
-  return Result.map(
-    Result.all(Arr.map(part.modifiers, (modifier) => compileModifier(pattern, modifier))),
-    (modifiers) => ({
-      _tag: "marker",
-      marker: part.marker,
-      modifiers,
-    }),
-  );
+  return Match.valueTags(part, {
+    literal: ({ text }): Result.Result<CompiledPart, InvalidKeyPattern> =>
+      Result.succeed({ _tag: "literal", text }),
+    marker: (raw): Result.Result<CompiledPart, InvalidKeyPattern> => {
+      if (!supportedMarker(raw.marker)) {
+        return invalid(pattern, raw.offset, raw.marker, "Unsupported key-pattern marker");
+      }
+      return Result.map(
+        Result.all(Arr.map(raw.modifiers, (modifier) => compileModifier(pattern, modifier))),
+        (modifiers): CompiledPart => ({
+          _tag: "marker",
+          marker: raw.marker,
+          modifiers,
+        }),
+      );
+    },
+  });
 }
 
 /** Parses and compiles a JabRef-style citation-key pattern. */
@@ -515,23 +528,28 @@ function markerValue(record: BiblioRecord, marker: string): string {
 
 /** Applies modifiers from left to right. */
 function modified(value: string, modifiers: readonly Modifier[]): string {
-  return Arr.reduce(modifiers, value, (text, modifier) => {
-    if (modifier._tag === "lower") return text.toLowerCase();
-    if (modifier._tag === "upper") return text.toUpperCase();
-    if (modifier._tag === "truncate") return text.slice(0, modifier.length).trimEnd();
-    return Arr.getSomes(
-      Arr.map(Str.split(text, /\s+/), (word) => Arr.head(Arr.fromIterable(word))),
-    ).join("");
-  });
+  return Arr.reduce(modifiers, value, (text, modifier) =>
+    Match.valueTags(modifier, {
+      lower: () => text.toLowerCase(),
+      upper: () => text.toUpperCase(),
+      abbr: () =>
+        Arr.getSomes(
+          Arr.map(Str.split(text, /\s+/), (word) => Arr.head(Arr.fromIterable(word))),
+        ).join(""),
+      truncate: ({ length }) => text.slice(0, length).trimEnd(),
+    }),
+  );
 }
 
 /** Expands a compiled pattern and removes every character BibTeX keys cannot hold. */
 function patternedKey(record: BiblioRecord, parts: readonly CompiledPart[]): string {
-  const key = Arr.map(parts, (part) => {
-    if (part._tag === "default") return generatedKey(record);
-    if (part._tag === "literal") return part.text;
-    return modified(markerValue(record, part.marker), part.modifiers);
-  }).join("");
+  const key = Arr.map(parts, (part) =>
+    Match.valueTags(part, {
+      default: () => generatedKey(record),
+      literal: ({ text }) => text,
+      marker: ({ marker, modifiers }) => modified(markerValue(record, marker), modifiers),
+    }),
+  ).join("");
   const clean = key.replace(KEY_UNSAFE, "");
   return Str.isEmpty(clean) ? "ref" : clean;
 }

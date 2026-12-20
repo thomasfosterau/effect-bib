@@ -241,18 +241,14 @@ describe("citation-key options", () => {
 describe("invalid citation-key patterns", () => {
   it("reports an unsupported marker at its position", () => {
     const parsed = CitationKeyPattern.parse("pre[unknown]post");
-    expect(Result.isFailure(parsed)).toBe(true);
-    if (Result.isFailure(parsed)) {
-      expect(parsed.failure).toMatchObject({ offset: 3, marker: "unknown" });
-    }
+    if (Result.isSuccess(parsed)) assert.fail("expected an unsupported marker");
+    expect(parsed.failure).toMatchObject({ offset: 3, marker: "unknown" });
   });
 
   it("reports an unsupported modifier at its position", () => {
     const parsed = CitationKeyPattern.parse("[auth:regex]");
-    expect(Result.isFailure(parsed)).toBe(true);
-    if (Result.isFailure(parsed)) {
-      expect(parsed.failure).toMatchObject({ offset: 6, marker: "regex" });
-    }
+    if (Result.isSuccess(parsed)) assert.fail("expected an unsupported modifier");
+    expect(parsed.failure).toMatchObject({ offset: 6, marker: "regex" });
   });
 
   it.each([
@@ -285,13 +281,12 @@ describe("invalid citation-key patterns", () => {
     );
     Arr.forEach(sources, (source) => {
       const parsed = CitationKeyPattern.parse(source);
-      if (Result.isSuccess(parsed)) {
-        expect(
-          citationKeys([record], { pattern: parsed.success, regenerate: true }).every(
-            (key) => !/[\s,{}()"#%'=\\~]/.test(key),
-          ),
-        ).toBe(true);
-      }
+      if (Result.isFailure(parsed)) return;
+      expect(
+        citationKeys([record], { pattern: parsed.success, regenerate: true }).every(
+          (key) => !/[\s,{}()"#%'=\\~]/.test(key),
+        ),
+      ).toBe(true);
     });
   });
 });
