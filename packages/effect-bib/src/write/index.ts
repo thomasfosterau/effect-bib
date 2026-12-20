@@ -10,4 +10,10 @@
 
 export * from "./bibtex.ts";
 export * from "./csl-yaml.ts";
+/**
+ * The LaTeX dialect runtime schema and type.
+ *
+ * @since 0.4.0
+ */
+export { LatexDialect } from "./latex.ts";
 export * from "./ris.ts";

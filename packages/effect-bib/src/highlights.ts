@@ -10,7 +10,9 @@
 import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
+import * as Struct from "effect/Struct";
 import { limitOr } from "./limits.ts";
 import type { MatchInput } from "./dedup-match.ts";
 import { locator, parseCsvLine, type SourcePosition, splitCsvRows } from "./parse.ts";
@@ -59,21 +61,24 @@ export interface Highlight {
 }
 
 /**
+ * The runtime schema for {@link HighlightSkipReason}.
+ *
+ * @since 0.4.0
+ */
+export const HighlightSkipReason = Schema.Literals([
+  "bookmark",
+  "no-text",
+  "malformed",
+  "too-large",
+  "truncated",
+]);
+
+/**
  * Why an export entry produced no {@link Highlight}.
  *
  * @since 0.3.0
  */
-export type HighlightSkipReason =
-  /** A Kindle bookmark: a position with no text. */
-  | "bookmark"
-  /** An entry with no text, or Kindle's clipping-limit placeholder in place of it. */
-  | "no-text"
-  /** An entry that could not be read: a Kindle entry without its header lines, a CSV without its header. */
-  | "malformed"
-  /** The whole input was longer than the input cap and was not read: the one outcome. */
-  | "too-large"
-  /** Entries past the record cap were left out: the last outcome. */
-  | "truncated";
+export type HighlightSkipReason = typeof HighlightSkipReason.Type;
 
 /**
  * The per-entry result of reading one export entry.
@@ -135,7 +140,7 @@ function withinCaps<A>(
   const bounds = boundsOf(options);
   if (content.length > bounds.maxInputLength) return [{ outcome: "skipped", reason: "too-large" }];
   const entries = split(content, bounds);
-  const outcomes = read(entries.slice(0, bounds.maxRecords), bounds);
+  const outcomes = read(Arr.take(entries, bounds.maxRecords), bounds);
   return entries.length > bounds.maxRecords
     ? [...outcomes, { outcome: "skipped", reason: "truncated" }]
     : outcomes;
@@ -143,8 +148,8 @@ function withinCaps<A>(
 
 /** Authors as a reader app writes them (`A; B`, `A and B`, `A & B`), structured and bounded. */
 const authorsOf = (raw: string, maxAuthors: number): CslName[] =>
-  Arr.getSomes(Arr.map(raw.split(/\s*;\s*|\s+and\s+|\s*&\s*/), parsePersonName)).slice(
-    0,
+  Arr.take(
+    Arr.getSomes(Arr.map(Str.split(raw, /\s*;\s*|\s+and\s+|\s*&\s*/), parsePersonName)),
     maxAuthors,
   );
 
@@ -174,8 +179,8 @@ function splitKindleEntries(content: string, bounds: Bounds): KindleEntry[] {
     return { text: text.slice(lead), offset: start + lead };
   });
   // One past the cap, so the caller can tell the file went on.
-  return Arr.filter(entries, (entry) => Str.isNonEmpty(entry.text.trim())).slice(
-    0,
+  return Arr.take(
+    Arr.filter(entries, (entry) => Str.isNonEmpty(entry.text.trim())),
     bounds.maxRecords + 1,
   );
 }
@@ -292,14 +297,14 @@ function kindleOutcome(
   position: (offset: number) => SourcePosition,
 ): HighlightOutcome {
   const at = position(entry.offset);
-  const [titleLine = "", meta = "", ...rest] = entry.text.split(/\r\n|\r|\n/);
+  const [titleLine, meta = "", ...rest] = Str.split(entry.text, /\r\n|\r|\n/);
   if (!meta.trimStart().startsWith("-")) {
     return { outcome: "skipped", reason: "malformed", position: at };
   }
   if (/bookmark|lesezeichen|signet|marcador|segnalibro/i.test(meta)) {
     return { outcome: "skipped", reason: "bookmark", position: at };
   }
-  const text = highlightText(rest.join("\n"), bounds);
+  const text = highlightText(Arr.join(rest, "\n"), bounds);
   if (Option.isNone(text)) return { outcome: "skipped", reason: "no-text", position: at };
   const book = kindleBook(titleLine, bounds);
   return {
@@ -376,7 +381,11 @@ function attachNotes(outcomes: readonly HighlightOutcome[]): HighlightOutcome[] 
     if (outcome.outcome !== "parsed") return [outcome];
     const note = noteFor(index);
     return [
-      Option.isSome(note) ? { ...outcome, highlight: { ...outcome.highlight, note } } : outcome,
+      Option.isSome(note)
+        ? Struct.evolve(outcome, {
+            highlight: (highlight) => Struct.evolve(highlight, { note: () => note }),
+          })
+        : outcome,
     ];
   });
 }
@@ -492,7 +501,7 @@ function readwiseOutcome(cell: ReadwiseCell, bounds: Bounds, at: SourcePosition)
       color: Option.flatMap(cell("color"), (value) => sanitiseText(value)),
       tags: Option.match(cell("tags"), {
         onNone: () => [],
-        onSome: (value) => Arr.getSomes(Arr.map(value.split(","), (tag) => sanitiseText(tag))),
+        onSome: (value) => Arr.getSomes(Arr.map(Str.split(value, ","), (tag) => sanitiseText(tag))),
       }),
       source: "readwise",
     },

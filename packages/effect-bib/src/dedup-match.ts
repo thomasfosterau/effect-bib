@@ -65,9 +65,10 @@ export function normaliseForMatch(value: string): string {
  * @since 0.1.0
  */
 export function titleTokens(title: string): HashSet.HashSet<string> {
-  const tokens = normaliseForMatch(title)
-    .split(" ")
-    .filter((token) => Str.isNonEmpty(token) && !HashSet.has(TITLE_STOPWORDS, token));
+  const tokens = Arr.filter(
+    Str.split(normaliseForMatch(title), " "),
+    (token) => Str.isNonEmpty(token) && !HashSet.has(TITLE_STOPWORDS, token),
+  );
   return HashSet.fromIterable(tokens);
 }
 
@@ -87,7 +88,7 @@ export function authorSurname(name: string): string {
   // otherwise the family name is the last token of "Given Surname".
   const commaIndex = name.indexOf(",");
   const familySource = commaIndex >= 0 ? name.slice(0, commaIndex) : name;
-  const parts = normaliseForMatch(familySource).split(" ").filter(Str.isNonEmpty);
+  const parts = Arr.filter(Str.split(normaliseForMatch(familySource), " "), Str.isNonEmpty);
   const family = Arr.last(parts);
   return Option.isNone(family) ? "" : family.value;
 }
@@ -211,10 +212,10 @@ export function scoreMatch(incoming: MatchInput, candidate: MatchInput): MatchSc
   const sharedTitleTokens = intersectionSize(incomingTitleTokens, candidateTitleTokens);
 
   const incomingSurnames = HashSet.fromIterable(
-    incoming.authors.map(authorSurname).filter(Str.isNonEmpty),
+    Arr.filter(Arr.map(incoming.authors, authorSurname), Str.isNonEmpty),
   );
   const candidateSurnames = HashSet.fromIterable(
-    candidate.authors.map(authorSurname).filter(Str.isNonEmpty),
+    Arr.filter(Arr.map(candidate.authors, authorSurname), Str.isNonEmpty),
   );
   const author =
     HashSet.isEmpty(incomingSurnames) || HashSet.isEmpty(candidateSurnames)
@@ -237,12 +238,12 @@ export function scoreMatch(incoming: MatchInput, candidate: MatchInput): MatchSc
  * @since 0.1.0
  */
 export function isConfidentMatch(score: MatchScore): boolean {
-  if (Option.isNone(score.author)) {
-    return (
-      score.title >= TITLE_STRICT_THRESHOLD && score.sharedTitleTokens >= MIN_TITLE_TOKENS_NO_AUTHOR
-    );
-  }
-  return score.title >= TITLE_MATCH_THRESHOLD && score.author.value >= AUTHOR_MATCH_THRESHOLD;
+  return Option.match(score.author, {
+    onNone: () =>
+      score.title >= TITLE_STRICT_THRESHOLD &&
+      score.sharedTitleTokens >= MIN_TITLE_TOKENS_NO_AUTHOR,
+    onSome: (author) => score.title >= TITLE_MATCH_THRESHOLD && author >= AUTHOR_MATCH_THRESHOLD,
+  });
 }
 
 /**
@@ -253,7 +254,10 @@ export function isConfidentMatch(score: MatchScore): boolean {
  * @since 0.1.0
  */
 export function matchConfidence(score: MatchScore): number {
-  return Option.isNone(score.author) ? score.title : score.title * 0.7 + score.author.value * 0.3;
+  return Option.match(score.author, {
+    onNone: () => score.title,
+    onSome: (author) => score.title * 0.7 + author * 0.3,
+  });
 }
 
 /**

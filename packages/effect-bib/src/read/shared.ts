@@ -13,6 +13,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
 import {
   decodeArxiv,
@@ -40,21 +41,24 @@ import type { RawFields } from "../raw-fields.ts";
 // ── Public surface ────────────────────────────────────────────────────
 
 /**
+ * The runtime schema for {@link SkipReason}.
+ *
+ * @since 0.4.0
+ */
+export const SkipReason = Schema.Literals([
+  "no-identifier",
+  "no-title",
+  "malformed",
+  "too-large",
+  "truncated",
+]);
+
+/**
  * Why a source entry produced no importable record.
  *
  * @since 0.1.0
  */
-export type SkipReason =
-  /** The entry carried neither a usable ISBN nor a usable DOI to key on (`import` mode). */
-  | "no-identifier"
-  /** The entry had no usable title (`import` mode). */
-  | "no-title"
-  /** The entry was structurally unparseable (e.g. a truncated BibTeX body). */
-  | "malformed"
-  /** The whole input was longer than the input cap and was not read: the one outcome. */
-  | "too-large"
-  /** Entries past the record cap were left out: the last outcome, after the first `maxRecords`. */
-  | "truncated";
+export type SkipReason = typeof SkipReason.Type;
 
 /**
  * Where an entry starts in its source: the offset (UTF-16 code units, from
@@ -119,13 +123,20 @@ export const MAX_RECORDS = 5000;
 export const MAX_INPUT_LENGTH = 8_000_000;
 
 /**
+ * The runtime schema for {@link ParseMode}.
+ *
+ * @since 0.4.0
+ */
+export const ParseMode = Schema.Literals(["import", "lenient"]);
+
+/**
  * What a parser keeps: `import` applies the library-import policy (a title
  * and an ISBN or DOI, else a `no-title` / `no-identifier` skip); `lenient`
  * keeps every entry the format admits.
  *
  * @since 0.1.0
  */
-export type ParseMode = "import" | "lenient";
+export type ParseMode = typeof ParseMode.Type;
 
 /**
  * How a parser reads one input: the {@link ParseMode} (default `import`),

@@ -54,6 +54,7 @@
  */
 
 import * as Match from "effect/Match";
+import * as Schema from "effect/Schema";
 import { parseBibtex } from "./read/bibtex.ts";
 import { parseZoteroJson } from "./read/csl-json.ts";
 import { parseCslYaml } from "./read/csl-yaml.ts";
@@ -113,18 +114,26 @@ export * from "./read/medline.ts";
 export * from "./read/refer.ts";
 
 /**
+ * The runtime schema for {@link ImportFormat}.
+ *
+ * @since 0.4.0
+ */
+export const ImportFormat = Schema.Literals([
+  "bibtex",
+  "zotero-json",
+  "csl-yaml",
+  "csv",
+  "ris",
+  "medline",
+  "refer",
+]);
+
+/**
  * The file formats this module can parse.
  *
  * @since 0.1.0
  */
-export type ImportFormat =
-  | "bibtex"
-  | "zotero-json"
-  | "csl-yaml"
-  | "csv"
-  | "ris"
-  | "medline"
-  | "refer";
+export type ImportFormat = typeof ImportFormat.Type;
 
 /**
  * Parses raw file `content` of the given `format` into a list of

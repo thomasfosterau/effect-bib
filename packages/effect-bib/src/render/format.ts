@@ -19,6 +19,7 @@ import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import type { BiblioRecord, CslDate, CslName } from "../record.ts";
 import { endYearOf, yearOf } from "../record.ts";
@@ -268,13 +269,20 @@ export function preferredUrl(
 }
 
 /**
+ * The runtime schema for {@link ReferenceClass}.
+ *
+ * @since 0.4.0
+ */
+export const ReferenceClass = Schema.Literals(["book", "chapter", "article", "webpage", "generic"]);
+
+/**
  * The coarse rendering class a CSL item type maps to. The 45 CSL types
  * collapse to five reference shapes the styles template against, so per-type
  * handling is a lookup, not a growing switch.
  *
  * @since 0.1.0
  */
-export type ReferenceClass = "book" | "chapter" | "article" | "webpage" | "generic";
+export type ReferenceClass = typeof ReferenceClass.Type;
 
 const REFERENCE_CLASS = HashMap.fromIterable<string, ReferenceClass>([
   ["book", "book"],
