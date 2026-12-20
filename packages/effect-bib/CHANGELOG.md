@@ -1,5 +1,15 @@
 # @thomasfosterau/effect-bib
 
+## 0.4.0
+
+### Minor Changes
+
+- [#285](https://github.com/thomasfosterau/effect-bib/pull/285) [`d7b46e1`](https://github.com/thomasfosterau/effect-bib/commit/d7b46e1558042ea41b1189be46b9ebc60456f9f1) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add a Citation File Format 1.2.0 reader and writer behind the new `./yaml` entry point, using full `effect/encoding/Yaml` parsing while keeping the root entry browser-safe. Map software and dataset metadata, people and entities, identifiers, dates, licenses, keywords, repository URLs, preferred citations and references to the existing bibliographic record model, with bounded total parsing and round-trip tests.
+
+  Add compiled JabRef-style citation-key patterns with typed parse errors, author/title/field markers, left-to-right modifiers, regeneration options and BibTeX-writer integration. Preserve the existing `authorYEARword` default, own-key behavior, stop words, unsafe-character cleaning and collision suffixes when no pattern is supplied.
+
+- [#283](https://github.com/thomasfosterau/effect-bib/pull/283) [`3b4bf12`](https://github.com/thomasfosterau/effect-bib/commit/3b4bf123916c7b2a6366c628843fb35b551fea24) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Add runtime `Schema.Literals` schemas for the closed parser, highlight, citation, rendering, LaTeX and XML unions without changing their existing types or public function signatures. Widen the optional `@thomasfosterau/effect-parse` peer range to `^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0`, verified against 0.7.0. Internal `Option`, guard, struct and collection cleanups preserve record wire compatibility, entry-point boundaries and deterministic output.
+
 ## 0.3.1
 
 ### Patch Changes
