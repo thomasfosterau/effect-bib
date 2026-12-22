@@ -227,6 +227,10 @@ export default defineConfig({
         dependsOn: ["@thomasfosterau/effect-bib#test:coverage"],
         cache: false,
       },
+      // alchemy.run.ts, the repository's GitHub settings. Owner-run: it needs
+      // an admin GitHub token and the state store's Cloudflare credentials.
+      "github:plan": { command: "alchemy plan alchemy.run.ts --stage github", cache: false },
+      "github:deploy": { command: "alchemy deploy alchemy.run.ts --stage github", cache: false },
     },
   },
 });
