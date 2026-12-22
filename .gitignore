@@ -37,3 +37,6 @@ packages/*/docs/
 # test time, never committed.
 .oracles/
 .vitest/
+
+# Alchemy's local cache (alchemy.run.ts).
+.alchemy/

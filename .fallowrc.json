@@ -1,6 +1,7 @@
 {
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
   "entry": [
+    "alchemy.run.ts",
     "packages/effect-bib/src/index.ts",
     "packages/effect-bib/src/sources/index.ts",
     "packages/effect-bib/src/xml/index.ts",
