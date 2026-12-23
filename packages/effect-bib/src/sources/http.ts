@@ -14,18 +14,20 @@
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
+import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { HttpClient, type HttpClientError } from "effect/http";
 import { MAX_INPUT_LENGTH } from "../parse.ts";
 import { sanitiseText } from "../record.ts";
-import { LookupFailed, type LookupSource } from "./errors.ts";
-import { readBoundedText, withFetchTimeout } from "./fetch-policy.ts";
-
-/** Classifies an HttpClientError as a 404 (→ not found) or a real fault. */
-function isNotFound(error: HttpClientError.HttpClientError): boolean {
-  return error.reason._tag === "StatusCodeError" && error.reason.response.status === 404;
-}
+import {
+  LookupFailed,
+  type LookupSource,
+  TransportReason,
+  UnexpectedBodyReason,
+} from "./errors.ts";
+import { failWithStatus, runExchange } from "./exchange.ts";
+import { readBoundedText } from "./fetch-policy.ts";
 
 /** One untrusted array element as a string; `None` for anything else. */
 const decodeString = Schema.decodeUnknownOption(Schema.String);
@@ -40,12 +42,25 @@ export function firstString(values: Option.Option<readonly unknown[]>): Option.O
   return Arr.findFirst(values.value, (value) => Option.flatMap(decodeString(value), sanitiseText));
 }
 
-/** A short human-readable description of an upstream HTTP failure. */
-function describeHttpError(error: HttpClientError.HttpClientError): string {
-  return error.reason._tag === "StatusCodeError"
-    ? `upstream returned HTTP ${error.reason.response.status}`
-    : `request failed: ${error.reason._tag}`;
-}
+/** A 404 is `None`; any other error status or transport fault a {@link LookupFailed}. */
+const onHttpError = (
+  { reason }: HttpClientError.HttpClientError,
+  source: LookupSource,
+): Effect.Effect<Option.Option<never>, LookupFailed> =>
+  Match.value(reason).pipe(
+    Match.tag("StatusCodeError", ({ response }) =>
+      response.status === 404 ? Effect.succeedNone : failWithStatus(response, source),
+    ),
+    Match.orElse(({ _tag }) =>
+      Effect.fail(
+        new LookupFailed({
+          source,
+          reason: new TransportReason(),
+          description: `request failed: ${_tag}`,
+        }),
+      ),
+    ),
+  );
 
 /**
  * Builds a JSON GET helper bound to a base URL and a source name. Reads at
@@ -71,18 +86,16 @@ export const jsonGet =
           Effect.asSome,
         ),
       ),
-      (exchange) => withFetchTimeout(exchange, source),
       Effect.catchTags({
-        HttpClientError: (error) =>
-          isNotFound(error)
-            ? Effect.succeed(Option.none<S["Type"]>())
-            : Effect.fail(new LookupFailed({ source, description: describeHttpError(error) })),
+        HttpClientError: (error) => onHttpError(error, source),
         SchemaError: () =>
           Effect.fail(
             new LookupFailed({
               source,
+              reason: new UnexpectedBodyReason(),
               description: `${source} response did not match the expected shape`,
             }),
           ),
       }),
+      (exchange) => runExchange(exchange, source),
     );

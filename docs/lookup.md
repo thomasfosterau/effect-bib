@@ -70,7 +70,42 @@ program.pipe(Effect.provide(lookupLayer)); // Effect<Option<BiblioRecord>, Looku
 
 ## Errors
 
-**Errors** — `InvalidIdentifier { kind: "isbn" | "doi", value }` and `RefusedUrl { url, reason }` (fix the input, don't retry) and `LookupFailed { source: LookupSource, description }` (transport, non-404 status, refused redirect, bound exceeded or decode failure); `LookupError` is their union and `LookupSource` is `"openlibrary" | "crossref" | "openalex" | "doi" | "web"`. A `RefusedUrl` omits credentials, query and fragment from `url`, and uses `<unparseable URL>` for unparseable input. `LookupFailed.description` contains only a fixed reason, status or source name: never a request URL, contact parameter, credential or unnecessary upstream response detail, so errors are safe to log.
+**Errors** — `InvalidIdentifier { kind: "isbn" | "doi", value }` and `RefusedUrl { url, reason }` (fix the input, don't retry) and `LookupFailed { source: LookupSource, reason, description }` (an upstream failure); `LookupError` is their union and `LookupSource` is `"openlibrary" | "crossref" | "openalex" | "doi" | "web"`. A `RefusedUrl` omits credentials, query and fragment from `url`, and uses `<unparseable URL>` for unparseable input. `LookupFailed.description` contains only a fixed reason, status or source name: never a request URL, contact parameter, credential or unnecessary upstream response detail, so errors are safe to log.
+
+**`LookupFailed.reason`** says which kind of failure it was, for `Effect.catchReason("LookupFailed", …)`:
+
+| Tag | Fields | When | Retried |
+| --- | --- | --- | --- |
+| `Transport` |  | the connection failed or broke | yes |
+| `Status` | `status`, `retryAfter: Option<Duration>` | a status that is neither a success nor a 404 | 408, 429, 500, 502, 503, 504 |
+| `Timeout` |  | the exchange ran past ten seconds | yes |
+| `UnexpectedBody` |  | the wrong media type, not JSON, or JSON of another shape | no |
+| `TooLarge` | `maxBytes` | the body ran past the cap | no |
+| `Redirect` |  | a redirect was refused, one too many, or had no usable location | no |
+
+## Limits and retry
+
+Both are off unless you ask for them, and both are shared by every lookup through the layer, so build the layer once.
+
+```ts skip-type-checking
+const lookupLayer = biblioLookupLayer({
+  contact,
+  limits: {
+    crossref: { concurrency: 3, rate: { requests: 10, interval: "1 second" } },
+    openlibrary: { concurrency: 1 },
+  },
+  retry: {}, // the defaults: 3 retries from 500 ms, at most 30 seconds apart
+});
+```
+
+- **`limits`** sets how fast each source may be asked: `concurrency` is the most requests in flight, and `rate` the most started in any `interval`. The numbers above are an example, not the services' published limits. Requests over a limit wait in order, and the wait is not part of the ten-second timeout. Retries and the follow-up requests of one lookup (OpenLibrary's authors) count; the redirects of one request do not count again.
+- **`retry`** repeats the failures the table marks, with exponential, jittered backoff. A `Retry-After` header, in seconds or as a date, is waited out in full; if it asks for longer than `maxDelay`, the lookup fails at once with the wait in `reason.retryAfter`. Only the failed request is repeated, not the whole lookup.
+- **The per-source functions** below have neither: they run each request once, as soon as they are called.
+- **Caching** is left to you, since only the application knows how stale a record may be: wrap a method with Effect's `Cache.make({ lookup, capacity, timeToLive })`.
+
+## Tracing
+
+Each request is a `BiblioLookup.request` span with one attribute, `biblio.source`. Effect's own HTTP client spans are off for these requests, and no trace headers are sent, because those spans record the request URL, which holds the search text and, for OpenAlex, your contact address.
 
 ## Per-source functions
 

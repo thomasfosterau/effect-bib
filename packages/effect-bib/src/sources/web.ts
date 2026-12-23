@@ -18,7 +18,8 @@ import * as Result from "effect/Result";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { type EmbeddedMetadata, readEmbeddedMetadata } from "../embedded.ts";
 import { MAX_INPUT_LENGTH } from "../parse.ts";
-import { LookupFailed, RefusedUrl } from "./errors.ts";
+import { LookupFailed, RefusedUrl, UnexpectedBodyReason } from "./errors.ts";
+import { failWithStatus, runExchange } from "./exchange.ts";
 import {
   checkUrl,
   fetchGuarded,
@@ -28,7 +29,6 @@ import {
   mediaType,
   readBoundedText,
   type ResolveAddresses,
-  withFetchTimeout,
 } from "./fetch-policy.ts";
 
 /** The media types read as a page. */
@@ -47,10 +47,6 @@ const ACCEPT_HTML = "text/html, application/xhtml+xml;q=0.9";
 export interface WebPageOptions {
   readonly resolveAddresses?: ResolveAddresses;
 }
-
-/** A `LookupFailed` from a page fetch. */
-const failed = (description: string): LookupFailed =>
-  new LookupFailed({ source: "web", description });
 
 const redactedUrl = (value: string): string =>
   Result.match(Result.try({ try: () => new URL(value), catch: () => "unparseable" }), {
@@ -75,12 +71,15 @@ function readPage({
   response,
 }: GuardedResponse): Effect.Effect<Option.Option<EmbeddedMetadata>, LookupFailed> {
   if (response.status === 404) return Effect.succeedNone;
-  if (response.status < 200 || response.status >= 300)
-    return Effect.fail(failed(`upstream returned HTTP ${response.status}`));
+  if (response.status < 200 || response.status >= 300) return failWithStatus(response, "web");
   const type = mediaType(response);
   if (!Arr.contains(HTML_TYPES, type))
     return Effect.fail(
-      failed(`not an HTML page (${type === "" ? "no content type" : "unsupported content type"})`),
+      new LookupFailed({
+        source: "web",
+        reason: new UnexpectedBodyReason(),
+        description: `not an HTML page (${type === "" ? "no content type" : "unsupported content type"})`,
+      }),
     );
   return readBoundedText(response, MAX_INPUT_LENGTH, "web").pipe(
     Effect.map((html) => {
@@ -141,7 +140,7 @@ export const lookupWebPage: (
   const page = client.pipe(
     HttpClient.mapRequest(HttpClientRequest.setHeader("accept", ACCEPT_HTML)),
   );
-  return yield* withFetchTimeout(
+  return yield* runExchange(
     Effect.flatMap(
       hopRefusal(start.success, policy),
       (refusal): Effect.Effect<Option.Option<EmbeddedMetadata>, LookupFailed | RefusedUrl> =>
