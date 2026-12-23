@@ -13,7 +13,7 @@
  * without one (a Worker cannot resolve DNS) only the URL itself is checked.
  * Redirects are never followed by `fetch`: each one is re-checked against
  * the policy and followed by hand, at most {@link MAX_REDIRECTS} deep. The
- * whole exchange is bounded by {@link withFetchTimeout} and the body read by
+ * whole exchange is bounded by `runExchange` (`exchange.ts`) and the body read by
  * {@link readBoundedText} is capped.
  *
  * @copyright Thomas Foster
@@ -37,7 +37,13 @@ import {
   type HttpClientError,
   type HttpClientResponse,
 } from "effect/http";
-import { LookupFailed, type LookupSource } from "./errors.ts";
+import {
+  LookupFailed,
+  type LookupSource,
+  RedirectReason,
+  TooLargeReason,
+  TransportReason,
+} from "./errors.ts";
 
 /**
  * The most redirects followed from the first URL.
@@ -48,14 +54,6 @@ const MAX_REDIRECTS = 5;
 
 const REDIRECT_STATUSES: readonly number[] = [301, 302, 303, 307, 308];
 const SENSITIVE_HEADERS: readonly string[] = ["authorization", "proxy-authorization", "cookie"];
-
-/**
- * The time allowed for one guarded exchange, every redirect and the body
- * read included.
- *
- * @since 0.1.0
- */
-const FETCH_TIMEOUT = "10 seconds";
 
 /**
  * Resolves a host name to the addresses it would connect to (IPv4 dotted
@@ -333,7 +331,11 @@ function send(
       error.reason._tag === "StatusCodeError"
         ? Effect.succeed(error.reason.response)
         : Effect.fail(
-            new LookupFailed({ source, description: `request failed: ${error.reason._tag}` }),
+            new LookupFailed({
+              source,
+              reason: new TransportReason(),
+              description: `request failed: ${error.reason._tag}`,
+            }),
           ),
     ),
   );
@@ -412,7 +414,8 @@ function follow(
   request: RequestEffect,
   stripCredentials: boolean,
 ): Effect.Effect<GuardedResponse, LookupFailed> {
-  const failed = (description: string) => new LookupFailed({ source: policy.source, description });
+  const failed = (description: string) =>
+    new LookupFailed({ source: policy.source, reason: new RedirectReason(), description });
   const checked = hops === 0 ? Effect.succeed(Option.none<string>()) : hopRefusal(url, policy);
   return Effect.flatMap(checked, (refusal) => {
     if (Option.isSome(refusal))
@@ -451,23 +454,6 @@ function follow(
 }
 
 /**
- * Bounds an exchange (its hops and its body read) by {@link FETCH_TIMEOUT},
- * failing with a {@link LookupFailed} when the time runs out.
- *
- * @since 0.1.0
- */
-export const withFetchTimeout = <A, E, R>(
-  exchange: Effect.Effect<A, E, R>,
-  source: LookupSource,
-): Effect.Effect<A, E | LookupFailed, R> =>
-  exchange.pipe(
-    Effect.timeoutOrElse({
-      duration: FETCH_TIMEOUT,
-      orElse: () => Effect.fail(new LookupFailed({ source, description: "timed out" })),
-    }),
-  );
-
-/**
  * Fetches `url` under the policy and hands the first non-redirect response,
  * whatever its status, to `read`. The caller has already checked `url`
  * itself (with {@link hopRefusal}, or because it is a fixed endpoint); every
@@ -476,7 +462,7 @@ export const withFetchTimeout = <A, E, R>(
  * are redirects; credentials are stripped across origins and HTTPS cannot
  * downgrade to HTTP. A refused redirect or a transport fault is a
  * {@link LookupFailed}. Wrap the whole exchange, `read` included, in
- * {@link withFetchTimeout}.
+ * `runExchange` (`exchange.ts`).
  *
  * @since 0.1.0
  */
@@ -493,7 +479,11 @@ export const fetchGuarded = <A, E>(
 
 /** A body over the cap, raised while it streams in. */
 const tooLarge = (source: LookupSource, maxBytes: number): LookupFailed =>
-  new LookupFailed({ source, description: `response larger than ${maxBytes} bytes` });
+  new LookupFailed({
+    source,
+    reason: new TooLargeReason({ maxBytes }),
+    description: `response larger than ${maxBytes} bytes`,
+  });
 
 /**
  * Reads a response body as UTF-8 text, failing with {@link LookupFailed} as
@@ -514,7 +504,14 @@ export function readBoundedText(
   if (Option.isSome(declared) && declared.value > maxBytes)
     return Effect.fail(tooLarge(source, maxBytes));
   return response.stream.pipe(
-    Stream.mapError(() => new LookupFailed({ source, description: "failed to read the response" })),
+    Stream.mapError(
+      () =>
+        new LookupFailed({
+          source,
+          reason: new TransportReason(),
+          description: "failed to read the response",
+        }),
+    ),
     Stream.mapAccumEffect(
       () => 0,
       (seen: number, chunk: Uint8Array) =>

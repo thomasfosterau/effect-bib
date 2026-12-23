@@ -35,7 +35,13 @@ import { decodeDoi, decodeIsbn } from "../identifiers.ts";
 import { type EmbeddedMetadata } from "../embedded.ts";
 import { type BiblioRecord } from "../record.ts";
 import { type LookupContact } from "./contact.ts";
-import { InvalidIdentifier, type LookupError } from "./errors.ts";
+import { InvalidIdentifier, type LookupError, type LookupSource } from "./errors.ts";
+import {
+  CurrentExchangePolicy,
+  type LookupLimit,
+  type LookupRetry,
+  exchangePolicyOf,
+} from "./exchange.ts";
 import { lookupCrossrefByDoi } from "./crossref.ts";
 import { lookupDoiCsl } from "./doi.ts";
 import { lookupOpenLibraryByIsbn } from "./openlibrary.ts";
@@ -79,6 +85,19 @@ export interface BiblioLookupOptions {
    * URL itself is checked.
    */
   readonly resolveAddresses?: ResolveAddresses;
+  /**
+   * How fast each source may be asked, shared by every lookup through the
+   * layer. A source not named here is not limited. `web` is one limit for
+   * every site `byUrl` reaches, and `doi` one for `byDoiCsl`, whichever
+   * agency answers.
+   */
+  readonly limits?: Partial<Record<LookupSource, LookupLimit>>;
+  /**
+   * Retries transient failures, waiting as long as a `Retry-After` asks.
+   * Off when absent; `{}` turns it on with the defaults. Each request is
+   * retried on its own, with a fresh ten-second timeout.
+   */
+  readonly retry?: LookupRetry;
 }
 
 /**
@@ -164,7 +183,11 @@ export class BiblioLookup extends Context.Service<
 const makeBiblioLookup = Effect.fnUntraced(function* ({
   contact,
   resolveAddresses,
+  limits = {},
+  retry,
 }: BiblioLookupOptions) {
+  const policy = yield* exchangePolicyOf({ limits, retry: Option.fromUndefinedOr(retry) });
+  const underPolicy = Effect.provideService(CurrentExchangePolicy, policy);
   const baseClient = yield* HttpClient.HttpClient;
   // `byUrl` reaches hosts the caller names, so it sends the product alone,
   // never the contact email, and reads every status itself.
@@ -192,12 +215,12 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
     const isbn = decodeIsbn(raw);
     if (Option.isNone(isbn)) return yield* new InvalidIdentifier({ kind: "isbn", value: raw });
     return yield* lookupOpenLibraryByIsbn(client, isbn.value);
-  });
+  }, underPolicy);
 
   const byDoiRecord = Effect.fn("BiblioLookup.byDoiRecord")(function* (raw: string) {
     const doi = yield* decodeDoiOrFail(raw);
     return yield* lookupCrossrefByDoi(client, doi);
-  });
+  }, underPolicy);
 
   const byDoiCsl = Effect.fn("BiblioLookup.byDoiCsl")(function* (raw: string) {
     const doi = yield* decodeDoiOrFail(raw);
@@ -206,11 +229,11 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
       doi,
       resolveAddresses === undefined ? {} : { resolveAddresses },
     );
-  });
+  }, underPolicy);
 
   const byTitle = Effect.fn("BiblioLookup.byTitle")(function* (query: string) {
     return yield* searchOpenAlexByTitle(client, query, contact);
-  });
+  }, underPolicy);
 
   const byUrl = Effect.fn("BiblioLookup.byUrl")(function* (url: string) {
     return yield* lookupWebPage(
@@ -218,7 +241,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
       url,
       resolveAddresses === undefined ? {} : { resolveAddresses },
     );
-  });
+  }, underPolicy);
 
   return { byIsbnRecord, byDoiRecord, byDoiCsl, byTitle, byUrl } as const;
 });

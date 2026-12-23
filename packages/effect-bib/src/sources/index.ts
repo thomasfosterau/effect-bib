@@ -15,6 +15,7 @@ export * from "./contact.ts";
 export * from "./crossref.ts";
 export * from "./doi.ts";
 export * from "./errors.ts";
+export { type LookupLimit, type LookupRetry } from "./exchange.ts";
 export { type ResolveAddresses } from "./fetch-policy.ts";
 export * from "./openalex.ts";
 export * from "./openlibrary.ts";

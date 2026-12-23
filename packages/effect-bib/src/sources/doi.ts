@@ -19,13 +19,9 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import type { Doi } from "../identifiers.ts";
 import { type BiblioRecord, fromCslJson } from "../record.ts";
 import { MAX_INPUT_LENGTH } from "../parse.ts";
-import { LookupFailed } from "./errors.ts";
-import {
-  fetchGuarded,
-  readBoundedText,
-  type ResolveAddresses,
-  withFetchTimeout,
-} from "./fetch-policy.ts";
+import { LookupFailed, UnexpectedBodyReason } from "./errors.ts";
+import { failWithStatus, runExchange } from "./exchange.ts";
+import { fetchGuarded, readBoundedText, type ResolveAddresses } from "./fetch-policy.ts";
 
 /**
  * How {@link lookupDoiCsl} follows redirects: an optional resolver that
@@ -59,10 +55,6 @@ const AGENCY_HOSTS = HashSet.make(
   "data.jalc.org",
 );
 
-/** A `LookupFailed` from the DOI resolver. */
-const failed = (description: string): LookupFailed =>
-  new LookupFailed({ source: "doi", description });
-
 /**
  * A redirect may lead only to an {@link AGENCY_HOSTS} host over `https`, on
  * top of the shared request policy (`fetch-policy.ts`).
@@ -82,12 +74,18 @@ function negotiate(
     { source: "doi", allowHop: Option.some(isAgencyHop), resolveAddresses },
     ({ response }): Effect.Effect<Option.Option<Schema.Json>, LookupFailed> => {
       if (response.status === 404) return Effect.succeedNone;
-      if (response.status < 200 || response.status >= 300)
-        return Effect.fail(failed(`upstream returned HTTP ${response.status}`));
+      if (response.status < 200 || response.status >= 300) return failWithStatus(response, "doi");
       return readBoundedText(response, MAX_INPUT_LENGTH, "doi").pipe(
         Effect.flatMap((text) =>
           Schema.decodeEffect(Schema.fromJsonString(Schema.Json))(text).pipe(
-            Effect.mapError(() => failed("doi response was not JSON")),
+            Effect.mapError(
+              () =>
+                new LookupFailed({
+                  source: "doi",
+                  reason: new UnexpectedBodyReason(),
+                  description: "doi response was not JSON",
+                }),
+            ),
           ),
         ),
         Effect.asSome,
@@ -95,7 +93,7 @@ function negotiate(
     },
   );
   // The first hop is the fixed resolver, so only its redirects need checking.
-  return withFetchTimeout(exchange, "doi");
+  return runExchange(exchange, "doi");
 }
 
 /**
