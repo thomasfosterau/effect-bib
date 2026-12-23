@@ -182,7 +182,11 @@ function csvOutcomes(content: string, config: Settings): ParseOutcome[] {
     const authorNames = Option.match(cell(cells, "author"), {
       onNone: (): string[] => [],
       onSome: (authorCell) =>
-        authorCell.split(/\s*(?:;|\sand\s)\s*/i).filter((s) => Str.isNonEmpty(s.trim())),
+        // White space is collapsed first, so the separator never rescans a long run of it.
+        authorCell
+          .replace(/\s+/g, " ")
+          .split(/ ?(?:;| and ) ?/i)
+          .filter((s) => Str.isNonEmpty(s.trim())),
     });
     const key = cell(cells, "key");
     const outcome = toOutcome(

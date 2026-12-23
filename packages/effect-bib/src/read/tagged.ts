@@ -13,6 +13,7 @@ import * as Arr from "effect/Array";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
+import { LINE_BREAK } from "../lines.ts";
 import {
   at,
   capped,
@@ -44,6 +45,15 @@ export interface TaggedRecord {
  */
 export type TagLine = (line: string) => Option.Option<readonly [tag: string, value: string]>;
 
+/** Any one line break. */
+const BREAK = new RegExp(LINE_BREAK);
+
+/** A run of non-blank lines, each with its line break. */
+const PARAGRAPH = new RegExp(
+  String.raw`(?:^|(?<=[\r\n]))(?:[^\S\r\n]*\S[^\r\n]*(?:${LINE_BREAK}|$))+`,
+  "g",
+);
+
 /**
  * Splits a tagged-line document into records: each record a paragraph (a
  * run of non-blank lines), each tag line read by `tagLine`, and any other
@@ -52,13 +62,11 @@ export type TagLine = (line: string) => Option.Option<readonly [tag: string, val
  */
 function splitTaggedRecords(content: string, tagLine: TagLine, maxRecords: number): TaggedRecord[] {
   const records: TaggedRecord[] = [];
-  const paragraphs = Arr.fromIterable(
-    content.matchAll(/(?:^|(?<=\n))(?:[^\S\r\n]*\S[^\r\n]*(?:\r?\n|$))+/g),
-  );
+  const paragraphs = Arr.fromIterable(content.matchAll(PARAGRAPH));
   Arr.forEach(paragraphs.slice(0, maxRecords + 1), (paragraph) => {
     const record: TaggedRecord = { tags: MutableHashMap.empty(), offset: paragraph.index };
     const last = Arr.reduce(
-      paragraph[0].split(/\r?\n/),
+      paragraph[0].split(BREAK),
       Option.none<string>(),
       (previous, line): Option.Option<string> =>
         Option.match(tagLine(line), {

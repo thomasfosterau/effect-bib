@@ -1,0 +1,52 @@
+/**
+ * Readers stay linear on a long run of one character or word: eight times
+ * the input must take less than 24 times as long (quadratic time takes 64).
+ */
+
+import { it } from "@effect/vitest";
+import * as Arr from "effect/Array";
+import * as Clock from "effect/Clock";
+import * as Effect from "effect/Effect";
+import { describe, expect } from "vite-plus/test";
+import { parseCsv, parseKindleClippings, parseMedline, parseReadwiseCsv } from "../src/index.ts";
+
+const SIZE = 8000;
+
+/** The fastest of three runs of `read`, in milliseconds. */
+const fastest = (read: () => readonly object[]) =>
+  Effect.map(
+    Effect.forEach(
+      Arr.range(1, 3),
+      () =>
+        Effect.gen(function* () {
+          const start = yield* Clock.currentTimeNanos;
+          read();
+          return Number((yield* Clock.currentTimeNanos) - start) / 1e6;
+        }),
+      { concurrency: 1 },
+    ),
+    (times) => Math.min(...times),
+  );
+
+const CASES: ReadonlyArray<readonly [string, (run: string) => readonly object[], string]> = [
+  ["CSV authors", (run) => parseCsv(`Title,Author\n"A","Doe,${run}`), " "],
+  ["a MEDLINE article id", (run) => parseMedline(`LID - 10.1/x [${run}x`), " "],
+  ["a MEDLINE short name", (run) => parseMedline(`AU  - Doe${run}1`), " "],
+  ["Readwise authors", (run) => parseReadwiseCsv(`Highlight,Book Author\nx,"${run}x"`), " "],
+  ["Kindle authors", (run) => parseKindleClippings(`T (a${run}b)\n- Your Highlight\n\nx`), " "],
+  ["a Kindle title", (run) => parseKindleClippings(`T${run}x\n- Your Highlight\n\nx`), " "],
+  ["a Kindle date", (run) => parseKindleClippings(`T (a)\n- Your Highlight ${run}\n\nx`), "a"],
+];
+
+describe("reading time grows with the input", () => {
+  Arr.forEach(CASES, ([name, read, fill]) => {
+    it.live(name, () =>
+      Effect.gen(function* () {
+        const small = yield* fastest(() => read(fill.repeat(SIZE)));
+        const large = yield* fastest(() => read(fill.repeat(8 * SIZE)));
+        // The floor keeps a very fast small run from inflating the ratio.
+        expect(large / Math.max(small, 2)).toBeLessThan(24);
+      }),
+    );
+  });
+});

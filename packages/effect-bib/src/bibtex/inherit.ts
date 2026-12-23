@@ -152,6 +152,16 @@ function linkedKeys(value: Option.Option<string>): readonly string[] {
   });
 }
 
+/**
+ * The keys an entry takes fields from, lower-cased: its `xdata` sources, then its `crossref` parent.
+ *
+ * @since 0.4.1
+ */
+export const parentKeys = ({ fields }: BibtexEntry): readonly string[] => [
+  ...linkedKeys(HashMap.get(fields, "xdata")),
+  ...Arr.take(linkedKeys(HashMap.get(fields, "crossref")), 1),
+];
+
 /** The resolution state: entries by lower-cased key, and fields already resolved. */
 interface Resolver {
   readonly byKey: HashMap.HashMap<string, BibtexEntry>;
@@ -222,15 +232,24 @@ function withInherited(entry: BibtexEntry, fields: HashMap.HashMap<string, strin
  * Resolves `xdata` and `crossref` inheritance across a document's entries
  * and drops the data-only entries (`@xdata`, `@set`). Keys match case-
  * insensitively; the first entry with a key wins; a missing parent, a cycle
- * or an over-long chain leaves the entry with its own fields.
+ * or an over-long chain leaves the entry with its own fields. `earlier`
+ * entries, which a stream has already read, are looked up first and not
+ * returned.
  *
  * @since 0.1.0
  */
-export function resolveInheritance(entries: readonly BibtexEntry[]): BibtexEntry[] {
-  const byKey = Arr.reduce(entries, HashMap.empty<string, BibtexEntry>(), (map, entry) => {
-    const key = entry.key.toLowerCase();
-    return HashMap.has(map, key) ? map : HashMap.set(map, key, entry);
-  });
+export function resolveInheritance(
+  entries: readonly BibtexEntry[],
+  earlier: readonly BibtexEntry[] = [],
+): BibtexEntry[] {
+  const byKey = Arr.reduce(
+    [...earlier, ...entries],
+    HashMap.empty<string, BibtexEntry>(),
+    (map, entry) => {
+      const key = entry.key.toLowerCase();
+      return HashMap.has(map, key) ? map : HashMap.set(map, key, entry);
+    },
+  );
   const resolver: Resolver = { byKey, resolved: MutableHashMap.empty() };
   return Arr.filterMap(entries, (entry): Result.Result<BibtexEntry, void> =>
     HashSet.has(DATA_ONLY_KINDS, entry.kind)

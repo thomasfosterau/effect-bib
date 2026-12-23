@@ -23,7 +23,7 @@ import { risNames } from "./ris.ts";
 import { type TaggedRecord, parseTagged, tagLineOf, taggedFirst, taggedValues } from "./tagged.ts";
 
 /** A Refer tag line: `%` and one character (`%A`, `%0`, `%@`), a space, the value. */
-const referTag = tagLineOf(/^%(\S)(?: (.*))?$/);
+const referTag = tagLineOf(/^\uFEFF?%(\S)(?: (.*))?$/);
 
 /**
  * EndNote's reference types (Refer's `%0`, EndNote XML's `ref-type`) → CSL item types.

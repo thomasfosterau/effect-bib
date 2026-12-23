@@ -149,7 +149,10 @@ function withinCaps<A>(
 /** Authors as a reader app writes them (`A; B`, `A and B`, `A & B`), structured and bounded. */
 const authorsOf = (raw: string, maxAuthors: number): CslName[] =>
   Arr.take(
-    Arr.getSomes(Arr.map(Str.split(raw, /\s*;\s*|\s+and\s+|\s*&\s*/), parsePersonName)),
+    Arr.getSomes(
+      // White space is collapsed first, so a separator never rescans a long run of it.
+      Arr.map(Str.split(raw.replace(/\s+/g, " "), / ?; ?| and | ?& ?/), parsePersonName),
+    ),
     maxAuthors,
   );
 
@@ -234,7 +237,10 @@ const TIME = String.raw`(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2}))?\
 /** Kindle's English dates: day first (`3 March 2020 14:05:12`) or month first (`March 3, 2020 2:05:12 PM`). */
 const KINDLE_DATES = [
   new RegExp(String.raw`(?<day>\d{1,2}) (?<month>[A-Za-z]+),? (?<year>\d{4}),? ${TIME}`, "i"),
-  new RegExp(String.raw`(?<month>[A-Za-z]+) (?<day>\d{1,2}), (?<year>\d{4}),? ${TIME}`, "i"),
+  new RegExp(
+    String.raw`(?<![A-Za-z])(?<month>[A-Za-z]+) (?<day>\d{1,2}), (?<year>\d{4}),? ${TIME}`,
+    "i",
+  ),
 ];
 
 /** Kindle's English `Added on` date as an ISO 8601 local date-time. */
@@ -281,7 +287,7 @@ function kindleBook(
   line: string,
   bounds: Bounds,
 ): { readonly title: Option.Option<string>; readonly authors: CslName[] } {
-  return Option.match(Str.match(/^(.*?)\s*\(([^()]*)\)\s*$/)(line), {
+  return Option.match(Str.match(/^(.*)\(([^()]*)\)$/)(line.trimEnd()), {
     onNone: () => ({ title: sanitiseText(line), authors: [] }),
     onSome: (match) => ({
       title: sanitiseText(match[1] ?? ""),

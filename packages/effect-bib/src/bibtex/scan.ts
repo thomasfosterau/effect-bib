@@ -19,6 +19,7 @@ import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
+import * as Iterable from "effect/Iterable";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -69,10 +70,16 @@ const MAX_VALUE_LENGTH = 64_000;
  */
 export const MIN_MACRO_EXPANSION = 8_000_000;
 
-/** The macro table and the expansion budget a document's values are evaluated against. */
-interface Macros {
+/**
+ * The macro table and the expansion budget a document's values are evaluated against.
+ *
+ * @since 0.4.1
+ */
+export interface Macros {
   readonly table: MutableHashMap.MutableHashMap<string, string>;
   readonly budget: Budget;
+  /** The total length of the values defined, which a stream holds for as long as it runs. */
+  length: number;
 }
 
 /**
@@ -127,82 +134,54 @@ const parenthesised: Parser.Parser<void> = Parser.asVoid(
   ),
 );
 
-/** An entry's type, up to its opening `{` or `(`. */
-const entryKind = Parser.map(Token.takeTill("{("), (kind) => kind.trim().toLowerCase());
+/**
+ * An entry head: `@`, the type and the opening delimiter. A type is a name as
+ * BibTeX reads one (no white space, quote, delimiter, `@`, `#` or `%`, and no
+ * leading digit), without a dot. An `@` that starts no head (an email address
+ * in a comment) is text between entries, and so is a `@comment`, whose body
+ * may hold entries.
+ */
+const ENTRY_HEAD = /@\s*(?!comment\s*[{(])([^\s"#%'(),.={}@\d][^\s"#%'(),.={}@]*)\s*[{(]/gi;
 
-/** An entry's opening delimiter. */
-const opening = Parser.alt(Token.literal("{"), Token.literal("("));
+/** A block's balanced body, its delimiters included. */
+const blockBody = Compiler.closure(Parser.taken(Parser.alt(braced, parenthesised)));
 
-/** `@comment` heads, whose bodies are scanned as text for entries inside. */
-const isTextBlockKind = (kind: string): boolean => kind === "comment" || kind === "";
-
-/** `@preamble` heads, whose bodies are LaTeX code consumed whole, not scanned for entries. */
-const isPreambleKind = (kind: string): boolean => kind === "preamble";
-
-/** An entry head: skips to the next `@` and reads its type up to the `{` or `(`. */
-const entryHead = Parser.preceded(Parser.seq(Token.takeUntil("@"), Token.literal("@")), entryKind);
-
-/** One scanned block: its `@type`, its `{ ... }` body, and the offset of its `@`. */
-interface RawBlock {
+/**
+ * One `@type{…}` block: its lower-cased type, its text, and the offset of its
+ * `@`.
+ *
+ * @since 0.4.1
+ */
+export interface BibtexBlock {
   readonly kind: string;
-  readonly body: string;
+  readonly text: string;
+  /** Where the body's opening delimiter sits in `text`. */
+  readonly open: number;
   readonly offset: number;
 }
 
-/** A `@comment` block's head steps past its `{` only: its body is scanned as text. */
-const textBlockStep = Parser.as(
-  Parser.zipLeft(Parser.filter(entryHead, isTextBlockKind), opening),
-  Option.none<RawBlock>(),
-);
-
-/** A `@preamble` block: its head and balanced body, both consumed and discarded. */
-const preambleStep = Parser.as(
-  Parser.zipLeft(Parser.filter(entryHead, isPreambleKind), Parser.alt(braced, parenthesised)),
-  Option.none<RawBlock>(),
-);
-
-/** An entry or `@string` block: its head, its balanced `{ ... }` or `( ... )` body, and where its `@` is. */
-const blockStep = Parser.map(
-  Parser.preceded(
-    Token.takeUntil("@"),
-    Parser.withSpan(
-      Parser.seq(
-        Parser.preceded(Token.literal("@"), entryKind),
-        Parser.taken(Parser.alt(braced, parenthesised)),
-      ),
-    ),
-  ),
-  ([[kind, body], span]): Option.Option<RawBlock> =>
-    Option.some({ kind, body: body.slice(1, -1), offset: span.start }),
-);
-
-/** The running scan: the blocks so far and how many of them are reference entries. */
-interface BlockScan {
-  readonly blocks: RawBlock[];
-  entries: number;
+/**
+ * The first block at or after `from`, shared by the whole-document scan and
+ * the stream's splitter. `None` when there is no entry head, or when the
+ * first one's body is not balanced: the scan stops there.
+ *
+ * @since 0.4.1
+ */
+export function nextBlock(content: string, from: number): Option.Option<BibtexBlock> {
+  ENTRY_HEAD.lastIndex = from;
+  return Option.flatMap(Option.fromNullishOr(ENTRY_HEAD.exec(content)), (head) => {
+    const kind = (head[1] ?? "").toLowerCase();
+    const open = head[0].length - 1;
+    const block = { kind, open, offset: head.index };
+    const body = Parser.parsePeek(blockBody, content.slice(head.index + open));
+    return Result.isFailure(body)
+      ? Option.none()
+      : Option.some({ ...block, text: `${head[0].slice(0, -1)}${body.success[1]}` });
+  });
 }
 
-/**
- * The whole block scan: stops at the first unbalanced block, the end, or
- * once `keep` reference entries are in, keeping every `@string` before that
- * point (the fold's `while` stops on the cap, so nothing past it is
- * scanned). Compiled per scan, for the caller's cap (compiling costs
- * microseconds). The `closure` backend never calls `new Function`, so a
- * page's Content Security Policy never sees it.
- */
-const bibtexBlocks = (keep: number) =>
-  Compiler.closure(
-    Parser.fold(Parser.alt(textBlockStep, preambleStep, blockStep), {
-      init: (): BlockScan => ({ blocks: [], entries: 0 }),
-      f: (scan, step) => {
-        if (Option.isNone(step)) return scan;
-        scan.blocks.push(step.value);
-        if (step.value.kind !== "string") scan.entries += 1;
-        return scan;
-      },
-      while: (scan) => scan.entries < keep,
-    }),
-  );
+/** A block's body, without its delimiters. */
+const bodyOf = (block: BibtexBlock): string => block.text.slice(block.open + 1, -1);
 
 /**
  * A `}` with no open `{` in this value (the field key swallowed its `{`):
@@ -370,34 +349,41 @@ function evaluateSinglePart(raw: string, macros: Macros): string {
     : unwrapRawValue(trimmed);
 }
 
-/** Splits a document into its `@string` blocks and its first `keep` entry blocks, in order. */
-function scanBlocks(content: string, keep: number): readonly RawBlock[] {
-  // A `fold` with no minimum always succeeds, so this never fails.
-  const scanned = Parser.parsePeek(bibtexBlocks(keep), content);
-  return Result.isSuccess(scanned) ? scanned.success[1].blocks : [];
-}
+/** A document's blocks, found one at a time so that none is held once read. */
+const blocksOf = (content: string): Iterable<BibtexBlock> =>
+  Iterable.unfold(0, (from) =>
+    Option.map(
+      nextBlock(content, from),
+      (block) => [block, block.offset + block.text.length] as const,
+    ),
+  );
+
+/**
+ * True for a reference entry: not a `@string` definition, nor a `@preamble`,
+ * whose body is LaTeX code.
+ */
+const isEntry = (kind: string): boolean => kind !== "string" && kind !== "preamble";
 
 /** Adds a `@string` block's definitions to the macro table, each evaluated against those before it. */
-function defineMacros(body: string, macros: Macros): void {
-  const scanned = Parser.parsePeek(stringBody, body);
+function defineMacros(block: BibtexBlock, macros: Macros): void {
+  const scanned = Parser.parsePeek(stringBody, bodyOf(block));
   if (Result.isFailure(scanned)) return;
   MutableHashMap.forEach(scanned.success[1], (value, name) => {
-    MutableHashMap.set(macros.table, name, evaluateValue(value, macros));
+    const text = evaluateValue(value, macros);
+    const replaced = MutableHashMap.get(macros.table, name);
+    macros.length += text.length - Option.getOrElse(replaced, () => "").length;
+    MutableHashMap.set(macros.table, name, text);
   });
 }
 
 /** Reads one entry block: its citation key and its macro-expanded fields. */
-function readEntry(block: RawBlock, macros: Macros): BibtexEntry {
+function readEntry(block: BibtexBlock, macros: Macros): BibtexEntry {
+  const { kind, offset } = block;
   // Fails only on a body with no `,` after the citation key: no fields.
-  const scanned = Parser.parsePeek(entryBody, block.body);
+  const scanned = Parser.parsePeek(entryBody, bodyOf(block));
   if (Result.isFailure(scanned)) {
-    return {
-      kind: block.kind,
-      key: block.body.trim(),
-      offset: block.offset,
-      fields: HashMap.empty(),
-      inherited: HashSet.empty(),
-    };
+    const key = bodyOf(block).trim();
+    return { kind, key, offset, fields: HashMap.empty(), inherited: HashSet.empty() };
   }
   const [key, raw] = scanned.success[1];
   const fields = HashMap.fromIterable(
@@ -406,20 +392,36 @@ function readEntry(block: RawBlock, macros: Macros): BibtexEntry {
       ([name, value]) => [name, evaluateValue(value, macros)] as const,
     ),
   );
-  return {
-    kind: block.kind,
-    key: key.trim(),
-    offset: block.offset,
-    fields,
-    inherited: HashSet.empty(),
-  };
+  return { kind, key: key.trim(), offset, fields, inherited: HashSet.empty() };
+}
+
+/**
+ * The macros a document starts with (the month names), under an expansion budget.
+ *
+ * @since 0.4.1
+ */
+export const initialMacros = (budget: Budget): Macros => ({
+  table: MutableHashMap.fromIterable(MONTH_MACROS),
+  budget,
+  length: 0,
+});
+
+/**
+ * Reads a block against the macros defined before it: the reference entry, or
+ * `None` for a `@string` (whose definitions join `macros`) and a `@preamble`.
+ *
+ * @since 0.4.1
+ */
+export function readBlock(block: BibtexBlock, macros: Macros): Option.Option<BibtexEntry> {
+  if (block.kind === "string") defineMacros(block, macros);
+  return isEntry(block.kind) ? Option.some(readEntry(block, macros)) : Option.none();
 }
 
 /**
  * Scans a BibTeX document into its first `maxEntries` reference entries, in
  * order, with every field value macro-expanded against the `@string`
- * definitions above it. `@comment` and `@preamble` bodies are scanned as
- * text; `@string` blocks define macros and yield no entry. The macro
+ * definitions above it. A `@comment` body is scanned for entries, a
+ * `@preamble` is skipped; `@string` blocks define macros and yield no entry. The macro
  * expansion budget is the larger of 8,000,000 characters and `maxInput`,
  * unless the caller passes a `budget` it shares across documents.
  *
@@ -431,16 +433,12 @@ export function scanBibtex(
   maxInput: number,
   budget: Budget = { remaining: Math.max(MIN_MACRO_EXPANSION, maxInput) },
 ): BibtexScan {
-  const macros: Macros = {
-    table: MutableHashMap.fromIterable(MONTH_MACROS),
-    budget,
-  };
+  const macros = initialMacros(budget);
   const entries: BibtexEntry[] = [];
   // One entry past the cap tells a truncated document.
-  const truncated = Arr.some(scanBlocks(content, maxEntries + 1), (block) => {
-    if (block.kind === "string") defineMacros(block.body, macros);
-    else if (entries.length < maxEntries) entries.push(readEntry(block, macros));
-    else return true;
+  const truncated = Iterable.some(blocksOf(content), (block) => {
+    if (isEntry(block.kind) && entries.length >= maxEntries) return true;
+    Option.map(readBlock(block, macros), (entry) => entries.push(entry));
     return false;
   });
   return { entries, truncated };
