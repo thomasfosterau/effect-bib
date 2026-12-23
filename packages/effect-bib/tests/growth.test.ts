@@ -7,8 +7,15 @@ import { it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
+import * as Result from "effect/Result";
 import { describe, expect } from "vite-plus/test";
-import { parseCsv, parseKindleClippings, parseMedline, parseReadwiseCsv } from "../src/index.ts";
+import {
+  CitationSyntax,
+  parseCsv,
+  parseKindleClippings,
+  parseMedline,
+  parseReadwiseCsv,
+} from "../src/index.ts";
 
 const SIZE = 8000;
 
@@ -28,6 +35,9 @@ const fastest = (read: () => readonly object[]) =>
     (times) => Math.min(...times),
   );
 
+const pandoc = (text: string) => Result.getOrElse(CitationSyntax.pandoc(text), () => []);
+const latex = (text: string) => Result.getOrElse(CitationSyntax.latex(text), () => []);
+
 const CASES: ReadonlyArray<readonly [string, (run: string) => readonly object[], string]> = [
   ["CSV authors", (run) => parseCsv(`Title,Author\n"A","Doe,${run}`), " "],
   ["a MEDLINE article id", (run) => parseMedline(`LID - 10.1/x [${run}x`), " "],
@@ -35,6 +45,16 @@ const CASES: ReadonlyArray<readonly [string, (run: string) => readonly object[],
   ["Readwise authors", (run) => parseReadwiseCsv(`Highlight,Book Author\nx,"${run}x"`), " "],
   ["Kindle authors", (run) => parseKindleClippings(`T (a${run}b)\n- Your Highlight\n\nx`), " "],
   ["a Kindle title", (run) => parseKindleClippings(`T${run}x\n- Your Highlight\n\nx`), " "],
+  ...Arr.map(
+    ["[", "]", "{", "[@a ", "[@a;", "@{a", "@a{", "@a [", "a;", "[{", "@a[p. 3, ", "--"],
+    (fill) => [`Pandoc ${fill}`, pandoc, fill] as const,
+  ),
+  ...Arr.map(
+    ["\\cite[a]", "\\cite[", "\\cite{a}", "\\cite ", "{", "%"],
+    (fill) => [`LaTeX ${fill}`, latex, fill] as const,
+  ),
+  ["Pandoc closed brackets", (run) => pandoc(`${run}${run.replaceAll("[", "]")}`), "["],
+  ["a locator", (run) => pandoc(`[@a, p. ${run}]`), "3, "],
   ["a Kindle date", (run) => parseKindleClippings(`T (a)\n- Your Highlight ${run}\n\nx`), "a"],
 ];
 

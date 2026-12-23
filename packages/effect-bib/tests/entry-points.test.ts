@@ -330,9 +330,10 @@ describe("package exports map", () => {
     ),
   )(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-  it("points the workspace entries at the five source barrels", () => {
+  it("points the workspace entries at the source of each entry", () => {
     expect(manifest.exports).toEqual({
       ".": "./src/index.ts",
+      "./CitationSyntax": "./src/CitationSyntax.ts",
       "./record": "./src/record/index.ts",
       "./sources": "./src/sources/index.ts",
       "./xml": "./src/xml/index.ts",
@@ -340,9 +341,13 @@ describe("package exports map", () => {
     });
   });
 
-  it("publishes the same five subpaths from dist/", () => {
+  it("publishes the same subpaths from dist/", () => {
     expect(manifest.publishConfig.exports).toEqual({
       ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
+      "./CitationSyntax": {
+        types: "./dist/CitationSyntax.d.ts",
+        default: "./dist/CitationSyntax.js",
+      },
       "./record": { types: "./dist/record/index.d.ts", default: "./dist/record/index.js" },
       "./sources": { types: "./dist/sources/index.d.ts", default: "./dist/sources/index.js" },
       "./xml": { types: "./dist/xml/index.d.ts", default: "./dist/xml/index.js" },
