@@ -16,6 +16,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type * as Types from "effect/Types";
 import { decodeIsbn, decodeIssn } from "../identifiers.ts";
+import { LINE_BREAK } from "../lines.ts";
 import {
   type BiblioRecord,
   type CslDate,
@@ -40,6 +41,12 @@ import {
 } from "./shared.ts";
 import { type TaggedRecord, addTagged, taggedFirst, taggedValues } from "./tagged.ts";
 
+/** Any one line break, kept by the split as its own element. */
+const BREAK = new RegExp(`(${LINE_BREAK})`);
+
+/** An RIS tag line: a two-character tag, two spaces, a dash and the value; a file's byte order mark may come first. */
+const RIS_LINE = /^\uFEFF?([A-Z][A-Z0-9])\s{2}-\s?([^\r\n]*)$/;
+
 /**
  * Splits an RIS document into per-record tag multimaps. An RIS record runs
  * from a `TY  - <type>` line to its `ER  - ` terminator; each line is a
@@ -58,12 +65,12 @@ function splitRisRecords(content: string, maxRecords: number): RisRecord[] {
     return records.length <= maxRecords;
   };
   const initial: RisScan = { current: Option.none(), done: false, offset: 0 };
-  const lines = content.split(/(\r?\n)/);
+  const lines = content.split(BREAK);
   const trailing = Arr.reduce(lines, initial, (state, line, index): RisScan => {
     const next = state.offset + line.length;
     // The split keeps each line break as its own element, at the odd indices.
     if (state.done || index % 2 === 1) return { ...state, offset: next };
-    const match = /^([A-Z][A-Z0-9])\s{2}-\s?(.*)$/.exec(line);
+    const match = RIS_LINE.exec(line);
     if (match === null) return { ...state, offset: next };
     const tag = match[1] ?? "";
     const value = (match[2] ?? "").trim();

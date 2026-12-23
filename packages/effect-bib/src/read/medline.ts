@@ -23,15 +23,17 @@ import {
 import { type TaggedRecord, parseTagged, tagLineOf, taggedFirst, taggedValues } from "./tagged.ts";
 
 /** A MEDLINE tag line: a tag of up to four characters, padded, then `- ` (`TI  - …`, `PMID- …`). */
-const medlineTag = tagLineOf(/^([A-Z][A-Z0-9]{0,3}) *- ?(.*)$/);
+const medlineTag = tagLineOf(/^\uFEFF?([A-Z][A-Z0-9]{0,3}) *- ?(.*)$/);
 
 /** A MEDLINE `AID` / `LID` value of one kind (`10.1000/x [doi]`), without its bracket. */
 const medlineArticleId = (record: TaggedRecord, kind: string): Option.Option<string> =>
   Arr.findFirst(
     [...taggedValues(record, "LID"), ...taggedValues(record, "AID")],
     (value): Option.Option<string> => {
-      const match = /^(.*?)\s*\[([a-z]+)\]$/.exec(value.trim());
-      return match !== null && match[2] === kind ? Option.some(match[1] ?? "") : Option.none();
+      const match = /^(.*)\[([a-z]+)\]$/.exec(value.trim());
+      return match !== null && match[2] === kind
+        ? Option.some((match[1] ?? "").trimEnd())
+        : Option.none();
     },
   );
 
@@ -49,9 +51,9 @@ function medlineType(record: TaggedRecord): CslItemType {
  * (`Doe JA`, `van der Berg A`). Anything else is read as a display name.
  */
 function medlineShortName(value: string): Option.Option<CslName> {
-  return Option.match(Str.match(/^(.+?)\s+([A-Z]{1,4})$/)(value.trim()), {
+  return Option.match(Str.match(/^(.+)\s([A-Z]{1,4})$/)(value.trim()), {
     onNone: () => parsePersonName(value),
-    onSome: (match) => readCslName({ family: match[1] ?? "", given: match[2] ?? "" }),
+    onSome: (match) => readCslName({ family: (match[1] ?? "").trimEnd(), given: match[2] ?? "" }),
   });
 }
 

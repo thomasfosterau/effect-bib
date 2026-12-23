@@ -17,7 +17,7 @@ export * from "./embedded.ts";
 export * from "./highlights.ts";
 export * from "./identifiers.ts";
 // Named, not `export *`: `parse.ts` also exports the streaming front end's
-// internal `parseBibtexDocument`, which is not part of the package's API.
+// internal `bibtexOutcomes`, which is not part of the package's API.
 export {
   ImportFormat,
   MAX_INPUT_LENGTH,

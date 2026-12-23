@@ -9,11 +9,10 @@
  */
 
 import * as Arr from "effect/Array";
-import * as Option from "effect/Option";
-import type { BibtexBudgets } from "../bibtex/budget.ts";
+import type { Budget } from "../bibtex/budget.ts";
 import { mapBibtexEntries } from "../bibtex/fields.ts";
 import { resolveInheritance } from "../bibtex/inherit.ts";
-import { scanBibtex } from "../bibtex/scan.ts";
+import { type BibtexEntry, scanBibtex } from "../bibtex/scan.ts";
 import {
   at,
   endOutcomes,
@@ -105,58 +104,34 @@ import {
  * @since 0.1.0
  */
 export function parseBibtex(content: string, options: ParseOptions = {}): ParseOutcome[] {
-  return withinInputCap(content, settings(options), (input, config) =>
-    bibtexOutcomes(input, config, Option.none()),
-  );
-}
-
-/** The outcomes of a BibTeX document within the cap, spending `budgets` when given, else fresh ones. */
-function bibtexOutcomes(
-  input: string,
-  config: Settings,
-  budgets: Option.Option<BibtexBudgets>,
-): ParseOutcome[] {
-  const scan = Option.match(budgets, {
-    onNone: () => scanBibtex(input, config.maxRecords, config.maxInputLength),
-    onSome: ({ macros }) => scanBibtex(input, config.maxRecords, config.maxInputLength, macros),
+  return withinInputCap(content, settings(options), (input, config) => {
+    const scan = scanBibtex(input, config.maxRecords, config.maxInputLength);
+    const position = locator(input);
+    const entries = resolveInheritance(scan.entries);
+    const outcomes = Arr.zipWith(entries, bibtexOutcomes(entries, config), (entry, outcome) =>
+      at(outcome, position(entry.offset)),
+    );
+    return endOutcomes(outcomes, scan.truncated);
   });
-  const entries = resolveInheritance(scan.entries);
-  const position = locator(input);
-  const mapped = Option.match(budgets, {
-    onNone: () => mapBibtexEntries(entries, config),
-    onSome: ({ decoded }) => mapBibtexEntries(entries, config, decoded),
-  });
-  const outcomes = Arr.map(
-    Arr.zip(entries, mapped),
-    ([entry, { fields, additions }]): ParseOutcome => {
-      const outcome = toOutcome(fields, "bibtex", config);
-      return at(
-        outcome.outcome === "parsed"
-          ? { outcome: "parsed", record: { ...outcome.record, ...additions } }
-          : outcome,
-        position(entry.offset),
-      );
-    },
-  );
-  return endOutcomes(outcomes, scan.truncated);
 }
 
 /**
- * `parseBibtex` for one document of a streamed parse: the same reading,
- * spending the stream's shared macro-expansion and decoding budgets rather
- * than fresh ones, so a stream of many small documents cannot claim a full
- * budget for each. Internal to the streaming front end: not exported from
- * the package.
+ * The outcomes, without positions, of entries whose inheritance is resolved, decoding within
+ * `decoded` when given, else a fresh budget. Internal to the streaming front
+ * end, which shares one budget across its batches: not exported from the
+ * package.
  *
  * @category internal
- * @since 0.1.0
+ * @since 0.4.1
  */
-export function parseBibtexDocument(
-  content: string,
-  options: ParseOptions,
-  budgets: BibtexBudgets,
-): ParseOutcome[] {
-  return withinInputCap(content, settings(options), (input, config) =>
-    bibtexOutcomes(input, config, Option.some(budgets)),
-  );
-}
+export const bibtexOutcomes = (
+  entries: readonly BibtexEntry[],
+  config: Settings,
+  decoded?: Budget,
+): ParseOutcome[] =>
+  Arr.map(mapBibtexEntries(entries, config, decoded), ({ fields, additions }) => {
+    const outcome = toOutcome(fields, "bibtex", config);
+    return outcome.outcome === "parsed"
+      ? { outcome: "parsed", record: { ...outcome.record, ...additions } }
+      : outcome;
+  });

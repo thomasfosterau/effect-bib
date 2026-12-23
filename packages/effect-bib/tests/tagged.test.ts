@@ -257,3 +257,14 @@ describe("parseBibliographicFile and the stream", () => {
     }),
   );
 });
+
+describe("a byte order mark", () => {
+  it.each([
+    ["ris", "TY  - BOOK\nTI  - T\nER  - ", "book"],
+    ["medline", "TA  - J\nTI  - T", "article-journal"],
+    ["refer", "%0 Book\n%T T", "book"],
+  ] as const)("does not hide the first tag of a %s file", (format, text, type) => {
+    const [outcome] = parseBibliographicFile(`\uFEFF${text}`, format, { mode: "lenient" });
+    expect(outcome).toMatchObject({ outcome: "parsed", record: { type, title: "T" } });
+  });
+});

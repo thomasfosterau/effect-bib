@@ -247,6 +247,37 @@ describe("parseBibliographicStream", () => {
       }),
   );
 
+  // Malformed files whose stream once lost a record or a field.
+  it.effect.each([
+    ["ris", "TY  - BOOK\rTI  - A\rER  - \rAB  - after the record\rTY  - BOOK\rTI  - B", 2],
+    ["ris", "\uFEFFTY  - BOOK\nTI  - A\n\uFEFFTY  - BOOK\nTI  - B", 2],
+    ["refer", "\rJ\n%T T", 1],
+    ["medline", "PMID- 1\n\rPMID- 2\r\rPMID- 3", 3],
+    ["csv", '\nTitle\n \n"', 2],
+    ["bibtex", "% me@example.org (a note)\n@book{a, title = {A \\{ B}}\n@book{b}", 2],
+    ["bibtex", "@comment{@book{a, title = {A}}}@book{b}", 2],
+    [
+      "bibtex",
+      "@string{x = {X}, y = {Y}}@book{a, title = y}@string{y = {Z}}@book{b, title = y}",
+      2,
+    ],
+    ["bibtex", "@book{c, crossref = {p}}@book{p, crossref = {g}}@book{g, title = {G}}", 3],
+    ["bibtex", "@book{a}@book{unbalanced, title = {@book{b}", 1],
+  ] as const)("reads malformed %s as the whole-file parse does: %j", ([format, text, count]) =>
+    Effect.gen(function* () {
+      const whole = parseBibliographicFile(text, format, { mode: "lenient" });
+      expect(whole).toHaveLength(count);
+      const results = yield* Effect.forEach(
+        [1, 3, text.length],
+        (size) => streamed(text, size, format, { mode: "lenient" }),
+        { concurrency: 1 },
+      );
+      Arr.forEach(results, (result) => {
+        expect(byPosition(result)).toEqual(whole);
+      });
+    }),
+  );
+
   it.effect("ends with one truncated outcome at the record cap", () =>
     Effect.gen(function* () {
       expect(
@@ -424,12 +455,9 @@ describe("parseBibliographicStream's bounds", () => {
         );
         expect(streamedOutcomes).toHaveLength(200);
         // Each title expands 50 000 characters: the budget runs out part-way,
-        // in the stream as in the whole file, rather than once per chunk. The
-        // stream spends at least as much as the whole file (each batch re-reads
-        // the macro definitions it uses), never a fresh budget per batch.
+        // in the stream as in the whole file, rather than once per chunk.
         expect(titled(whole)).toBeLessThan(200);
-        expect(titled(streamedOutcomes)).toBeGreaterThan(0);
-        expect(titled(streamedOutcomes)).toBeLessThanOrEqual(titled(whole));
+        expect(titled(streamedOutcomes)).toBe(titled(whole));
       }),
   );
 
