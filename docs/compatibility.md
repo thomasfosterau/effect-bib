@@ -7,6 +7,7 @@ Wire compatibility, the entry-point split, the `Option` contract and what the pa
 | Subpath | Imports | Contents |
 | --- | --- | --- |
 | `.` | `effect`, `@thomasfosterau/effect-parse` | `BiblioRecord` and the CSL-JSON interop, the identifier brands and decoders, the file parsers and writers, dedup scoring, the render engine and the built-in styles |
+| `./CitationSyntax` | `effect`, `@thomasfosterau/effect-parse` | The Pandoc and LaTeX citation readers alone, also exported from `.` as `CitationSyntax` |
 | `./record` | `effect` only | The record model alone: `BiblioRecord` and its CSL schemas, provenance, the identifier brands and decoders, `toCslJson` / `fromCslJson` and the name, date and sanitising helpers (the root's own bindings) |
 | `./sources` | `effect/http` | The `BiblioLookup` service and its layers, the per-source lookup functions and response schemas, the typed error channel |
 | `./xml` | `effect/encoding/Xml` | The EndNote XML and MODS parsers and `detectXmlFormat` |

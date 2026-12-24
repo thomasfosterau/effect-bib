@@ -49,3 +49,23 @@ assert.strictEqual(
   "Ray O. Can loneliness be lethal? Nature. 2004;431:231-232.",
 );
 ```
+
+## Reading citations from text
+
+**`CitationSyntax.pandoc(text)`** and **`CitationSyntax.latex(text)`** find the citations in a document's source and return them in order as `Result<ReadonlyArray<CitationOccurrence>, CitationSyntaxError>`. Each `CitationOccurrence` is a `cluster` for `renderCitations` and the `span` to replace with the rendered text.
+
+```ts
+const text = "Frogs sing [see @doe99, pp. 33-35 and *passim*; @smith04].";
+const [found] = Result.getOrThrow(CitationSyntax.pandoc(text));
+assert.deepStrictEqual(found?.cluster, {
+  cites: [
+    { id: "doe99", prefix: "see", label: "page", locator: "33-35", suffix: "and *passim*" },
+    { id: "smith04" },
+  ],
+});
+```
+
+- **Locators.** A term and its number (`chap. 3`, `§§ 1.2`), or a number alone (a page), becomes `label` and `locator`. The terms are English, short or long. Anything else is the `suffix`. In Pandoc, `{…}` after the key marks a locator outright, and `{}` rules one out.
+- **LaTeX commands.** `\cite`, `\parencite`, `\autocite`, `\footcite`, `\textcite`, `\citep` and `\citet`. `\textcite` and `\citet` give `author-in-text`, and a starred BibLaTeX command `suppress-author`. `\cites`, `\citeauthor` and the like are not read.
+- **Failures.** A text over `MAX_INPUT_LENGTH` is `too-large`. A LaTeX citation command with a missing key or an unclosed argument is `malformed`, with its `offset`. In Pandoc, broken syntax is text.
+- **Code.** Neither reader knows Markdown code or LaTeX verbatim text, so leave those out first.

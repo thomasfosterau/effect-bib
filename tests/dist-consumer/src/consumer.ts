@@ -19,6 +19,8 @@ import {
   CitePosition,
   type EmbeddedMetadata,
   bestConfidentMatch,
+  type CitationCluster,
+  CitationSyntax,
   type CslItemType,
   type CslName,
   type CslDate,
@@ -55,6 +57,7 @@ import {
   toCslJson,
   vancouverStyle,
 } from "@thomasfosterau/effect-bib";
+import { pandoc as pandocCitations } from "@thomasfosterau/effect-bib/CitationSyntax";
 import {
   BiblioLookup,
   biblioLookupClientLayer,
@@ -291,4 +294,12 @@ export type Checks = [
   /** _cffParsersYieldOutcomes */ Assert<Equals<typeof cff, ParseOutcome[]>>,
   /** _cffDispatcherYieldsOutcomes */ Assert<Equals<typeof cffDispatch, ParseOutcome[]>>,
   /** _recoveredNeverFails */ Assert<Equals<Effect.Error<typeof recovered>, never>>,
+];
+
+// ── Citation syntax: the namespace and the subpath are one module ──────
+export const citations = pandocCitations("[@doe99]");
+export type CitationSyntaxTypes = [
+  Assert<Equals<typeof CitationSyntax.pandoc, typeof pandocCitations>>,
+  Assert<Equals<CitationSyntax.CitationOccurrence["cluster"], CitationCluster>>,
+  Assert<Equals<CitationSyntax.CitationSyntaxError["reason"], "too-large" | "malformed">>,
 ];

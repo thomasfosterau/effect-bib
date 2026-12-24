@@ -11,6 +11,7 @@
  * @since 0.1.0
  */
 
+export * as CitationSyntax from "./CitationSyntax.ts";
 export * from "./dedup-match.ts";
 export * from "./detect.ts";
 export * from "./embedded.ts";
