@@ -1,9 +1,9 @@
 /**
  * OpenAlex source client, emitting the CSL-aligned {@link BiblioRecord}.
- * Two capabilities:
- * a works lookup by DOI ({@link lookupOpenAlexByDoi}), and a title search
- * returning ranked candidates ({@link searchOpenAlexByTitle}), which backs
- * `BiblioLookup.byTitle`.
+ * It has a works lookup by DOI ({@link lookupOpenAlexByDoi}) and a title
+ * search returning ranked candidates: the first ten
+ * ({@link searchOpenAlexByTitle}, behind `BiblioLookup.byTitle`) or all of
+ * them ({@link streamOpenAlexByTitle}, behind `BiblioLookup.byTitleStream`).
  *
  * **Keys and budgets.** OpenAlex limits callers by API key: a free one
  * raises the request rate and the daily budget, and cursor paging needs one.
@@ -28,6 +28,7 @@ import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
 import { decodeDoi, decodeOrcid, type Doi } from "../identifiers.ts";
 import {
@@ -40,13 +41,16 @@ import {
   sanitiseText,
 } from "../record.ts";
 import { type LookupContact } from "./contact.ts";
-import { OPENALEX_BASE } from "./endpoints.ts";
+import { OPENALEX_BASE, OPENALEX_FIELDS } from "./endpoints.ts";
 import { LookupFailed } from "./errors.ts";
 import { jsonGet } from "./http.ts";
 import { optionalSlots } from "./slots.ts";
 
 /** How many search results {@link searchOpenAlexByTitle} returns at most. */
 const MAX_SEARCH_RESULTS = 10;
+
+/** The works in one page of {@link streamOpenAlexByTitle}, the most OpenAlex supports. */
+const STREAM_PAGE_SIZE = 100;
 
 /** Upper bound on a caller-supplied search query, defensively clamped before it reaches the URL. */
 const MAX_QUERY_LENGTH = 500;
@@ -84,6 +88,7 @@ export type OpenAlexWork = typeof OpenAlexWork.Type;
  */
 export const OpenAlexSearchResponse = Schema.Struct({
   results: Schema.optional(Schema.Array(Schema.Unknown)),
+  meta: Schema.optional(Schema.Unknown),
 });
 /**
  * @since 0.1.0
@@ -290,6 +295,12 @@ export const lookupOpenAlexByDoi: (
   },
 );
 
+/** The records of a search response; a malformed or untitled result is dropped. */
+const searchRecords = ({ results = [] }: OpenAlexSearchResponse): readonly BiblioRecord[] =>
+  Arr.getSomes(
+    Arr.map(results, (work) => Option.flatMap(decodeOpenAlexWork(work), normaliseOpenAlexRecord)),
+  );
+
 /**
  * Searches OpenAlex works by title, returning up to {@link MAX_SEARCH_RESULTS}
  * ranked candidates as CSL {@link BiblioRecord}s (OpenAlex's `search`
@@ -317,11 +328,47 @@ export const searchOpenAlexByTitle: (
     const response = yield* get(`/works?${params.toString()}`, OpenAlexSearchResponse);
     if (Option.isNone(response)) return [];
 
-    return Arr.filterMap(response.value.results ?? [], (raw): Result.Result<BiblioRecord, void> => {
-      const decoded = decodeOpenAlexWork(raw);
-      if (Option.isNone(decoded)) return Result.failVoid;
-      const record = normaliseOpenAlexRecord(decoded.value);
-      return Option.isNone(record) ? Result.failVoid : Result.succeed(record.value);
-    });
+    return searchRecords(response.value);
   },
 );
+
+const decodeSearchMeta = Schema.decodeUnknownOption(
+  Schema.Struct({ next_cursor: Schema.NonEmptyString }),
+);
+
+/** Where the next page starts; none after the last, which has no results or no cursor. */
+const nextCursor = ({ results = [], meta }: OpenAlexSearchResponse): Option.Option<string> =>
+  Arr.isReadonlyArrayNonEmpty(results)
+    ? Option.map(decodeSearchMeta(meta), ({ next_cursor }) => next_cursor)
+    : Option.none();
+
+/**
+ * Every OpenAlex work a title search finds, as {@link searchOpenAlexByTitle}
+ * reads them, in the order OpenAlex ranks them. Each page of 100 is one
+ * request, made when the stream reaches it. OpenAlex allows only the first
+ * page without an API key: a longer search then fails with a `Status` 401
+ * after 100 works.
+ *
+ * @since 0.6.0
+ */
+export const streamOpenAlexByTitle = (
+  client: HttpClient.HttpClient,
+  query: string,
+  contact: LookupContact,
+): Stream.Stream<BiblioRecord, LookupFailed> => {
+  const get = jsonGet(client, OPENALEX_BASE, "openalex");
+  return Stream.paginate("*", (cursor) => {
+    const params = new URLSearchParams({
+      search: query.slice(0, MAX_QUERY_LENGTH),
+      per_page: String(STREAM_PAGE_SIZE),
+      select: OPENALEX_FIELDS,
+      cursor,
+      mailto: contact.email,
+    });
+    return Effect.map(get(`/works?${params.toString()}`, OpenAlexSearchResponse, "list"), (page) =>
+      Option.isNone(page)
+        ? ([[], Option.none<string>()] as const)
+        : ([searchRecords(page.value), nextCursor(page.value)] as const),
+    );
+  });
+};

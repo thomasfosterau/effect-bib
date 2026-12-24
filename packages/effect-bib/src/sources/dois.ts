@@ -19,7 +19,7 @@ import { type BiblioRecord } from "../record.ts";
 import { type Found, recordResolver, type RecordResolver } from "./batching.ts";
 import { type LookupContact } from "./contact.ts";
 import { CrossrefResponse, lookupCrossrefByDoi, normaliseCrossrefRecord } from "./crossref.ts";
-import { CROSSREF_BASE, OPENALEX_BASE } from "./endpoints.ts";
+import { CROSSREF_BASE, OPENALEX_BASE, OPENALEX_FIELDS } from "./endpoints.ts";
 import { type LookupFailed } from "./errors.ts";
 import { jsonGet } from "./http.ts";
 import {
@@ -64,10 +64,6 @@ const byOwnDoi = (records: readonly BiblioRecord[]): Found<Doi> =>
   );
 
 const decodeOpenAlexWork = Schema.decodeUnknownOption(OpenAlexWork);
-
-/** The OpenAlex work fields the normaliser reads; the rest of a work is long. */
-const OPENALEX_FIELDS =
-  "doi,title,display_name,type,publication_year,primary_location,biblio,authorships";
 
 /**
  * Resolves DOIs against OpenAlex. A DOI it does not return is not found.
