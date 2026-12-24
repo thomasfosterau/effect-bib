@@ -1,5 +1,32 @@
 # @thomasfosterau/effect-bib
 
+## 0.6.0
+
+### Minor Changes
+
+- [#301](https://github.com/thomasfosterau/effect-bib/pull/301) [`a76a875`](https://github.com/thomasfosterau/effect-bib/commit/a76a87587b000e5dc50aa2e710f00ce50d524db2) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Look many DOIs up at once, use an OpenAlex API key, and keep to Crossref's and OpenAlex's published limits.
+
+  - **`BiblioLookup.byDois(dois)`** asks OpenAlex for 100 DOIs in each request and returns a `HashMap` of the records found. An implementation of `BiblioLookup` of your own, such as a test stub, needs the new method.
+  - **`credentials: { openAlexApiKey }`** on `biblioLookupLayer` and `biblioLookupClientLayer` takes a `Redacted` key and sends it to OpenAlex alone.
+  - **Crossref and OpenAlex are now limited by default**, to the rates they publish for callers with or without an email address or a key, and Crossref's rate limit headers can slow a rate down. Name a source in `limits` to replace its default; `{}` lifts it.
+  - **Concurrent `byDoiRecord` lookups share requests** to Crossref, and give the same records as before.
+
+- [#303](https://github.com/thomasfosterau/effect-bib/pull/303) [`4cb34f5`](https://github.com/thomasfosterau/effect-bib/commit/4cb34f591397c4e4af2d2e204ecb54e3895897db) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `BiblioLookup.byTitleStream(query)` streams every candidate a title search finds, asking OpenAlex for a page of 100 only when the stream reaches it. Past the first page it needs `credentials.openAlexApiKey`. `streamOpenAlexByTitle` is the same search over a client of your own. An implementation of `BiblioLookup` of your own needs the new method.
+
+- [#302](https://github.com/thomasfosterau/effect-bib/pull/302) [`050df7e`](https://github.com/thomasfosterau/effect-bib/commit/050df7e91af6d806e7e5e4609e6b73ed4f324370) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Look up by PMID, arXiv id, or whatever identifier you have.
+
+  - **`BiblioLookup.byPmid`** reads an article from PubMed, up to 200 lookups to a request, with the fields `parseMedline` gives.
+  - **`BiblioLookup.byArxiv`** resolves an arXiv id through the DOI arXiv registers for it.
+  - **`BiblioLookup.byIdentifier`** takes a DOI, arXiv id, PMID, PMCID, ISBN or web address and looks it up in the right place. An implementation of `BiblioLookup` of your own needs these three methods.
+  - **`credentials.ncbiApiKey`** raises PubMed's default limit from 3 requests a second to 10.
+  - `LookupSource` gains `"pubmed"`, and `InvalidIdentifier.kind` gains `"arxiv"`, `"pmid"` and `"unknown"`.
+
+- [#299](https://github.com/thomasfosterau/effect-bib/pull/299) [`d7d6c4b`](https://github.com/thomasfosterau/effect-bib/commit/d7d6c4b930f89ff05c166a9ae929b3ba9f0ae063) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - The `./yaml` entry point now reads and writes Hayagriva, the YAML bibliography format of Typst.
+
+  - **`parseHayagriva(content, options?)`** reads each entry into a record. Its parents become the container, series, event and original-publication variables, and decide its type.
+  - **`toHayagriva(records)`** writes a file Typst's `#bibliography` reads, leaving out any value that would make Typst reject the file.
+  - **`detectYamlFormat`** and **`parseBibliographicYaml`** know the new `"hayagriva"` format, and records carry the new `provenance.source` value `"hayagriva"`.
+
 ## 0.5.0
 
 ### Minor Changes
