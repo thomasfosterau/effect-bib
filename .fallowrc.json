@@ -3,8 +3,8 @@
   "supportEntry": ["alchemy.run.ts"],
   "entry": [
     "packages/effect-bib/src/index.ts",
-    "packages/effect-bib/src/sources/index.ts",
-    "packages/effect-bib/src/xml/index.ts",
+    "packages/effect-bib/src/[A-Z]*.ts",
+    "packages/effect-bib/src/{record,sources,xml,yaml}/index.ts",
     "packages/*/tests/**/*.test.ts",
     "packages/*/tests/**/*.types.ts",
     "tests/dist-consumer/src/*.ts",

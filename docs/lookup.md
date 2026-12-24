@@ -1,6 +1,6 @@
 # Lookup and embedded metadata
 
-The `BiblioLookup` service and the per-source functions from `@thomasfosterau/effect-bib/sources`, and `readEmbeddedMetadata` from the root entry.
+The `BiblioLookup` service and the per-source functions from `@thomasfosterau/effect-bib/Sources`, and `readEmbeddedMetadata` from `@thomasfosterau/effect-bib/Embedded`.
 
 Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and executes (`vp run -r docgen`); variables an example defines earlier (`record`, `outcomes`, `article`, …) are elided here. Per-export detail (signatures, defaults, bounds) is in the doc comments, which show on hover and ship in the package `.d.ts`.
 
@@ -22,7 +22,7 @@ OpenAlex allows [only the first page without an API key](https://help.openalex.o
 
 ## Any identifier
 
-**`byIdentifier(value)`** looks up whichever of these the value is, by the same decoders as the root entry, and fails with `InvalidIdentifier { kind: "unknown" }` before any request when it is none of them:
+**`byIdentifier(value)`** looks up whichever of these the value is, by the decoders in `Identifiers`, and fails with `InvalidIdentifier { kind: "unknown" }` before any request when it is none of them:
 
 | Value | Looked up by |
 | --- | --- |
@@ -52,7 +52,7 @@ A DOI containing `,` or `|`, which a filter cannot hold, always has a request of
 - **Bounds:** ten seconds for the whole exchange, redirects and body included; a body of at most `MAX_INPUT_LENGTH` bytes, read as a stream and stopped at the cap; a `text/html` or `application/xhtml+xml` content type. Anything else is a `LookupFailed { source: "web" }`.
 - **Identity:** `byUrl` sends `User-Agent: <product>` only, never the contact email, since the host is arbitrary.
 - **Host names are checked as written unless you pass a resolver.** `options.resolveAddresses` (`(hostname) => Effect<readonly string[]>`) is called for each hop's host; any refused address or no address refuses the hop. The resolver cannot fail: answer a failed lookup with no addresses, which refuses the hop. A Worker cannot resolve DNS, so without the hook a public-looking name that resolves to a private address **is fetched**: the policy is fail-open for host names. On Node, pass a resolver such as `(host) => Effect.tryPromise(() => dns.promises.lookup(host, { all: true })).pipe(Effect.map((all) => all.map((a) => a.address)), Effect.orElseSucceed(() => []))`.
-- **DNS rebinding is the transport's to close.** The resolver is a best-effort pre-check: the connection resolves the name again, so a host can answer the check with a public address and the connection with a private one. The library does not pin the connection, so `./sources` stays Worker-safe. A Node caller who needs the guarantee supplies, through `biblioLookupClientLayer`, an `HttpClient` whose dispatcher checks the address it actually connects to, for example an undici `Agent` with a guarded `connect.lookup`:
+- **DNS rebinding is the transport's to close.** The resolver is a best-effort pre-check: the connection resolves the name again, so a host can answer the check with a public address and the connection with a private one. The library does not pin the connection, so `./Sources` stays Worker-safe. A Node caller who needs the guarantee supplies, through `biblioLookupClientLayer`, an `HttpClient` whose dispatcher checks the address it actually connects to, for example an undici `Agent` with a guarded `connect.lookup`:
 
   ```ts skip-type-checking
   import { lookup } from "node:dns";

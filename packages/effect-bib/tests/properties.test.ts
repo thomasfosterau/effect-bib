@@ -4,7 +4,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { describe } from "vite-plus/test";
 import {
-  BiblioRecord as BiblioRecordSchema,
   decodeArxiv,
   decodeDoi,
   decodeIsbn,
@@ -12,10 +11,13 @@ import {
   decodeOrcid,
   decodePmcid,
   decodePmid,
+} from "@thomasfosterau/effect-bib/Identifiers";
+import { parseBibtex } from "@thomasfosterau/effect-bib/Parse";
+import {
+  BiblioRecord as BiblioRecordSchema,
   fromCslJson,
-  parseBibtex,
   toCslJson,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Record";
 
 const decoders = [
   decodeIsbn,

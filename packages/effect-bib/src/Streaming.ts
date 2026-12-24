@@ -7,7 +7,7 @@
  * has to be in memory.
  *
  * @copyright Thomas Foster
- * @module effect-bib/streaming
+ * @module effect-bib/Streaming
  * @since 0.1.0
  */
 
@@ -37,18 +37,17 @@ import { limitOr } from "./limits.ts";
 import { LINE_BREAK } from "./lines.ts";
 import {
   at,
-  type ImportFormat,
   MAX_INPUT_LENGTH,
   MAX_RECORDS,
-  parseBibliographicFile,
-  bibtexOutcomes,
-  parseCsv,
   type ParseOptions,
   type ParseOutcome,
-  parseRis,
   settings,
   type SourcePosition,
-} from "./parse.ts";
+} from "./read/shared.ts";
+import { type ImportFormat, parseBibliographicFile } from "./read/file.ts";
+import { bibtexOutcomes } from "./read/bibtex.ts";
+import { parseCsv } from "./read/csv.ts";
+import { parseRis } from "./read/ris.ts";
 
 /**
  * An input longer than the parse's `maxInputLength`: for
@@ -91,7 +90,7 @@ const inputCap = (options: ParseOptions): number =>
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
  * import * as Exit from "effect/Exit"
- * import { parseBibliographic } from "@thomasfosterau/effect-bib"
+ * import { parseBibliographic } from "@thomasfosterau/effect-bib/Streaming"
  *
  * const ris = "TY  - BOOK\nTI  - Sapiens\nSN  - 9780062316097\nER  - "
  * const outcomes = Effect.runSync(parseBibliographic(ris, "ris"))
@@ -667,7 +666,7 @@ function step(
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
  * import * as Stream from "effect/Stream"
- * import { parseBibliographicStream } from "@thomasfosterau/effect-bib"
+ * import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming"
  *
  * // The file arrives in pieces that split entries anywhere.
  * const chunks = Stream.fromIterable([

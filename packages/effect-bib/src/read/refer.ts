@@ -1,7 +1,7 @@
 /**
  * The Refer / EndNote tagged reader: a paragraph of `%X value` lines per
  * record, on the tagged-line machinery in `./tagged.ts`. `REFER_TYPES` is
- * shared with the `./xml` entry's EndNote XML reader.
+ * shared with the `./Xml` entry's EndNote XML reader.
  *
  * @copyright Thomas Foster
  * @module effect-bib/read/refer
@@ -10,8 +10,8 @@
 
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import { decodeIsbn, decodeIssn } from "../identifiers.ts";
-import type { CslItemType } from "../record.ts";
+import { decodeIsbn, decodeIssn } from "../Identifiers.ts";
+import type { CslItemType } from "../Record.ts";
 import {
   firstDecoded,
   type ParseOptions,

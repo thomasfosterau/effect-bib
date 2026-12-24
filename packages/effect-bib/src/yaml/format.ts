@@ -1,5 +1,5 @@
 /**
- * The `./yaml` formats as a set: their names, dispatch and detection.
+ * The `./Yaml` formats as a set: their names, dispatch and detection.
  *
  * @module effect-bib/yaml/format
  * @since 0.6.0
@@ -62,7 +62,7 @@ const TYPE_FIELD =
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { detectYamlFormat } from "@thomasfosterau/effect-bib/yaml"
+ * import { detectYamlFormat } from "@thomasfosterau/effect-bib/Yaml"
  *
  * assert.deepStrictEqual(detectYamlFormat("cff-version: 1.2.0\ntitle: T"), Option.some("cff"))
  * assert.deepStrictEqual(detectYamlFormat("doe99:\n  type: Book\n  title: T"), Option.some("hayagriva"))

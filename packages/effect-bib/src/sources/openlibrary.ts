@@ -24,7 +24,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
 import { HttpClient } from "effect/http";
-import { decodeIsbn, type Isbn } from "../identifiers.ts";
+import { decodeIsbn, type Isbn } from "../Identifiers.ts";
 import {
   type BiblioRecord,
   type CslDate,
@@ -35,7 +35,7 @@ import {
   parsePersonName,
   sanitiseText,
   sanitiseYear,
-} from "../record.ts";
+} from "../Record.ts";
 import { LookupFailed } from "./errors.ts";
 import { firstString, jsonGet } from "./http.ts";
 

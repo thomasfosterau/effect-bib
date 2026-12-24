@@ -16,17 +16,19 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import { describe, expect, it } from "vite-plus/test";
+import { decodeDoi, decodeIsbn } from "@thomasfosterau/effect-bib/Identifiers";
+import {
+  type BiblioRecord,
+  type CslName,
+  dateFromYear,
+  makeCslName,
+} from "@thomasfosterau/effect-bib/Record";
 import {
   apaStyle,
   bibliographyToText,
-  type BiblioRecord,
   chicagoNotesStyle,
   builtInStyles,
   compact,
-  type CslName,
-  dateFromYear,
-  decodeDoi,
-  decodeIsbn,
   doiUrl,
   enLocale,
   familyName,
@@ -37,7 +39,6 @@ import {
   issuedYearText,
   joinParts,
   type Locale,
-  makeCslName,
   type NameListOptions,
   pagesLabel,
   preferredUrl,
@@ -49,7 +50,7 @@ import {
   terminate,
   toHtml,
   vancouverStyle,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Render";
 import { expectAt, expectSome } from "./assert.ts";
 
 // ── Test data builders (kept trivial for a low CRAP score) ────────────

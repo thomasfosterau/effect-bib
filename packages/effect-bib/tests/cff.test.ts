@@ -8,13 +8,14 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import { assert, describe, expect, it } from "vite-plus/test";
-import { type BiblioRecord, fromCslJson, type ParseOutcome } from "@thomasfosterau/effect-bib";
+import { type ParseOutcome } from "@thomasfosterau/effect-bib/Parse";
+import { type BiblioRecord, fromCslJson } from "@thomasfosterau/effect-bib/Record";
 import {
   detectYamlFormat,
   parseBibliographicYaml,
   parseCff,
   toCff,
-} from "@thomasfosterau/effect-bib/yaml";
+} from "@thomasfosterau/effect-bib/Yaml";
 import { expectAt } from "./assert.ts";
 
 /** The records of parsed outcomes, failing the test on a skipped one. */

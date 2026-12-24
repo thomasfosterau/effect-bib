@@ -18,8 +18,8 @@ import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { HttpClient, type HttpClientError, type HttpClientResponse } from "effect/http";
-import { MAX_INPUT_LENGTH } from "../parse.ts";
-import { sanitiseText } from "../record.ts";
+import { MAX_INPUT_LENGTH } from "../read/shared.ts";
+import { sanitiseText } from "../Record.ts";
 import {
   LookupFailed,
   type LookupSource,

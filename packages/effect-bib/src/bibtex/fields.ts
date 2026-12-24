@@ -23,7 +23,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import type * as Types from "effect/Types";
-import { decodeArxiv, decodeIsbn, decodeIssn, decodePmcid, decodePmid } from "../identifiers.ts";
+import { decodeArxiv, decodeIsbn, decodeIssn, decodePmcid, decodePmid } from "../Identifiers.ts";
 import type { RawFields } from "../raw-fields.ts";
 import {
   type BiblioRecord,
@@ -31,7 +31,7 @@ import {
   type CslItemType,
   type CslName,
   sanitiseText,
-} from "../record.ts";
+} from "../Record.ts";
 import { type Budget, spend } from "./budget.ts";
 import { dateFromParts, readBibtexDate, readDay, readMonth } from "./dates.ts";
 import { decodeLatex, decodeLatexMarkup } from "./latex.ts";

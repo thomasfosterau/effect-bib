@@ -5,12 +5,8 @@
 
 import { describe, expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
-import {
-  decodeDoi,
-  isConfidentMatch,
-  recordMatchInput,
-  scoreMatch,
-} from "@thomasfosterau/effect-bib";
+import { isConfidentMatch, recordMatchInput, scoreMatch } from "@thomasfosterau/effect-bib/Dedup";
+import { decodeDoi } from "@thomasfosterau/effect-bib/Identifiers";
 import { CrossrefResponse, normaliseCrossrefRecord } from "../../src/sources/crossref.ts";
 import { normaliseOpenAlexRecord, OpenAlexWork } from "../../src/sources/openalex.ts";
 import { expectSome } from "../assert.ts";

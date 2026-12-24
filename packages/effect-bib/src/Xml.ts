@@ -2,9 +2,9 @@
  * The XML import formats: **EndNote XML** and **MODS** (the Library of
  * Congress's Metadata Object Description Schema), read with
  * `effect/encoding/Xml`. That module is experimental and outside the root
- * entry's stable set, which is why these parsers are the `./xml` entry point.
+ * entry's stable set, which is why these parsers are the `./Xml` entry point.
  *
- * @module effect-bib/xml
+ * @module effect-bib/Xml
  * @since 0.3.0
  */
 
@@ -21,19 +21,19 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import * as Xml from "effect/encoding/Xml";
-import { decodeArxiv, decodeIsbn, decodeIssn, decodePmcid, decodePmid } from "../identifiers.ts";
+import { decodeArxiv, decodeIsbn, decodeIssn, decodePmcid, decodePmid } from "./Identifiers.ts";
 import {
   firstDecoded,
   type ParseOptions,
   type ParseOutcome,
-  REFER_TYPES,
-  risNames,
   type Settings,
   settings,
   toOutcome,
-} from "../parse.ts";
-import type { RawFields } from "../raw-fields.ts";
-import { type CslItemType, type CslName, parsePersonName, readCslName } from "../record.ts";
+} from "./read/shared.ts";
+import { REFER_TYPES } from "./read/refer.ts";
+import { risNames } from "./read/ris.ts";
+import type { RawFields } from "./raw-fields.ts";
+import { type CslItemType, type CslName, parsePersonName, readCslName } from "./Record.ts";
 
 /**
  * The runtime schema for {@link XmlImportFormat}.
@@ -43,7 +43,7 @@ import { type CslItemType, type CslName, parsePersonName, readCslName } from "..
 export const XmlImportFormat = Schema.Literals(["endnote-xml", "mods"]);
 
 /**
- * The XML formats the `./xml` entry reads: `endnote-xml` (EndNote's
+ * The XML formats the `./Xml` entry reads: `endnote-xml` (EndNote's
  * "XML" export) and `mods` (MODS 3.x, a `<modsCollection>` or one `<mods>`).
  *
  * @since 0.3.0
@@ -234,7 +234,7 @@ function endnoteOutcome(record: Xml.Element, config: Settings): ParseOutcome {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
- * import { parseEndnoteXml } from "@thomasfosterau/effect-bib/xml"
+ * import { parseEndnoteXml } from "@thomasfosterau/effect-bib/Xml"
  *
  * const xml = `<xml><records><record>
  *   <ref-type name="Book">6</ref-type>
@@ -523,7 +523,7 @@ function modsOutcome(mods: Xml.Element, config: Settings): ParseOutcome {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
- * import { parseMods } from "@thomasfosterau/effect-bib/xml"
+ * import { parseMods } from "@thomasfosterau/effect-bib/Xml"
  *
  * const mods = `<modsCollection xmlns="http://www.loc.gov/mods/v3"><mods>
  *   <titleInfo><title>Sapiens</title></titleInfo>
@@ -582,7 +582,7 @@ export function parseBibliographicXml(
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { detectXmlFormat } from "@thomasfosterau/effect-bib/xml"
+ * import { detectXmlFormat } from "@thomasfosterau/effect-bib/Xml"
  *
  * assert.deepStrictEqual(detectXmlFormat("<xml><records><record/></records></xml>"), Option.some("endnote-xml"))
  * assert.deepStrictEqual(detectXmlFormat('<mods:mods xmlns:mods="http://www.loc.gov/mods/v3"/>'), Option.some("mods"))

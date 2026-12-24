@@ -13,12 +13,12 @@ import * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
 import type * as Schema from "effect/Schema";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { type BiblioRecord } from "@thomasfosterau/effect-bib";
+import { type BiblioRecord } from "@thomasfosterau/effect-bib/Record";
 import {
   BiblioLookup,
   biblioLookupClientLayer,
   type LookupError,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import { withLayer } from "./stub-http.ts";
 
 /** Serves `pages` by the cursor that asks for them (`*` first); any other is a 401, as without a key. */

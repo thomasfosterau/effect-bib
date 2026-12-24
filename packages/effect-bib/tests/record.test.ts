@@ -1,5 +1,5 @@
 /**
- * Unit tests for the CSL-aligned record core (`src/record.ts`).
+ * Unit tests for the CSL-aligned record core (`src/Record.ts`).
  *
  * Covers the surviving untrusted-text / year sanitisers, the CSL name /
  * date construction helpers, and the `toCslJson` / `fromCslJson` interop
@@ -13,13 +13,12 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
+import { decodeDoi, decodeIssn } from "@thomasfosterau/effect-bib/Identifiers";
 import {
   BiblioRecord as BiblioRecordSchema,
   cslNameDisplay,
   dateFromYear,
   endYearOf,
-  decodeDoi,
-  decodeIssn,
   fromCslJson,
   isCslItemType,
   makeCslName,
@@ -32,7 +31,7 @@ import {
   toCslJson,
   yearOf,
   type BiblioRecord,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Record";
 import { expectSome } from "./assert.ts";
 
 const doiOf = (raw: string) => expectSome(decodeDoi(raw), "a DOI");

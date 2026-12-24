@@ -11,18 +11,18 @@
  * `vancouverStyle` (numeric) and `chicagoNotesStyle` (note).
  *
  * @copyright Thomas Foster
- * @module effect-bib/render
+ * @module effect-bib/Render
  * @since 0.1.0
  */
 
-export * from "./types.ts";
-export * from "./locale.ts";
-export * from "./format.ts";
-export * from "./styles.ts";
-export * from "./styles/apa.ts";
-export * from "./styles/vancouver.ts";
-export * from "./styles/chicago.ts";
-export * from "./render.ts";
-export * from "./rich.ts";
-export * from "./markup.ts";
-export * from "./citations.ts";
+export * from "./render/types.ts";
+export * from "./render/locale.ts";
+export * from "./render/format.ts";
+export * from "./render/styles.ts";
+export * from "./render/styles/apa.ts";
+export * from "./render/styles/vancouver.ts";
+export * from "./render/styles/chicago.ts";
+export * from "./render/render.ts";
+export * from "./render/rich.ts";
+export * from "./render/markup.ts";
+export * from "./render/citations.ts";

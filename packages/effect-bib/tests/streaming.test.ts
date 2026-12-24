@@ -1,5 +1,5 @@
 /**
- * Unit tests for the Effect and Stream front ends (`src/streaming.ts`):
+ * Unit tests for the Effect and Stream front ends (`src/Streaming.ts`):
  * `parseBibliographic` fails on a typed `InputTooLarge`, and
  * `parseBibliographicStream` yields the whole-file parse's outcomes and
  * positions however the input is cut into chunks.
@@ -21,13 +21,15 @@ import * as Stream from "effect/Stream";
 import { describe, expect } from "vite-plus/test";
 import {
   type ImportFormat,
-  InputTooLarge,
-  parseBibliographic,
   parseBibliographicFile,
-  parseBibliographicStream,
   type ParseOptions,
   type ParseOutcome,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Parse";
+import {
+  InputTooLarge,
+  parseBibliographic,
+  parseBibliographicStream,
+} from "@thomasfosterau/effect-bib/Streaming";
 import { expectAt } from "./assert.ts";
 
 /** `text` cut into chunks of `size` characters. */

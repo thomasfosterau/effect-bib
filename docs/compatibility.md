@@ -4,20 +4,29 @@ Wire compatibility, the entry-point split, the `Option` contract and what the pa
 
 ## Entry points
 
-| Subpath | Imports | Contents |
-| --- | --- | --- |
-| `.` | `effect`, `@thomasfosterau/effect-parse` | `BiblioRecord` and the CSL-JSON interop, the identifier brands and decoders, the file parsers and writers, dedup scoring, the render engine and the built-in styles |
-| `./CitationSyntax` | `effect`, `@thomasfosterau/effect-parse` | The Pandoc and LaTeX citation readers alone, also exported from `.` as `CitationSyntax` |
-| `./record` | `effect` only | The record model alone: `BiblioRecord` and its CSL schemas, provenance, the identifier brands and decoders, `toCslJson` / `fromCslJson` and the name, date and sanitising helpers (the root's own bindings) |
-| `./sources` | `effect/http` | The `BiblioLookup` service and its layers, the per-source lookup functions and response schemas, the typed error channel |
-| `./xml` | `effect/encoding/Xml` | The EndNote XML and MODS parsers and `detectXmlFormat` |
-| `./yaml` | `effect/encoding/Yaml` | The CITATION.cff 1.2.0 and Hayagriva readers and writers, `parseBibliographicYaml` and `detectYamlFormat` |
+| Subpath | Root namespace | Imports | Contents |
+| --- | --- | --- | --- |
+| `./Record` | `Record` | `effect` only | `BiblioRecord` and its CSL schemas, provenance, `toCslJson` / `fromCslJson`, and the name, date and sanitising helpers |
+| `./Identifiers` | `Identifiers` | `effect` only | The ISBN, DOI, ISSN, ORCID, PMID, PMCID and arXiv brands and their decoders |
+| `./Parse` | `Parse` | `effect`, `@thomasfosterau/effect-parse` | The file parsers and `detectFormat` |
+| `./Streaming` | `Streaming` | `effect`, `@thomasfosterau/effect-parse` | The same parsers as an `Effect` and a `Stream` |
+| `./Write` | `Write` | `effect`, `@thomasfosterau/effect-parse` | The BibTeX, RIS and CSL YAML writers and citation keys |
+| `./Render` | `Render` | `effect` only | References, bibliographies, citations, rich text and the built-in styles |
+| `./CitationSyntax` | `CitationSyntax` | `effect`, `@thomasfosterau/effect-parse` | The Pandoc and LaTeX citation readers |
+| `./Dedup` | `Dedup` | `effect` only | Same-work scoring |
+| `./Embedded` | `Embedded` | `effect` only | The citation metadata in a web page |
+| `./Highlights` | `Highlights` | `effect` only | Kindle and Readwise reading highlights |
+| `./Sources` | none | `effect/http` | The `BiblioLookup` service and its layers, the per-source lookup functions and response schemas, the typed errors |
+| `./Xml` | none | `effect/encoding/Xml` (experimental) | The EndNote XML and MODS parsers |
+| `./Yaml` | none | `effect/encoding/Yaml` (experimental) | The CITATION.cff 1.2.0 and Hayagriva readers and writers |
 
-The split is a packaging commitment, not a convention: the root entry resolves none of the `effect` platform modules (`effect/http`, `effect/sql`, `effect/graphql`, …; see [the forbidden-module list](https://github.com/thomasfosterau/effect-bib/blob/trunk/packages/effect-bib/tests/fixtures/forbidden-effect-modules.mjs)) and no `sources/`, `xml/` or `yaml/` module, so a browser bundle that imports it never loads the HTTP clients or the experimental XML / YAML decoders; `./record` resolves no module outside `effect`, effect-parse included; `./xml` adds `effect/encoding/Xml` alone and `./yaml` adds `effect/encoding/Yaml` alone. Those modules are experimental, so CI pins the `effect` minor they are tested with and the peer floor is `^4.0.6`, which includes both decoders. [`tests/entry-points.test.ts`](https://github.com/thomasfosterau/effect-bib/blob/trunk/packages/effect-bib/tests/entry-points.test.ts) walks the real import graph of the sources and of the built artifact, and loads each built entry with the modules it must not reach made unresolvable.
+The root (`.`) exports every module with a namespace above, and is safe in a browser. `./record`, `./sources`, `./xml` and `./yaml` are the old names of `./Record` with `./Identifiers`, `./Sources`, `./Xml` and `./Yaml`; they are deprecated and go in the next minor version.
+
+The split is a packaging commitment, not a convention: the root entry resolves none of the `effect` platform modules (`effect/http`, `effect/sql`, `effect/graphql`, …; see [the forbidden-module list](https://github.com/thomasfosterau/effect-bib/blob/trunk/packages/effect-bib/tests/fixtures/forbidden-effect-modules.mjs)) and none of `Sources`, `Xml` and `Yaml`, so a browser bundle that imports it never loads the HTTP clients or the experimental XML / YAML decoders; `./Record` and `./Identifiers` resolve no module outside `effect`, effect-parse included; `./Xml` adds `effect/encoding/Xml` alone and `./Yaml` adds `effect/encoding/Yaml` alone. Those modules are experimental, so CI pins the `effect` minor they are tested with and the peer floor is `^4.0.6`, which includes both decoders. [`tests/entry-points.test.ts`](https://github.com/thomasfosterau/effect-bib/blob/trunk/packages/effect-bib/tests/entry-points.test.ts) walks the real import graph of the sources and of the built artifact, and loads each built entry with the modules it must not reach made unresolvable.
 
 ## CITATION.cff mapping
 
-The `./yaml` entry reads and writes CFF 1.2.0 without changing the `BiblioRecord` wire shape.
+The `./Yaml` entry reads and writes CFF 1.2.0 without changing the `BiblioRecord` wire shape.
 
 | CFF | Bibliographic record |
 | --- | --- |
@@ -36,7 +45,7 @@ The reader drops contacts, commits, identifier descriptions, scope text and othe
 
 ## Hayagriva mapping
 
-The `./yaml` entry reads and writes [Hayagriva](https://github.com/typst/hayagriva/blob/main/docs/file-format.md), the YAML bibliography format of Typst. Types follow Hayagriva's own CSL mapping, except that `legislation` is always `legislation` (never `bill`), `misc` is always `document`, a talk (an `article` whose parent is a `conference`) is a `speech`, and types Hayagriva maps to nothing take a near one.
+The `./Yaml` entry reads and writes [Hayagriva](https://github.com/typst/hayagriva/blob/main/docs/file-format.md), the YAML bibliography format of Typst. Types follow Hayagriva's own CSL mapping, except that `legislation` is always `legislation` (never `bill`), `misc` is always `document`, a talk (an `article` whose parent is a `conference`) is a `speech`, and types Hayagriva maps to nothing take a near one.
 
 | Hayagriva type | CSL type read |
 | --- | --- |

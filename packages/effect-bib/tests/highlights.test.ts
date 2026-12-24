@@ -6,7 +6,7 @@ import {
   highlightMatchInput,
   parseKindleClippings,
   parseReadwiseCsv,
-} from "../src/index.ts";
+} from "@thomasfosterau/effect-bib/Highlights";
 
 const parsed = (outcomes: readonly HighlightOutcome[]): Highlight[] =>
   outcomes.flatMap((outcome) => (outcome.outcome === "parsed" ? [outcome.highlight] : []));

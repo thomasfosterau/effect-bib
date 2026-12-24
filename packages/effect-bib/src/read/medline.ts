@@ -11,8 +11,8 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
-import { decodeIsbn, decodeIssn } from "../identifiers.ts";
-import { type CslItemType, type CslName, parsePersonName, readCslName } from "../record.ts";
+import { decodeIsbn, decodeIssn } from "../Identifiers.ts";
+import { type CslItemType, type CslName, parsePersonName, readCslName } from "../Record.ts";
 import {
   firstDecoded,
   type ParseOptions,

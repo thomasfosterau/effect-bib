@@ -11,52 +11,60 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type { HttpClient } from "effect/http";
+import { CitationSyntax, Identifiers, Parse, Record, Render } from "@thomasfosterau/effect-bib";
 import {
-  apaStyle,
-  type Arxiv,
-  type BiblioRecord,
-  CiteMode,
-  CitePosition,
-  type EmbeddedMetadata,
   bestConfidentMatch,
-  type CitationCluster,
-  CitationSyntax,
-  type CslItemType,
-  type CslName,
-  type CslDate,
+  type MatchInput,
+  recordMatchInput,
+  scoreMatch,
+} from "@thomasfosterau/effect-bib/Dedup";
+import { type EmbeddedMetadata } from "@thomasfosterau/effect-bib/Embedded";
+import { HighlightSkipReason } from "@thomasfosterau/effect-bib/Highlights";
+import {
+  type Arxiv,
   type Doi,
   decodeArxiv,
   decodeDoi,
   decodeIsbn,
   decodePmcid,
   decodePmid,
-  fromCslJson,
-  HighlightSkipReason,
-  ImportFormat,
   type Isbn,
   isbnForms,
-  LatexDialect,
-  LocatorLabel,
-  type MatchInput,
+  type Pmcid,
+  type Pmid,
+} from "@thomasfosterau/effect-bib/Identifiers";
+import {
+  ImportFormat,
   parseBibliographicFile,
-  parseCslMarkup,
   ParseMode,
   type ParseOptions,
   type ParseOutcome,
-  type Pmcid,
-  type Pmid,
-  recordMatchInput,
+  SkipReason,
+  type SourcePosition,
+} from "@thomasfosterau/effect-bib/Parse";
+import {
+  type BiblioRecord,
+  type CslItemType,
+  type CslName,
+  type CslDate,
+  fromCslJson,
   type RecordLimits,
+  toCslJson,
+} from "@thomasfosterau/effect-bib/Record";
+import {
+  apaStyle,
+  CiteMode,
+  CitePosition,
+  type CitationCluster,
+  LocatorLabel,
+  parseCslMarkup,
   ReferenceClass,
   renderBibliography,
   renderReference,
   type RichText,
-  scoreMatch,
-  SkipReason,
-  type SourcePosition,
-  toCslJson,
   vancouverStyle,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Render";
+import { LatexDialect } from "@thomasfosterau/effect-bib/Write";
 import { pandoc as pandocCitations } from "@thomasfosterau/effect-bib/CitationSyntax";
 import {
   BiblioLookup,
@@ -70,7 +78,7 @@ import {
   lookupCrossrefByDoi,
   RefusedUrl,
   type ResolveAddresses,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import {
   type BiblioRecord as RecordEntryBiblioRecord,
   type Doi as RecordEntryDoi,
@@ -82,7 +90,7 @@ import {
   parseEndnoteXml,
   parseMods,
   XmlImportFormat,
-} from "@thomasfosterau/effect-bib/xml";
+} from "@thomasfosterau/effect-bib/Xml";
 import {
   type CffWriteOptions,
   detectYamlFormat,
@@ -92,7 +100,7 @@ import {
   toCff,
   toHayagriva,
   YamlImportFormat,
-} from "@thomasfosterau/effect-bib/yaml";
+} from "@thomasfosterau/effect-bib/Yaml";
 
 /** A compile-time assertion: `T` must be exactly `true`. */
 type Assert<T extends true> = T;
@@ -142,8 +150,8 @@ export const forms = Option.map(isbn, isbnForms);
 export const record: BiblioRecord = fromCslJson({ type: "book", title: "Sapiens" });
 export const limited: BiblioRecord = fromCslJson({ type: "book" }, { maxAuthors: 500 });
 export const csl = toCslJson(record);
-// `./record` re-exports the root's record model, so a record from either
-// entry is the other's: one schema, one set of brands.
+// The deprecated `./record` re-exports `./Record` and `./Identifiers`, so a
+// record from either entry is the other's: one schema, one set of brands.
 export const fromRecordEntry: BiblioRecord = recordEntryFromCslJson({ type: "book" });
 export const markup: RichText = parseCslMarkup("<i>Sapiens</i>");
 
@@ -300,9 +308,15 @@ export type Checks = [
   /** _recoveredNeverFails */ Assert<Equals<Effect.Error<typeof recovered>, never>>,
 ];
 
-// ── Citation syntax: the namespace and the subpath are one module ──────
+// ── Namespaces: each is the module its subpath imports ─────────────────
 export const citations = pandocCitations("[@doe99]");
-export type CitationSyntaxTypes = [
+export const namespaced: string = Render.renderReference(Record.fromCslJson({ type: "book" }), {
+  style: Render.apaStyle,
+});
+export type NamespaceTypes = [
+  Assert<Equals<Record.BiblioRecord, BiblioRecord>>,
+  Assert<Equals<Identifiers.Isbn, Isbn>>,
+  Assert<Equals<Parse.ParseOutcome, ParseOutcome>>,
   Assert<Equals<typeof CitationSyntax.pandoc, typeof pandocCitations>>,
   Assert<Equals<CitationSyntax.CitationOccurrence["cluster"], CitationCluster>>,
   Assert<Equals<CitationSyntax.CitationSyntaxError["reason"], "too-large" | "malformed">>,

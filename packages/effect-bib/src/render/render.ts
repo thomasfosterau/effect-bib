@@ -19,7 +19,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import type { BiblioRecord } from "../record.ts";
+import type { BiblioRecord } from "../Record.ts";
 import { enLocale } from "./locale.ts";
 import { type RichText, text } from "./rich.ts";
 import type {
@@ -76,7 +76,9 @@ function orderRecords(
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { apaStyle, decodeIsbn, fromCslJson, renderReference } from "@thomasfosterau/effect-bib"
+ * import { decodeIsbn } from "@thomasfosterau/effect-bib/Identifiers"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { apaStyle, renderReference } from "@thomasfosterau/effect-bib/Render"
  *
  * // A proven identifier is a distinct type from the string it came from.
  * assert.strictEqual(Option.getOrNull(decodeIsbn("0-06-231609-5")), "9780062316097")
@@ -91,7 +93,8 @@ function orderRecords(
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { apaStyle, fromCslJson, renderReference, vancouverStyle } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { apaStyle, renderReference, vancouverStyle } from "@thomasfosterau/effect-bib/Render"
  *
  * const article = fromCslJson({
  *   type: "article-journal",
@@ -128,7 +131,8 @@ export function renderReference(record: BiblioRecord, options: RenderOptions): s
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { apaStyle, fromCslJson, renderReferenceRich, toHtml } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { apaStyle, renderReferenceRich, toHtml } from "@thomasfosterau/effect-bib/Render"
  *
  * const book = fromCslJson({ type: "book", title: "Sapiens", publisher: "Harper", author: [{ family: "Harari", given: "Yuval Noah" }], issued: { "date-parts": [[2015]] } })
  *
@@ -151,7 +155,8 @@ export function renderReferenceRich(record: BiblioRecord, options: RenderOptions
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { apaStyle, bibliographyToText, fromCslJson, renderBibliography, vancouverStyle } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { apaStyle, bibliographyToText, renderBibliography, vancouverStyle } from "@thomasfosterau/effect-bib/Render"
  *
  * const book = fromCslJson({ type: "book", title: "Sapiens", publisher: "Harper", author: [{ family: "Harari", given: "Yuval Noah" }], issued: { "date-parts": [[2015]] } })
  * const article = fromCslJson({ type: "article-journal", title: "Can loneliness be lethal?", author: [{ family: "Ray", given: "Oakley" }], "container-title": "Nature", volume: "431", page: "231-232", issued: { "date-parts": [[2004]] } })

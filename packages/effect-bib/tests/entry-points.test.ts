@@ -1,9 +1,10 @@
 /**
  * Walks the real import graphs (source and built) to prove the entry-point
- * split: `.` reaches only `effect` and effect-parse, never `sources/`, `xml/`
- * or an `effect` platform module (`fixtures/forbidden-effect-modules.mjs`);
- * `./record` reaches only `effect`; `./xml` adds only `effect/encoding/Xml`;
- * `./yaml` adds only `effect/encoding/Yaml`.
+ * split: `.` reaches only `effect` and effect-parse, never `Sources.ts`,
+ * `Xml.ts`, `Yaml.ts` or an `effect` platform module
+ * (`fixtures/forbidden-effect-modules.mjs`); `./Record` and `./Identifiers`
+ * reach only `effect`; `./Xml` adds only `effect/encoding/Xml`; `./Yaml` adds
+ * only `effect/encoding/Yaml`.
  */
 
 import { spawnSync } from "node:child_process";
@@ -19,7 +20,9 @@ import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as R from "effect/Record";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
+import * as Str from "effect/String";
 import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 import { expectSome } from "./assert.ts";
@@ -71,6 +74,29 @@ const resolveRelative = (from: string, specifier: string): Option.Option<string>
     candidates,
     (candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
   );
+};
+
+/** The public modules: every PascalCase file of `src/`. */
+const MODULES = sorted(
+  Arr.filterMap(fs.readdirSync(SRC), (file) =>
+    Result.fromOption(
+      Option.map(Str.match(/^([A-Z]\w*)\.ts$/)(file), (match) => match[1] ?? ""),
+      () => file,
+    ),
+  ),
+);
+
+/** Modules left out of the root entry, for what they import. */
+const OWN_ENTRY = HashSet.make("Sources", "Xml", "Yaml");
+
+/** Each published subpath and its file, less the extension; the last four are deprecated. */
+const ENTRIES: R.ReadonlyRecord<string, string> = {
+  ".": "index",
+  ...R.fromEntries(Arr.map(MODULES, (name) => [`./${name}`, name] as const)),
+  "./record": "record/index",
+  "./sources": "sources/index",
+  "./xml": "xml/index",
+  "./yaml": "yaml/index",
 };
 
 interface Graph {
@@ -133,7 +159,7 @@ const unstable = (graph: Graph): ReadonlyArray<string> =>
 
 describe("root entry point", () => {
   const root = graphFrom(path.join(SRC, "index.ts"), SRC);
-  const sources = graphFrom(path.join(SRC, "sources", "index.ts"), SRC);
+  const sources = graphFrom(path.join(SRC, "Sources.ts"), SRC);
 
   it("resolves no formerly-unstable effect surface at all", () => {
     expect(unstable(root)).toEqual([]);
@@ -161,11 +187,10 @@ describe("root entry point", () => {
     expect(nonEffect(graph)).toEqual([]);
   });
 
-  it("reaches no `sources/`, `xml/` or `yaml/` module", () => {
+  it("reaches no lookup, XML or YAML module", () => {
     expect(
-      root.modules.filter(
-        (module) =>
-          module.startsWith("sources/") || module.startsWith("xml/") || module.startsWith("yaml/"),
+      Arr.filter(root.modules, (module) =>
+        /^(?:sources\/|xml\/|yaml\/|Sources|Xml|Yaml)/.test(module),
       ),
     ).toEqual([]);
   });
@@ -176,58 +201,84 @@ describe("root entry point", () => {
    * The sources barrel genuinely does reach `effect/http`, so a
    * walker that cannot see it here cannot be trusted to see it above.
    */
-  it("is checked by a walker that does detect the HTTP surface (control: `./sources`)", () => {
+  it("is checked by a walker that does detect the HTTP surface (control: `./Sources`)", () => {
     expect(unstable(sources).join("\n")).toContain("effect/http");
     expect(sources.modules.filter((module) => module.startsWith("sources/"))).not.toEqual([]);
   });
 
-  it("exports the pure surface and none of the lookup surface", async () => {
+  it("exports one namespace per pure module, each the module its subpath imports", async () => {
     const index = await import("@thomasfosterau/effect-bib");
-    const names = R.keys(index);
-    expect(names).toContain("BiblioRecord");
-    expect(names).toContain("decodeIsbn");
-    expect(names).toContain("parseBibliographicFile");
-    expect(names).toContain("scoreMatch");
-    expect(names).toContain("renderReference");
-    expect(names).not.toContain("BiblioLookup");
-    expect(names).not.toContain("LookupFailed");
+    expect(sorted(R.keys(index))).toEqual(
+      Arr.filter(MODULES, (name) => !HashSet.has(OWN_ENTRY, name)),
+    );
+    const { fromCslJson } = await import("@thomasfosterau/effect-bib/Record");
+    expect(index.Record.fromCslJson).toBe(fromCslJson);
+  });
+
+  // `Parse.ts` names its exports, so the readers' shared internals stay out.
+  it("keeps the readers' internals out of `Parse`", async () => {
+    expect(sorted(R.keys(await import("@thomasfosterau/effect-bib/Parse")))).toEqual([
+      "ImportFormat",
+      "MAX_INPUT_LENGTH",
+      "MAX_RECORDS",
+      "ParseMode",
+      "SkipReason",
+      "detectFormat",
+      "parseBibliographicFile",
+      "parseBibtex",
+      "parseCslYaml",
+      "parseCsv",
+      "parseMedline",
+      "parseRefer",
+      "parseRis",
+      "parseZoteroJson",
+    ]);
   });
 });
 
-describe("record entry point", () => {
-  const record = graphFrom(path.join(SRC, "record", "index.ts"), SRC);
+describe("record entry points", () => {
+  const record = graphFrom(path.join(SRC, "Record.ts"), SRC);
+  const identifiers = graphFrom(path.join(SRC, "Identifiers.ts"), SRC);
 
-  it("resolves `effect` modules and nothing else (no effect-parse)", () => {
-    expect(nonEffect(record)).toEqual([]);
+  it("reach neither the parsers nor the lookups", () => {
+    expect(record.modules).toEqual(["Identifiers.ts", "Record.ts", "limits.ts"]);
+    expect(identifiers.modules).toEqual(["Identifiers.ts"]);
   });
+});
 
-  it("resolves no formerly-unstable effect surface", () => {
-    expect(unstable(record)).toEqual([]);
-  });
+describe("modules that need no effect-parse", () => {
+  it.each(["Dedup", "Embedded", "Highlights", "Identifiers", "Record", "Render"])(
+    "%s resolves stable `effect` modules and nothing else",
+    (name) => {
+      const graph = graphFrom(path.join(SRC, `${name}.ts`), SRC);
+      expect(nonEffect(graph)).toEqual([]);
+      expect(unstable(graph)).toEqual([]);
+    },
+  );
+});
 
-  it("reaches neither the parsers nor the lookups", () => {
-    expect(record.modules).toEqual(["identifiers.ts", "limits.ts", "record.ts", "record/index.ts"]);
-  });
-
-  it("exports the record model, the root's own bindings, and no parser", async () => {
-    const entry = await import("@thomasfosterau/effect-bib/record");
-    const index = await import("@thomasfosterau/effect-bib");
-    const names = R.keys(entry);
-    expect(names).toContain("BiblioRecord");
-    expect(names).toContain("Provenance");
-    expect(names).toContain("decodeIsbn");
-    expect(names).toContain("fromCslJson");
-    expect(names).toContain("toCslJson");
-    expect(names).not.toContain("parseBibtex");
-    expect(names).not.toContain("BiblioLookup");
+describe("deprecated entry points", () => {
+  it("re-export the modules that replace them", async () => {
+    const [record, sources, xml, yaml] = await Promise.all([
+      import("@thomasfosterau/effect-bib/record"),
+      import("@thomasfosterau/effect-bib/sources"),
+      import("@thomasfosterau/effect-bib/xml"),
+      import("@thomasfosterau/effect-bib/yaml"),
+    ]);
     // The same bindings, not copies: a schema or brand from one entry is the other's.
-    expect(Arr.filter(names, (name) => !Object.is(entry[name], index[name]))).toEqual([]);
+    expect({ ...record }).toEqual({
+      ...(await import("@thomasfosterau/effect-bib/Identifiers")),
+      ...(await import("@thomasfosterau/effect-bib/Record")),
+    });
+    expect({ ...sources }).toEqual({ ...(await import("@thomasfosterau/effect-bib/Sources")) });
+    expect({ ...xml }).toEqual({ ...(await import("@thomasfosterau/effect-bib/Xml")) });
+    expect({ ...yaml }).toEqual({ ...(await import("@thomasfosterau/effect-bib/Yaml")) });
   });
 });
 
 describe("sources entry point", () => {
   it("exports the service, its layers, the per-source lookups and the error channel", async () => {
-    const sources = await import("@thomasfosterau/effect-bib/sources");
+    const sources = await import("@thomasfosterau/effect-bib/Sources");
     expect(sorted(R.keys(sources))).toEqual([
       "BiblioLookup",
       "CrossrefResponse",
@@ -265,7 +316,7 @@ describe("sources entry point", () => {
 });
 
 describe("xml entry point", () => {
-  const xml = graphFrom(path.join(SRC, "xml", "index.ts"), SRC);
+  const xml = graphFrom(path.join(SRC, "Xml.ts"), SRC);
 
   // The control for the root's guard on `effect/encoding/Xml`, and the reason
   // this entry exists.
@@ -280,7 +331,7 @@ describe("xml entry point", () => {
   });
 
   it("exports the XML parsers and the format detector", async () => {
-    const entry = await import("@thomasfosterau/effect-bib/xml");
+    const entry = await import("@thomasfosterau/effect-bib/Xml");
     expect(sorted(R.keys(entry))).toEqual([
       "XmlImportFormat",
       "detectXmlFormat",
@@ -292,7 +343,7 @@ describe("xml entry point", () => {
 });
 
 describe("yaml entry point", () => {
-  const yaml = graphFrom(path.join(SRC, "yaml", "index.ts"), SRC);
+  const yaml = graphFrom(path.join(SRC, "Yaml.ts"), SRC);
 
   it("reaches effect/encoding/Yaml and no other formerly-unstable surface", () => {
     expect(sorted(Arr.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
@@ -305,7 +356,7 @@ describe("yaml entry point", () => {
   });
 
   it("exports the CFF and Hayagriva readers and writers, the dispatcher and the format detector", async () => {
-    const entry = await import("@thomasfosterau/effect-bib/yaml");
+    const entry = await import("@thomasfosterau/effect-bib/Yaml");
     expect(sorted(R.keys(entry))).toEqual([
       "YamlImportFormat",
       "detectYamlFormat",
@@ -333,32 +384,14 @@ describe("package exports map", () => {
     ),
   )(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
-  it("points the workspace entries at the source of each entry", () => {
-    expect(manifest.exports).toEqual({
-      ".": "./src/index.ts",
-      "./CitationSyntax": "./src/CitationSyntax.ts",
-      "./record": "./src/record/index.ts",
-      "./sources": "./src/sources/index.ts",
-      "./xml": "./src/xml/index.ts",
-      "./yaml": "./src/yaml/index.ts",
-    });
+  it("gives every module a subpath of its name, in the workspace and in dist/", () => {
+    expect(manifest.exports).toEqual(R.map(ENTRIES, (file) => `./src/${file}.ts`));
+    expect(manifest.publishConfig.exports).toEqual(
+      R.map(ENTRIES, (file) => ({ types: `./dist/${file}.d.ts`, default: `./dist/${file}.js` })),
+    );
   });
 
-  it("publishes the same subpaths from dist/", () => {
-    expect(manifest.publishConfig.exports).toEqual({
-      ".": { types: "./dist/index.d.ts", default: "./dist/index.js" },
-      "./CitationSyntax": {
-        types: "./dist/CitationSyntax.d.ts",
-        default: "./dist/CitationSyntax.js",
-      },
-      "./record": { types: "./dist/record/index.d.ts", default: "./dist/record/index.js" },
-      "./sources": { types: "./dist/sources/index.d.ts", default: "./dist/sources/index.js" },
-      "./xml": { types: "./dist/xml/index.d.ts", default: "./dist/xml/index.js" },
-      "./yaml": { types: "./dist/yaml/index.d.ts", default: "./dist/yaml/index.js" },
-    });
-  });
-
-  // An optional peer, not a dependency: a `./record` consumer installs no
+  // An optional peer, not a dependency: a `./Record` consumer installs no
   // effect-parse, and one that has its own shares the copy.
   it("declares effect-parse as an optional peer and not as a dependency", () => {
     expect(manifest.dependencies).toBeUndefined();
@@ -409,7 +442,7 @@ describe("built artifact", () => {
   });
 
   it.skipIf(unbuilt)("ships a yaml entry that resolves only effect/encoding/Yaml", () => {
-    const yaml = graphFrom(path.join(DIST, "yaml", "index.js"), DIST);
+    const yaml = graphFrom(path.join(DIST, "Yaml.js"), DIST);
     expect(sorted(Arr.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
       "effect/encoding/Yaml",
     ]);
@@ -417,18 +450,7 @@ describe("built artifact", () => {
 
   it.skipIf(unbuilt)("ships declarations for every entry point", () => {
     const missing = Arr.filter(
-      [
-        "index.js",
-        "index.d.ts",
-        "record/index.js",
-        "record/index.d.ts",
-        "sources/index.js",
-        "sources/index.d.ts",
-        "xml/index.js",
-        "xml/index.d.ts",
-        "yaml/index.js",
-        "yaml/index.d.ts",
-      ],
+      Arr.flatMap(R.values(ENTRIES), (file) => [`${file}.js`, `${file}.d.ts`]),
       (file) => !fs.existsSync(path.join(DIST, file)),
     );
     expect(missing, "dist/ files missing").toEqual([]);
@@ -441,7 +463,7 @@ describe("built artifact", () => {
   });
 
   it.skipIf(unbuilt)("loads the record entry with effect-parse unresolvable", () => {
-    const result = loadWithoutEffectParse(path.join(DIST, "record", "index.js"));
+    const result = loadWithoutEffectParse(path.join(DIST, "Record.js"));
     expect(`${result.stdout}${result.stderr}`).toContain("LOADED");
     expect(result.status).toBe(0);
   });
@@ -455,7 +477,7 @@ describe("built artifact", () => {
   });
 
   it.skipIf(unbuilt)("is checked by hooks that do block the sources entry (control)", () => {
-    const result = loadWithoutUnstable(path.join(DIST, "sources", "index.js"));
+    const result = loadWithoutUnstable(path.join(DIST, "Sources.js"));
     const output = `${result.stdout}${result.stderr}`;
     expect(output).toContain("FORBIDDEN_PEER:effect/http");
     expect(output).not.toContain("LOADED");

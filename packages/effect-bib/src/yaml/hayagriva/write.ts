@@ -12,7 +12,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import type * as Schema from "effect/Schema";
-import { type BiblioRecord, type CslDate, type CslName, sanitiseText } from "../../record.ts";
+import { type BiblioRecord, type CslDate, type CslName, sanitiseText } from "../../Record.ts";
 import { stripCslMarkup } from "../../render/markup.ts";
 import { entry } from "../values.ts";
 import { writeDate, writeFormatted, writePerson } from "./text.ts";

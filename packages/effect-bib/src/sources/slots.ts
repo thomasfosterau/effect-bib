@@ -10,7 +10,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import type * as Types from "effect/Types";
-import type { BiblioRecord, CslDate, CslName } from "../record.ts";
+import type { BiblioRecord, CslDate, CslName } from "../Record.ts";
 
 /** What an upstream work offers for {@link optionalSlots}, each member possibly absent. */
 interface UpstreamSlots {

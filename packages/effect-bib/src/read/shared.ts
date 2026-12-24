@@ -3,7 +3,7 @@
  * {@link ParseOutcome} types, {@link ParseOptions} and its bounds, source
  * positions, and the record assembly ({@link toOutcome}) every reader runs
  * its fields through. The helpers marked internal are exported for the
- * readers in `src/read/` and the `./xml` entry, not from the package root.
+ * readers in `src/read/` and the `./Xml` entry, not from the package root.
  *
  * @copyright Thomas Foster
  * @module effect-bib/read/shared
@@ -22,7 +22,7 @@ import {
   decodeIssn,
   decodePmcid,
   decodePmid,
-} from "../identifiers.ts";
+} from "../Identifiers.ts";
 import { limitOr } from "../limits.ts";
 import {
   type BiblioRecord,
@@ -35,7 +35,7 @@ import {
   type RecordLimits,
   sanitiseText,
   sanitiseYear,
-} from "../record.ts";
+} from "../Record.ts";
 import type { RawFields } from "../raw-fields.ts";
 
 // ── Public surface ────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ export interface ParseOptions extends RecordLimits {
 
 /**
  * {@link ParseOptions} with every default applied. Internal: shared with
- * the `./xml` entry, not exported from the package.
+ * the `./Xml` entry, not exported from the package.
  *
  * @category internal
  * @since 0.3.0

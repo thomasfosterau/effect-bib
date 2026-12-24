@@ -30,7 +30,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import { HttpClient } from "effect/http";
-import { decodeDoi, decodeOrcid, type Doi } from "../identifiers.ts";
+import { decodeDoi, decodeOrcid, type Doi } from "../Identifiers.ts";
 import {
   type BiblioRecord,
   type CslItemType,
@@ -39,7 +39,7 @@ import {
   MAX_AUTHORS,
   parsePersonName,
   sanitiseText,
-} from "../record.ts";
+} from "../Record.ts";
 import { type LookupContact } from "./contact.ts";
 import { OPENALEX_BASE, OPENALEX_FIELDS } from "./endpoints.ts";
 import { LookupFailed } from "./errors.ts";

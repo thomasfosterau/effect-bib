@@ -15,7 +15,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Str from "effect/String";
 import { rowBreak } from "../csv-rows.ts";
-import { type CslName, parsePersonName } from "../record.ts";
+import { type CslName, parsePersonName } from "../Record.ts";
 import {
   at,
   capped,

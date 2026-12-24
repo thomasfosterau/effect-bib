@@ -13,9 +13,9 @@
  */
 
 import { describe, expect, it } from "vite-plus/test";
+import { type BiblioRecord, fromCslJson } from "@thomasfosterau/effect-bib/Record";
 import {
   apaStyle,
-  type BiblioRecord,
   bibliographyToText,
   bold,
   type CitationCluster,
@@ -23,7 +23,6 @@ import {
   chicagoNotesStyle,
   concat,
   display,
-  fromCslJson,
   getStyle,
   italic,
   joinRich,
@@ -44,7 +43,7 @@ import {
   toMarkdown,
   toPlainText,
   vancouverStyle,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Render";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import { expectSome } from "./assert.ts";

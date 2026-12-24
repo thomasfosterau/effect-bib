@@ -11,13 +11,8 @@
 
 import * as R from "effect/Record";
 import { assert, describe, expect, it } from "vite-plus/test";
-import {
-  MAX_AUTHORS,
-  MAX_INPUT_LENGTH,
-  MAX_TEXT_FIELD_LENGTH,
-  parseBibtex,
-  type ParseOutcome,
-} from "@thomasfosterau/effect-bib";
+import { MAX_INPUT_LENGTH, parseBibtex, type ParseOutcome } from "@thomasfosterau/effect-bib/Parse";
+import { MAX_AUTHORS, MAX_TEXT_FIELD_LENGTH } from "@thomasfosterau/effect-bib/Record";
 import { expectAt } from "./assert.ts";
 
 /** Narrows a `ParseOutcome` to its parsed record, failing the test otherwise. */

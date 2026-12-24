@@ -8,7 +8,7 @@
  */
 
 import type * as Option from "effect/Option";
-import type { CslItemType, CslName } from "./record.ts";
+import type { CslItemType, CslName } from "./Record.ts";
 
 /**
  * The fields a parser pulls out of one source entry. Names are already

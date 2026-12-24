@@ -8,14 +8,8 @@
 import * as Arr from "effect/Array";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
-import {
-  type BiblioRecord,
-  CitationKeyPattern,
-  citationKeys,
-  fromCslJson,
-  toBibtex,
-  toCslJson,
-} from "@thomasfosterau/effect-bib";
+import { type BiblioRecord, fromCslJson, toCslJson } from "@thomasfosterau/effect-bib/Record";
+import { CitationKeyPattern, citationKeys, toBibtex } from "@thomasfosterau/effect-bib/Write";
 
 const compile = (source: string): CitationKeyPattern => {
   const parsed = CitationKeyPattern.parse(source);

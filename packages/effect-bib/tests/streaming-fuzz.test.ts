@@ -15,9 +15,9 @@ import { describe, expect } from "vite-plus/test";
 import {
   type ImportFormat,
   parseBibliographicFile,
-  parseBibliographicStream,
   type ParseOutcome,
-} from "../src/index.ts";
+} from "@thomasfosterau/effect-bib/Parse";
+import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
 import { failingSeeds } from "./fuzz.ts";
 
 const FILES: ReadonlyArray<readonly [ImportFormat, Arr.NonEmptyReadonlyArray<string>]> = [

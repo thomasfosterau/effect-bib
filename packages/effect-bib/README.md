@@ -11,35 +11,44 @@ Bibliographic toolkit on Effect: CSL-JSON records as Effect Schema, checksummed 
 pnpm add @thomasfosterau/effect-bib @thomasfosterau/effect-parse effect
 ```
 
-Peers: `effect` `^4.0.6`, and [`@thomasfosterau/effect-parse`](https://github.com/thomasfosterau/effect-parse) `^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0` (the BibTeX scanner's combinators) as an optional peer: the root entry needs it, `./record` does not.
+Peers: `effect` `^4.0.6`, and [`@thomasfosterau/effect-parse`](https://github.com/thomasfosterau/effect-parse) `^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0` (the BibTeX scanner's combinators) as an optional peer: the root entry needs it; the modules marked "`effect` only" below, imported by their subpath, do not.
 
 ## Example
 
 ```ts
 import * as assert from "node:assert";
 import * as Option from "effect/Option";
-import { apaStyle, decodeIsbn, fromCslJson, renderReference } from "@thomasfosterau/effect-bib";
+import { Identifiers, Record, Render } from "@thomasfosterau/effect-bib";
 
 // A proven identifier is a distinct type from the string it came from.
-assert.strictEqual(Option.getOrNull(decodeIsbn("0-06-231609-5")), "9780062316097");
+assert.strictEqual(Option.getOrNull(Identifiers.decodeIsbn("0-06-231609-5")), "9780062316097");
 
 // Any CSL-JSON item decodes, never throwing; the ISBN is checksummed into its branded slot.
-const record = fromCslJson({ type: "book", title: "Sapiens", ISBN: "9780062316097" });
+const record = Record.fromCslJson({ type: "book", title: "Sapiens", ISBN: "9780062316097" });
 
 // Rendering is a pure function of (record, style, locale).
-assert.strictEqual(renderReference(record, { style: apaStyle }), "(n.d.). Sapiens.");
+assert.strictEqual(Render.renderReference(record, { style: Render.apaStyle }), "(n.d.). Sapiens.");
 ```
 
 ## Entry points
 
-| Subpath | Imports | Contents |
-| --- | --- | --- |
-| `.` | `effect`, `@thomasfosterau/effect-parse` (browser-safe) | `BiblioRecord` and the CSL-JSON interop, identifier brands and decoders, file parsers and writers, reading-highlight parsers (Kindle, Readwise), dedup scoring, the render engine and built-in styles, embedded-metadata reading |
-| `./CitationSyntax` | `effect`, `@thomasfosterau/effect-parse` | The Pandoc and LaTeX citation readers alone, also exported from `.` as `CitationSyntax` |
-| `./record` | `effect` only | The record model alone: `BiblioRecord` and its CSL schemas, provenance, the identifier brands and decoders, `toCslJson` / `fromCslJson` and the name, date and sanitising helpers (the root's own bindings) |
-| `./sources` | `effect/http` | The `BiblioLookup` service and its layers, per-source lookup functions and response schemas, the typed error channel |
-| `./xml` | `effect/encoding/Xml` (experimental) | The EndNote XML and MODS parsers and `detectXmlFormat` |
-| `./yaml` | `effect/encoding/Yaml` (experimental) | The CITATION.cff 1.2.0 and Hayagriva readers and writers, `parseBibliographicYaml` and `detectYamlFormat` |
+| Subpath | Root namespace | Imports | Contents |
+| --- | --- | --- | --- |
+| `./Record` | `Record` | `effect` only | `BiblioRecord` and its CSL schemas, provenance, `toCslJson` / `fromCslJson`, and the name, date and sanitising helpers |
+| `./Identifiers` | `Identifiers` | `effect` only | The ISBN, DOI, ISSN, ORCID, PMID, PMCID and arXiv brands and their decoders |
+| `./Parse` | `Parse` | `effect`, `@thomasfosterau/effect-parse` | The file parsers and `detectFormat` |
+| `./Streaming` | `Streaming` | `effect`, `@thomasfosterau/effect-parse` | The same parsers as an `Effect` and a `Stream` |
+| `./Write` | `Write` | `effect`, `@thomasfosterau/effect-parse` | The BibTeX, RIS and CSL YAML writers and citation keys |
+| `./Render` | `Render` | `effect` only | References, bibliographies, citations, rich text and the built-in styles |
+| `./CitationSyntax` | `CitationSyntax` | `effect`, `@thomasfosterau/effect-parse` | The Pandoc and LaTeX citation readers |
+| `./Dedup` | `Dedup` | `effect` only | Same-work scoring |
+| `./Embedded` | `Embedded` | `effect` only | The citation metadata in a web page |
+| `./Highlights` | `Highlights` | `effect` only | Kindle and Readwise reading highlights |
+| `./Sources` | none | `effect/http` | The `BiblioLookup` service and its layers, the per-source lookup functions and response schemas, the typed errors |
+| `./Xml` | none | `effect/encoding/Xml` (experimental) | The EndNote XML and MODS parsers |
+| `./Yaml` | none | `effect/encoding/Yaml` (experimental) | The CITATION.cff 1.2.0 and Hayagriva readers and writers |
+
+The root (`.`) exports every module with a namespace above, and is safe in a browser. `./record`, `./sources`, `./xml` and `./yaml` are the old names of `./Record` with `./Identifiers`, `./Sources`, `./Xml` and `./Yaml`; they are deprecated and go in the next minor version.
 
 ## Links
 

@@ -43,9 +43,9 @@ import {
   decodePmid,
   type Doi,
   type Pmcid,
-} from "../identifiers.ts";
-import { type EmbeddedMetadata } from "../embedded.ts";
-import { type BiblioRecord } from "../record.ts";
+} from "../Identifiers.ts";
+import { type EmbeddedMetadata } from "../Embedded.ts";
+import { type BiblioRecord } from "../Record.ts";
 import { type LookupContact } from "./contact.ts";
 import { InvalidIdentifier, type LookupError, type LookupSource } from "./errors.ts";
 import {
@@ -161,7 +161,7 @@ export interface BiblioLookupOptions {
  * import * as Layer from "effect/Layer"
  * import * as Option from "effect/Option"
  * import * as Stream from "effect/Stream"
- * import { BiblioLookup, biblioLookupLayer } from "@thomasfosterau/effect-bib/sources"
+ * import { BiblioLookup, biblioLookupLayer } from "@thomasfosterau/effect-bib/Sources"
  *
  * const program = Effect.gen(function* () {
  *   const lookup = yield* BiblioLookup

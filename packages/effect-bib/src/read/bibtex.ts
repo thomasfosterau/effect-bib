@@ -74,7 +74,7 @@ import {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { parseBibtex } from "@thomasfosterau/effect-bib"
+ * import { parseBibtex } from "@thomasfosterau/effect-bib/Parse"
  *
  * // (Each entry on one line here only because a line-leading `@` would read
  * // as a JSDoc tag; a real file has the usual layout.)

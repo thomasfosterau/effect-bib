@@ -18,13 +18,14 @@ import type * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import * as TestClock from "effect/testing/TestClock";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { type BiblioRecord, parseMedline } from "@thomasfosterau/effect-bib";
+import { parseMedline } from "@thomasfosterau/effect-bib/Parse";
+import { type BiblioRecord } from "@thomasfosterau/effect-bib/Record";
 import {
   BiblioLookup,
   biblioLookupClientLayer,
   type BiblioLookupOptions,
   type LookupError,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import { expectSome } from "../assert.ts";
 import { withLayer } from "./stub-http.ts";
 

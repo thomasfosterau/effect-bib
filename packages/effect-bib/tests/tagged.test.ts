@@ -12,11 +12,11 @@ import * as Stream from "effect/Stream";
 import { assert, describe, expect } from "vite-plus/test";
 import {
   parseBibliographicFile,
-  parseBibliographicStream,
   parseMedline,
   parseRefer,
   type ParseOutcome,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Parse";
+import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
 
 /** Narrows the outcome at `index` to its parsed record, failing the test otherwise. */
 function expectParsed(outcomes: readonly ParseOutcome[], index: number) {

@@ -14,7 +14,7 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import { GENRES, LANGUAGES } from "../bibtex/fields.ts";
-import type { BiblioRecord, CslDate, CslItemType, CslName } from "../record.ts";
+import type { BiblioRecord, CslDate, CslItemType, CslName } from "../Record.ts";
 import { type CitationKeyOptions, citationKeys } from "./keys.ts";
 import { type LatexDialect, textToLatex, verbatimLatex } from "./latex.ts";
 
@@ -565,7 +565,9 @@ function writeEntry(record: BiblioRecord, key: string, dialect: BibtexDialect): 
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson, parseBibtex, toBibtex } from "@thomasfosterau/effect-bib"
+ * import { parseBibtex } from "@thomasfosterau/effect-bib/Parse"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { toBibtex } from "@thomasfosterau/effect-bib/Write"
  *
  * const record = fromCslJson({
  *   type: "article-journal",

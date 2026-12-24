@@ -11,7 +11,7 @@
  * misread. Internal; the public surface is `parseCslYaml` / `toCslYaml`.
  *
  * @copyright Thomas Foster
- * @module effect-bib/yaml
+ * @module effect-bib/yaml-subset
  * @since 0.1.0
  */
 

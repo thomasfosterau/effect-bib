@@ -16,7 +16,7 @@ import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import { type CslName, MAX_AUTHORS, readCslName } from "../record.ts";
+import { type CslName, MAX_AUTHORS, readCslName } from "../Record.ts";
 import { decodeLatex } from "./latex.ts";
 import { braced } from "./scan.ts";
 

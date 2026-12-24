@@ -20,7 +20,7 @@
  * persistence-free.
  *
  * @copyright Thomas Foster
- * @module effect-bib/record
+ * @module effect-bib/Record
  * @since 0.1.0
  */
 
@@ -49,7 +49,7 @@ import {
   Orcid,
   Pmcid,
   Pmid,
-} from "./identifiers.ts";
+} from "./Identifiers.ts";
 import { limitOr } from "./limits.ts";
 
 // ── Field bounds & untrusted-text sanitisers ────────────────────────
@@ -768,7 +768,7 @@ function dateToCsl(date: CslDate): CslDate {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson, toCslJson } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson, toCslJson } from "@thomasfosterau/effect-bib/Record"
  *
  * const record = fromCslJson({ type: "book", title: "Sapiens", ISBN: "9780062316097", "custom-key": "kept" })
  *
@@ -964,7 +964,7 @@ function fromCslDateValue(obj: typeof CslDateInput.Type): Option.Option<CslDate>
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
  *
  * const record = fromCslJson({
  *   id: "harari2015",

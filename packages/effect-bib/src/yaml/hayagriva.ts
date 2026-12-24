@@ -22,9 +22,9 @@ import {
   settings,
   withinInputCap,
 } from "../read/shared.ts";
-import type { BiblioRecord } from "../record.ts";
+import type { BiblioRecord } from "../Record.ts";
 import { citationKeys } from "../write/keys.ts";
-import { writeYamlMapping } from "../yaml.ts";
+import { writeYamlMapping } from "../yaml-subset.ts";
 import { entryOutcome } from "./hayagriva/read.ts";
 import { entryJson } from "./hayagriva/write.ts";
 
@@ -47,7 +47,7 @@ const decodeRoot = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schem
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { parseHayagriva } from "@thomasfosterau/effect-bib/yaml"
+ * import { parseHayagriva } from "@thomasfosterau/effect-bib/Yaml"
  *
  * const [outcome] = parseHayagriva([
  *   "kinetics:",
@@ -97,8 +97,8 @@ export function parseHayagriva(content: string, options: ParseOptions = {}): Par
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson } from "@thomasfosterau/effect-bib"
- * import { toHayagriva } from "@thomasfosterau/effect-bib/yaml"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { toHayagriva } from "@thomasfosterau/effect-bib/Yaml"
  *
  * const record = fromCslJson({
  *   id: "moore56",

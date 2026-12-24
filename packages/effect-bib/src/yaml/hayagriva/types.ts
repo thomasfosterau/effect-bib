@@ -13,7 +13,7 @@ import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Struct from "effect/Struct";
 import * as Tuple from "effect/Tuple";
-import type { BiblioRecord, CslItemType } from "../../record.ts";
+import type { BiblioRecord, CslItemType } from "../../Record.ts";
 
 /** Hayagriva writes its keywords in any case, with or without hyphens (`CastMember`, `cast-member`). */
 const keyword = (text: string): string => text.toLowerCase().replace(/[-_\s]/g, "");

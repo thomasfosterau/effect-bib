@@ -15,7 +15,7 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Request from "effect/Request";
 import * as RequestResolver from "effect/RequestResolver";
-import { type BiblioRecord } from "../record.ts";
+import { type BiblioRecord } from "../Record.ts";
 import { type LookupFailed } from "./errors.ts";
 
 /** The outcome of looking one identifier up. */

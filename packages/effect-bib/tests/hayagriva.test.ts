@@ -13,19 +13,15 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect } from "vite-plus/test";
-import {
-  type BiblioRecord,
-  detectFormat,
-  fromCslJson,
-  toCslJson,
-  toCslYaml,
-} from "@thomasfosterau/effect-bib";
+import { detectFormat } from "@thomasfosterau/effect-bib/Parse";
+import { type BiblioRecord, fromCslJson, toCslJson } from "@thomasfosterau/effect-bib/Record";
+import { toCslYaml } from "@thomasfosterau/effect-bib/Write";
 import {
   detectYamlFormat,
   parseBibliographicYaml,
   parseHayagriva,
   toHayagriva,
-} from "@thomasfosterau/effect-bib/yaml";
+} from "@thomasfosterau/effect-bib/Yaml";
 
 /** The one record of `source`. */
 function read(source: string, bibtexMarkup = false): BiblioRecord {

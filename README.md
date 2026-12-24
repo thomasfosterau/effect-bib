@@ -18,19 +18,19 @@ pnpm add @thomasfosterau/effect-bib effect
 ```ts
 import * as assert from "node:assert";
 import * as Option from "effect/Option";
-import { apaStyle, decodeIsbn, fromCslJson, renderReference } from "@thomasfosterau/effect-bib";
+import { Identifiers, Record, Render } from "@thomasfosterau/effect-bib";
 
-assert.strictEqual(Option.getOrNull(decodeIsbn("0-06-231609-5")), "9780062316097");
+assert.strictEqual(Option.getOrNull(Identifiers.decodeIsbn("0-06-231609-5")), "9780062316097");
 
-const record = fromCslJson({ type: "book", title: "Sapiens", ISBN: "9780062316097" });
-assert.strictEqual(renderReference(record, { style: apaStyle }), "(n.d.). Sapiens.");
+const record = Record.fromCslJson({ type: "book", title: "Sapiens", ISBN: "9780062316097" });
+assert.strictEqual(Render.renderReference(record, { style: Render.apaStyle }), "(n.d.). Sapiens.");
 ```
 
 ## Packages
 
 | Package | Entry points |
 | --- | --- |
-| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (records, identifiers, parsers and writers, dedup, rendering; browser-safe), `./CitationSyntax` (Pandoc and LaTeX citations; also in `.`), `./record` (the record model alone, `effect` only), `./sources` (Crossref / OpenAlex / OpenLibrary / PubMed lookup over `HttpClient`), `./xml` (EndNote XML and MODS), `./yaml` (CITATION.cff and Hayagriva) |
+| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (a namespace per module: `Record`, `Identifiers`, `Parse`, `Streaming`, `Write`, `Render`, `CitationSyntax`, `Dedup`, `Embedded`, `Highlights`; browser-safe), each also a subpath such as `./Record`; `./Sources` (Crossref / OpenAlex / OpenLibrary / PubMed lookup over `HttpClient`), `./Xml` (EndNote XML and MODS), `./Yaml` (CITATION.cff and Hayagriva) |
 
 ## Docs
 

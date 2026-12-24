@@ -23,9 +23,9 @@ import {
   decodeIssn,
   decodePmcid,
   decodePmid,
-} from "../../identifiers.ts";
+} from "../../Identifiers.ts";
 import type { ParseOutcome, Settings } from "../../read/shared.ts";
-import { type BiblioRecord, type CslName, fromCslJson, readCslName } from "../../record.ts";
+import { type BiblioRecord, type CslName, fromCslJson, readCslName } from "../../Record.ts";
 import { cleanText, entry, underPolicy } from "../values.ts";
 import { readDate, readFormatted, readPerson } from "./text.ts";
 import {
