@@ -1,6 +1,6 @@
 # Rendering and citations
 
-Reference and bibliography rendering, rich text, CSL markup and the document citation pass. All from the root entry (`@thomasfosterau/effect-bib`).
+Reference and bibliography rendering, rich text, CSL markup and the document citation pass. All from `@thomasfosterau/effect-bib/Render`, except the citation readers (`/CitationSyntax`).
 
 Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and executes (`vp run -r docgen`); variables an example defines earlier (`record`, `outcomes`, `article`, …) are elided here. Per-export detail (signatures, defaults, bounds) is in the doc comments, which show on hover and ship in the package `.d.ts`.
 

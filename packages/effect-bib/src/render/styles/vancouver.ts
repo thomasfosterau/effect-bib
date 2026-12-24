@@ -21,7 +21,7 @@
 
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import type { BiblioRecord } from "../../record.ts";
+import type { BiblioRecord } from "../../Record.ts";
 import {
   dispatchRich,
   formatNameList,

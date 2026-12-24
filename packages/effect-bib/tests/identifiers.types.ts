@@ -14,8 +14,6 @@
 import * as Option from "effect/Option";
 import {
   Arxiv,
-  type BiblioRecord,
-  type CslName,
   decodeArxiv,
   decodeDoi,
   decodeIsbn,
@@ -30,8 +28,12 @@ import {
   Orcid,
   Pmcid,
   Pmid,
+} from "@thomasfosterau/effect-bib/Identifiers";
+import {
+  type BiblioRecord,
+  type CslName,
   type RecordIdentifiers,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Record";
 
 /** A compile-time assertion: `T` must be exactly `true`. */
 type Assert<T extends true> = T;

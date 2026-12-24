@@ -27,7 +27,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
-import type { BiblioRecord, CslName } from "../record.ts";
+import type { BiblioRecord, CslName } from "../Record.ts";
 import { citationName, givenInitials, issuedYearWithSuffix, plainField } from "./format.ts";
 import { stripCslMarkup } from "./markup.ts";
 import { enLocale } from "./locale.ts";
@@ -798,7 +798,8 @@ function bibliographyIds(
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { apaStyle, fromCslJson, renderCitations, vancouverStyle } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { apaStyle, renderCitations, vancouverStyle } from "@thomasfosterau/effect-bib/Render"
  *
  * const records = new Map([
  *   ["ray2004", fromCslJson({ type: "article-journal", title: "Can loneliness be lethal?", author: [{ family: "Ray", given: "Oakley" }], issued: { "date-parts": [[2004]] } })],

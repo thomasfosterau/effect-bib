@@ -11,8 +11,8 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { type HttpClient } from "effect/http";
-import { Arxiv, Doi } from "../identifiers.ts";
-import { type BiblioRecord } from "../record.ts";
+import { Arxiv, Doi } from "../Identifiers.ts";
+import { type BiblioRecord } from "../Record.ts";
 import { type DoiCslOptions, lookupDoiCsl } from "./doi.ts";
 import { type LookupFailed } from "./errors.ts";
 

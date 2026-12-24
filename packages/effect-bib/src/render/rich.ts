@@ -164,7 +164,7 @@ export const concat = (...parts: readonly RichText[]): RichText => parts.flat();
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { concat, italic, link, text, toHtml, toMarkdown, toPlainText } from "@thomasfosterau/effect-bib"
+ * import { concat, italic, link, text, toHtml, toMarkdown, toPlainText } from "@thomasfosterau/effect-bib/Render"
  *
  * const rich = concat(italic(text("Nature")), text(", 431. "), link("https://doi.org/10.1038/431231a"))
  *
@@ -232,7 +232,7 @@ const HTML_TAGS: Readonly<Record<Styled["_tag"], readonly [string, string]>> = {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { concat, italic, text, toHtml, toMarkdown } from "@thomasfosterau/effect-bib"
+ * import { concat, italic, text, toHtml, toMarkdown } from "@thomasfosterau/effect-bib/Render"
  *
  * const title = italic(concat(text("The voyage of the "), italic(text("Beagle"))))
  * assert.strictEqual(toHtml(title), '<i>The voyage of the <span style="font-style:normal;">Beagle</span></i>')

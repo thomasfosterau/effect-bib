@@ -5,17 +5,17 @@
  * {@link CitationKeyPattern}.
  *
  * @copyright Thomas Foster
- * @module effect-bib/write
+ * @module effect-bib/Write
  * @since 0.1.0
  */
 
-export * from "./bibtex.ts";
-export * from "./csl-yaml.ts";
-export * from "./keys.ts";
+export * from "./write/bibtex.ts";
+export * from "./write/csl-yaml.ts";
+export * from "./write/keys.ts";
 /**
  * The LaTeX dialect runtime schema and type.
  *
  * @since 0.4.0
  */
-export { LatexDialect } from "./latex.ts";
-export * from "./ris.ts";
+export { LatexDialect } from "./write/latex.ts";
+export * from "./write/ris.ts";

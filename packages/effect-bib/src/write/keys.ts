@@ -22,7 +22,7 @@ import * as P from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
-import { type BiblioRecord, type CslName, cslNameDisplay, yearOf } from "../record.ts";
+import { type BiblioRecord, type CslName, cslNameDisplay, yearOf } from "../Record.ts";
 import { stripCslMarkup } from "../render/markup.ts";
 
 /** Characters a BibTeX citation key cannot hold (BibTeX ends a key at them, or LaTeX reads them). */
@@ -457,7 +457,8 @@ COMPILED.set(defaultPattern, DEFAULT_PARTS);
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { CitationKeyPattern, citationKeys, fromCslJson } from "@thomasfosterau/effect-bib"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { CitationKeyPattern, citationKeys } from "@thomasfosterau/effect-bib/Write"
  *
  * const record = fromCslJson({
  *   type: "book",

@@ -2,14 +2,10 @@ import { it } from "@effect/vitest";
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
 import { describe, expect } from "vite-plus/test";
-import {
-  apaStyle,
-  type ImportFormat,
-  parseBibliographicFile,
-  readEmbeddedMetadata,
-  renderReference,
-} from "../src/index.ts";
-import { parseBibliographicXml } from "../src/xml/xml.ts";
+import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib/Embedded";
+import { type ImportFormat, parseBibliographicFile } from "@thomasfosterau/effect-bib/Parse";
+import { apaStyle, renderReference } from "@thomasfosterau/effect-bib/Render";
+import { parseBibliographicXml } from "../src/Xml.ts";
 import { parseCff } from "../src/yaml/cff.ts";
 import { parseHayagriva, toHayagriva } from "../src/yaml/hayagriva.ts";
 import { failingSeeds } from "./fuzz.ts";

@@ -16,7 +16,9 @@ import * as P from "effect/Predicate";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-import { decodeIsbn, parseBibtex, toCslJson } from "@thomasfosterau/effect-bib";
+import { decodeIsbn } from "@thomasfosterau/effect-bib/Identifiers";
+import { parseBibtex } from "@thomasfosterau/effect-bib/Parse";
+import { toCslJson } from "@thomasfosterau/effect-bib/Record";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixtures = path.join(here, "fixtures", "bibtex");

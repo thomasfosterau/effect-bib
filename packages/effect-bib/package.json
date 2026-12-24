@@ -41,6 +41,18 @@
   "exports": {
     ".": "./src/index.ts",
     "./CitationSyntax": "./src/CitationSyntax.ts",
+    "./Dedup": "./src/Dedup.ts",
+    "./Embedded": "./src/Embedded.ts",
+    "./Highlights": "./src/Highlights.ts",
+    "./Identifiers": "./src/Identifiers.ts",
+    "./Parse": "./src/Parse.ts",
+    "./Record": "./src/Record.ts",
+    "./Render": "./src/Render.ts",
+    "./Sources": "./src/Sources.ts",
+    "./Streaming": "./src/Streaming.ts",
+    "./Write": "./src/Write.ts",
+    "./Xml": "./src/Xml.ts",
+    "./Yaml": "./src/Yaml.ts",
     "./record": "./src/record/index.ts",
     "./sources": "./src/sources/index.ts",
     "./xml": "./src/xml/index.ts",
@@ -55,6 +67,54 @@
       "./CitationSyntax": {
         "types": "./dist/CitationSyntax.d.ts",
         "default": "./dist/CitationSyntax.js"
+      },
+      "./Dedup": {
+        "types": "./dist/Dedup.d.ts",
+        "default": "./dist/Dedup.js"
+      },
+      "./Embedded": {
+        "types": "./dist/Embedded.d.ts",
+        "default": "./dist/Embedded.js"
+      },
+      "./Highlights": {
+        "types": "./dist/Highlights.d.ts",
+        "default": "./dist/Highlights.js"
+      },
+      "./Identifiers": {
+        "types": "./dist/Identifiers.d.ts",
+        "default": "./dist/Identifiers.js"
+      },
+      "./Parse": {
+        "types": "./dist/Parse.d.ts",
+        "default": "./dist/Parse.js"
+      },
+      "./Record": {
+        "types": "./dist/Record.d.ts",
+        "default": "./dist/Record.js"
+      },
+      "./Render": {
+        "types": "./dist/Render.d.ts",
+        "default": "./dist/Render.js"
+      },
+      "./Sources": {
+        "types": "./dist/Sources.d.ts",
+        "default": "./dist/Sources.js"
+      },
+      "./Streaming": {
+        "types": "./dist/Streaming.d.ts",
+        "default": "./dist/Streaming.js"
+      },
+      "./Write": {
+        "types": "./dist/Write.d.ts",
+        "default": "./dist/Write.js"
+      },
+      "./Xml": {
+        "types": "./dist/Xml.d.ts",
+        "default": "./dist/Xml.js"
+      },
+      "./Yaml": {
+        "types": "./dist/Yaml.d.ts",
+        "default": "./dist/Yaml.js"
       },
       "./record": {
         "types": "./dist/record/index.d.ts",

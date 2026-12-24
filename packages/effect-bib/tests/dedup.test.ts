@@ -9,14 +9,14 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   authorSurname,
   bestConfidentMatch,
-  type BiblioRecord,
   isConfidentMatch,
   matchConfidence,
   normaliseForMatch,
   recordMatchInput,
   scoreMatch,
   titleTokens,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Dedup";
+import { type BiblioRecord } from "@thomasfosterau/effect-bib/Record";
 
 describe("normaliseForMatch", () => {
   it("strips diacritics, punctuation, and case", () => {

@@ -15,7 +15,7 @@
 
 import type * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { BiblioRecord } from "../record.ts";
+import type { BiblioRecord } from "../Record.ts";
 import type { RichText } from "./rich.ts";
 
 /**

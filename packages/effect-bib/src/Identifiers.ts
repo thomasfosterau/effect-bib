@@ -25,7 +25,7 @@
  * job; this module only produces proven identifiers.
  *
  * @copyright Thomas Foster
- * @module effect-bib/identifiers
+ * @module effect-bib/Identifiers
  * @since 0.1.0
  */
 
@@ -231,7 +231,7 @@ export function isbnForms(isbn: Isbn): IsbnForms {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodeIsbn, isbnForms } from "@thomasfosterau/effect-bib"
+ * import { decodeIsbn, isbnForms } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * // Hyphens and spaces are ignored; an ISBN-10 canonicalises to its 13-form.
  * const isbn = decodeIsbn("0-06-231609-5")
@@ -300,7 +300,7 @@ export function normaliseDoi(raw: string): Option.Option<string> {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodeDoi } from "@thomasfosterau/effect-bib"
+ * import { decodeDoi } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * // A pasted resolver URL is stripped and the DOI lower-cased.
  * assert.strictEqual(Option.getOrNull(decodeDoi("https://doi.org/10.1038/NPHYS1170")), "10.1038/nphys1170")
@@ -335,7 +335,7 @@ function isValidIssn(cleaned: string): boolean {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodeIssn } from "@thomasfosterau/effect-bib"
+ * import { decodeIssn } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * assert.strictEqual(Option.getOrNull(decodeIssn("00280836")), "0028-0836")
  * ```
@@ -376,7 +376,7 @@ function isValidOrcid(cleaned: string): boolean {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodeOrcid } from "@thomasfosterau/effect-bib"
+ * import { decodeOrcid } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * assert.strictEqual(Option.getOrNull(decodeOrcid("https://orcid.org/0000-0002-1825-0097")), "0000-0002-1825-0097")
  * ```
@@ -402,7 +402,7 @@ export function decodeOrcid(raw: string): Option.Option<Orcid> {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodePmid } from "@thomasfosterau/effect-bib"
+ * import { decodePmid } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * assert.strictEqual(Option.getOrNull(decodePmid("PMID: 15371539")), "15371539")
  * assert.strictEqual(Option.isNone(decodePmid("PMC3159421")), true)
@@ -425,7 +425,7 @@ export function decodePmid(raw: string): Option.Option<Pmid> {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodePmcid } from "@thomasfosterau/effect-bib"
+ * import { decodePmcid } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * assert.strictEqual(Option.getOrNull(decodePmcid("pmc3159421")), "PMC3159421")
  * ```
@@ -458,7 +458,7 @@ const ARXIV_OLD =
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { decodeArxiv } from "@thomasfosterau/effect-bib"
+ * import { decodeArxiv } from "@thomasfosterau/effect-bib/Identifiers"
  *
  * assert.strictEqual(Option.getOrNull(decodeArxiv("arXiv:2101.01234v2")), "2101.01234v2")
  * assert.strictEqual(Option.getOrNull(decodeArxiv("https://arxiv.org/abs/hep-th/9901001")), "hep-th/9901001")

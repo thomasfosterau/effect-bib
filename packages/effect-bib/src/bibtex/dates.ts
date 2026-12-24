@@ -15,7 +15,7 @@ import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
 import type * as Types from "effect/Types";
-import { type CslDate, sanitiseText, sanitiseYear } from "../record.ts";
+import { type CslDate, sanitiseText, sanitiseYear } from "../Record.ts";
 
 /**
  * One EDTF / ISO 8601 date: a year of up to four digits, negative for an era

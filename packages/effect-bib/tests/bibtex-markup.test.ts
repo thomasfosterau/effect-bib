@@ -6,27 +6,25 @@
 
 import * as Option from "effect/Option";
 import { assert, describe, expect, it } from "vite-plus/test";
+import { type ParseOutcome, parseBibtex } from "@thomasfosterau/effect-bib/Parse";
+import { type BiblioRecord, fromCslJson } from "@thomasfosterau/effect-bib/Record";
 import {
-  type BiblioRecord,
   concat,
   dispatchReference,
   enLocale,
-  fromCslJson,
   italic,
-  type ParseOutcome,
-  parseBibtex,
   parseCslMarkup,
   renderReference,
   renderReferenceRich,
   stripCslMarkup,
   terminatedField,
   text,
-  toBibtex,
   toHtml,
   toMarkdown,
   toPlainText,
   vancouverStyle,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Render";
+import { toBibtex } from "@thomasfosterau/effect-bib/Write";
 
 /** The record of the first outcome, failing the test when it is not parsed. */
 function recordOf(outcomes: readonly ParseOutcome[]): BiblioRecord {

@@ -17,7 +17,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, it } from "vite-plus/test";
 import {
-  MAX_AUTHORS,
   MAX_INPUT_LENGTH,
   MAX_RECORDS,
   parseBibliographicFile,
@@ -25,10 +24,9 @@ import {
   parseCsv,
   parseRis,
   parseZoteroJson,
-  toCslJson,
   type ParseOutcome,
-  yearOf,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Parse";
+import { MAX_AUTHORS, toCslJson, yearOf } from "@thomasfosterau/effect-bib/Record";
 import { expectAt } from "./assert.ts";
 
 /** Encodes a fixture value to the JSON text a parser receives. */

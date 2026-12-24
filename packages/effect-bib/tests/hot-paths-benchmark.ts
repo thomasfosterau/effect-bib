@@ -4,21 +4,16 @@ import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import { parseBibtex, parseCsv, parseRis, parseZoteroJson } from "@thomasfosterau/effect-bib/Parse";
+import { fromCslJson, MAX_AUTHORS, MAX_TEXT_FIELD_LENGTH } from "@thomasfosterau/effect-bib/Record";
 import {
   apaStyle,
   bibliographyToText,
-  fromCslJson,
-  MAX_AUTHORS,
-  MAX_TEXT_FIELD_LENGTH,
-  parseBibtex,
-  parseCsv,
-  parseRis,
-  parseZoteroJson,
   renderBibliography,
   renderReferenceRich,
   toHtml,
-} from "@thomasfosterau/effect-bib";
-import { parseBibliographicStream } from "../src/streaming.ts";
+} from "@thomasfosterau/effect-bib/Render";
+import { parseBibliographicStream } from "../src/Streaming.ts";
 import { decodeLatex } from "../src/bibtex/latex.ts";
 import { mapBibtexEntries } from "../src/bibtex/fields.ts";
 import { scanBibtex } from "../src/bibtex/scan.ts";

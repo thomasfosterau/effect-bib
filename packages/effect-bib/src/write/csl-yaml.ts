@@ -8,8 +8,8 @@
 
 import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
-import { type BiblioRecord, toCslJson } from "../record.ts";
-import { writeYamlMapping } from "../yaml.ts";
+import { type BiblioRecord, toCslJson } from "../Record.ts";
+import { writeYamlMapping } from "../yaml-subset.ts";
 
 /** CSL-JSON as JSON data (it always is: `toCslJson` writes only JSON values). */
 const toJson = Schema.decodeUnknownOption(Schema.Json);
@@ -25,7 +25,9 @@ const toJson = Schema.decodeUnknownOption(Schema.Json);
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson, parseCslYaml, toCslYaml } from "@thomasfosterau/effect-bib"
+ * import { parseCslYaml } from "@thomasfosterau/effect-bib/Parse"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { toCslYaml } from "@thomasfosterau/effect-bib/Write"
  *
  * const record = fromCslJson({
  *   id: "harari2015",

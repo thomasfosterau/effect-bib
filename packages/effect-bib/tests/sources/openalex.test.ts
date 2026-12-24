@@ -12,7 +12,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { FetchHttpClient } from "effect/http";
-import { decodeDoi } from "@thomasfosterau/effect-bib";
+import { decodeDoi } from "@thomasfosterau/effect-bib/Identifiers";
 import {
   lookupOpenAlexByDoi,
   normaliseOpenAlexRecord,

@@ -4,14 +4,10 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { describe, expect } from "vite-plus/test";
-import {
-  apaStyle,
-  type Cite,
-  CitationSyntax,
-  fromCslJson,
-  MAX_INPUT_LENGTH,
-  renderCitations,
-} from "@thomasfosterau/effect-bib";
+import { CitationSyntax } from "@thomasfosterau/effect-bib";
+import { MAX_INPUT_LENGTH } from "@thomasfosterau/effect-bib/Parse";
+import { fromCslJson } from "@thomasfosterau/effect-bib/Record";
+import { apaStyle, type Cite, renderCitations } from "@thomasfosterau/effect-bib/Render";
 import { failingSeeds } from "./fuzz.ts";
 
 type Found = readonly [source: string, cites: readonly Cite[]];

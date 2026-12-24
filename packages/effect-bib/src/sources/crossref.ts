@@ -24,7 +24,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
 import { HttpClient } from "effect/http";
-import { decodeDoi, decodeIssn, type Doi, type Issn } from "../identifiers.ts";
+import { decodeDoi, decodeIssn, type Doi, type Issn } from "../Identifiers.ts";
 import {
   type BiblioRecord,
   type CslDate,
@@ -34,7 +34,7 @@ import {
   readCslName,
   sanitiseText,
   sanitiseYear,
-} from "../record.ts";
+} from "../Record.ts";
 import { CROSSREF_BASE } from "./endpoints.ts";
 import { LookupFailed } from "./errors.ts";
 import { firstString, jsonGet } from "./http.ts";

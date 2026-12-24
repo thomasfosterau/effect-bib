@@ -19,7 +19,7 @@ import {
   biblioLookupLayer,
   InvalidIdentifier,
   LookupFailed,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import { stubRouter, type StubRouter, withLayer } from "./stub-http.ts";
 import { expectSome } from "../assert.ts";
 import rayResponse from "../fixtures/crossref-ray-2004.json" with { type: "json" };

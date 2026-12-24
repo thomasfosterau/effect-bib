@@ -20,7 +20,7 @@ import {
   BiblioLookup,
   biblioLookupClientLayer,
   type BiblioLookupOptions,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import { withLayer } from "./stub-http.ts";
 
 const EMAIL = "ops+tests@example.org";

@@ -10,7 +10,7 @@ import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import type { BiblioRecord, CslDate, CslItemType, CslName } from "../record.ts";
+import type { BiblioRecord, CslDate, CslItemType, CslName } from "../Record.ts";
 import { stripCslMarkup } from "../render/markup.ts";
 import { ownKey } from "./keys.ts";
 
@@ -152,7 +152,9 @@ function writeRecord(record: BiblioRecord): string {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson, parseRis, toRis } from "@thomasfosterau/effect-bib"
+ * import { parseRis } from "@thomasfosterau/effect-bib/Parse"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { toRis } from "@thomasfosterau/effect-bib/Write"
  *
  * const record = fromCslJson({
  *   id: "kuhn1962",

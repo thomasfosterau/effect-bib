@@ -24,7 +24,7 @@ import {
   toHtml,
   toMarkdown,
   toPlainText,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Render";
 
 describe("parseCslMarkup", () => {
   it("reads each CSL element into its span", () => {

@@ -9,7 +9,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import type { ParseOutcome, Settings } from "../read/shared.ts";
-import { type BiblioRecord, sanitiseText } from "../record.ts";
+import { type BiblioRecord, sanitiseText } from "../Record.ts";
 
 /**
  * A sanitised string or finite number from an upstream field.

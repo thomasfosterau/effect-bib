@@ -1,5 +1,5 @@
 /**
- * Unit tests for `detectFormat` (`src/detect.ts`): each format is
+ * Unit tests for `detectFormat` (`src/read/file.ts`): each format is
  * recognised from its own shape, and the parser it names reads the content.
  *
  * @module tests/unit/biblio-detect
@@ -7,7 +7,7 @@
 
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
-import { detectFormat, parseBibliographicFile } from "@thomasfosterau/effect-bib";
+import { detectFormat, parseBibliographicFile } from "@thomasfosterau/effect-bib/Parse";
 import { expectAt } from "./assert.ts";
 
 describe("detectFormat", () => {

@@ -3,7 +3,7 @@
  * read into {@link Highlight}s with the book each came from, under the same
  * untrusted-input bounds as the bibliographic parsers.
  *
- * @module effect-bib/highlights
+ * @module effect-bib/Highlights
  * @since 0.3.0
  */
 
@@ -14,15 +14,16 @@ import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import * as Struct from "effect/Struct";
 import { limitOr } from "./limits.ts";
-import type { MatchInput } from "./dedup-match.ts";
-import { locator, parseCsvLine, type SourcePosition, splitCsvRows } from "./parse.ts";
+import type { MatchInput } from "./Dedup.ts";
+import { locator, type SourcePosition } from "./read/shared.ts";
+import { parseCsvLine, splitCsvRows } from "./read/csv.ts";
 import {
   type CslName,
   cslNameDisplay,
   MAX_AUTHORS,
   parsePersonName,
   sanitiseText,
-} from "./record.ts";
+} from "./Record.ts";
 
 /**
  * A span of a book: its first position and, for a range, its last.
@@ -414,7 +415,7 @@ function attachNotes(outcomes: readonly HighlightOutcome[]): HighlightOutcome[] 
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { parseKindleClippings } from "@thomasfosterau/effect-bib"
+ * import { parseKindleClippings } from "@thomasfosterau/effect-bib/Highlights"
  *
  * const clippings = [
  *   "Sapiens (Harari, Yuval Noah)",
@@ -528,7 +529,7 @@ function readwiseOutcome(cell: ReadwiseCell, bounds: Bounds, at: SourcePosition)
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { parseReadwiseCsv } from "@thomasfosterau/effect-bib"
+ * import { parseReadwiseCsv } from "@thomasfosterau/effect-bib/Highlights"
  *
  * const csv = [
  *   "Highlight,Book Title,Book Author,Amazon Book ID,Note,Color,Tags,Location Type,Location,Highlighted at,Document tags",

@@ -12,7 +12,7 @@ import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as P from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import { type BiblioRecord, type CslItemType, fromCslJson, isCslItemType } from "../record.ts";
+import { type BiblioRecord, type CslItemType, fromCslJson, isCslItemType } from "../Record.ts";
 import {
   capped,
   endOutcomes,

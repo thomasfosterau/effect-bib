@@ -140,7 +140,7 @@ export type LookupFailureReason = typeof LookupFailureReason.Type;
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
  * import * as Option from "effect/Option"
- * import { LookupFailed, StatusReason } from "@thomasfosterau/effect-bib/sources"
+ * import { LookupFailed, StatusReason } from "@thomasfosterau/effect-bib/Sources"
  *
  * const lookup: Effect.Effect<string, LookupFailed> = Effect.fail(
  *   new LookupFailed({

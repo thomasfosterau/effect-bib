@@ -1,6 +1,6 @@
 # Records and identifiers
 
-The `BiblioRecord` schema, the CSL-JSON interop boundary and the checksummed identifier brands, all from the root entry (`@thomasfosterau/effect-bib`).
+The `BiblioRecord` schema, the CSL-JSON interop boundary (`@thomasfosterau/effect-bib/Record`) and the checksummed identifier brands (`@thomasfosterau/effect-bib/Identifiers`).
 
 Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and executes (`vp run -r docgen`); variables an example defines earlier (`record`, `outcomes`, `article`, …) are elided here. Per-export detail (signatures, defaults, bounds) is in the doc comments, which show on hover and ship in the package `.d.ts`.
 

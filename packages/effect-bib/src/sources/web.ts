@@ -16,8 +16,8 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { type EmbeddedMetadata, readEmbeddedMetadata } from "../embedded.ts";
-import { MAX_INPUT_LENGTH } from "../parse.ts";
+import { type EmbeddedMetadata, readEmbeddedMetadata } from "../Embedded.ts";
+import { MAX_INPUT_LENGTH } from "../read/shared.ts";
 import { LookupFailed, RefusedUrl, UnexpectedBodyReason } from "./errors.ts";
 import { failWithStatus, runExchange } from "./exchange.ts";
 import {

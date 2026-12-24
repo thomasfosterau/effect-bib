@@ -15,7 +15,7 @@ import * as R from "effect/Record";
 import type * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { readBibtexDate } from "../../bibtex/dates.ts";
-import { type CslDate, type CslName, readCslName, sanitiseText } from "../../record.ts";
+import { type CslDate, type CslName, readCslName, sanitiseText } from "../../Record.ts";
 import { parseCslMarkup } from "../../render/markup.ts";
 import type { RichText } from "../../render/rich.ts";
 import { toPlainText } from "../../render/rich.ts";

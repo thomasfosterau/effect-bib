@@ -16,13 +16,13 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import { describe, expect } from "vite-plus/test";
 import {
-  parseBibliographicStream,
   parseBibtex,
   parseCsv,
   parseCslYaml,
   type ParseOptions,
   type ParseOutcome,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Parse";
+import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
 import { rowBreak } from "../src/csv-rows.ts";
 
 /** Each outcome as `[title, publisher, line]`, or `[outcome, reason]` for a skipped one. */

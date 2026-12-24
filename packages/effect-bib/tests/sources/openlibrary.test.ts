@@ -8,7 +8,7 @@ import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { decodeIsbn } from "@thomasfosterau/effect-bib";
+import { decodeIsbn } from "@thomasfosterau/effect-bib/Identifiers";
 import {
   lookupOpenLibraryByIsbn,
   normaliseOpenLibraryRecord,

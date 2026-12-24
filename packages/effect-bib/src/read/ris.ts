@@ -15,7 +15,7 @@ import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import type * as Types from "effect/Types";
-import { decodeIsbn, decodeIssn } from "../identifiers.ts";
+import { decodeIsbn, decodeIssn } from "../Identifiers.ts";
 import { LINE_BREAK } from "../lines.ts";
 import {
   type BiblioRecord,
@@ -26,7 +26,7 @@ import {
   readCslName,
   sanitiseText,
   sanitiseYear,
-} from "../record.ts";
+} from "../Record.ts";
 import {
   at,
   capped,

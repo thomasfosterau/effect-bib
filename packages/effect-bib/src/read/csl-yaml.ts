@@ -1,7 +1,7 @@
 /**
  * The CSL YAML reader: a Pandoc `references:` bibliography or Markdown
  * front matter, the same data as CSL-JSON in YAML form, read with the
- * subset YAML reader in `src/yaml.ts`.
+ * subset YAML reader in `src/yaml-subset.ts`.
  *
  * @copyright Thomas Foster
  * @module effect-bib/read/csl-yaml
@@ -10,7 +10,7 @@
 
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { readYaml } from "../yaml.ts";
+import { readYaml } from "../yaml-subset.ts";
 import { cslItemOutcomes, readCslItemArray } from "./csl-json.ts";
 import { type ParseOptions, type ParseOutcome, settings, withinInputCap } from "./shared.ts";
 
@@ -34,7 +34,7 @@ const decodeCslReferences = Schema.decodeUnknownOption(
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { parseCslYaml } from "@thomasfosterau/effect-bib"
+ * import { parseCslYaml } from "@thomasfosterau/effect-bib/Parse"
  *
  * const markdown = [
  *   "---",

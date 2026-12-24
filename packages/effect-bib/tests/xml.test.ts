@@ -1,5 +1,5 @@
 /**
- * Unit tests for the `./xml` entry: EndNote XML (`parseEndnoteXml`), MODS
+ * Unit tests for the `./Xml` entry: EndNote XML (`parseEndnoteXml`), MODS
  * (`parseMods`), the dispatcher and `detectXmlFormat`.
  *
  * @module tests/unit/biblio-xml
@@ -9,13 +9,13 @@ import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { assert, describe, expect } from "vite-plus/test";
-import type { ParseOutcome } from "@thomasfosterau/effect-bib";
+import type { ParseOutcome } from "@thomasfosterau/effect-bib/Parse";
 import {
   detectXmlFormat,
   parseBibliographicXml,
   parseEndnoteXml,
   parseMods,
-} from "@thomasfosterau/effect-bib/xml";
+} from "@thomasfosterau/effect-bib/Xml";
 
 /** Narrows the outcome at `index` to its parsed record, failing the test otherwise. */
 function expectParsed(outcomes: readonly ParseOutcome[], index: number) {

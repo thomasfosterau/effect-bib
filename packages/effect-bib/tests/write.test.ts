@@ -12,17 +12,13 @@ import * as R from "effect/Record";
 import * as Struct from "effect/Struct";
 import { assert, describe, expect, it } from "vite-plus/test";
 import {
-  type BiblioRecord,
-  fromCslJson,
   parseBibtex,
   parseCslYaml,
   parseRis,
   type ParseOutcome,
-  toBibtex,
-  toCslJson,
-  toCslYaml,
-  toRis,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Parse";
+import { type BiblioRecord, fromCslJson, toCslJson } from "@thomasfosterau/effect-bib/Record";
+import { toBibtex, toCslYaml, toRis } from "@thomasfosterau/effect-bib/Write";
 import { expectAt } from "./assert.ts";
 
 /** The records of parsed outcomes, failing the test on a skipped one. */

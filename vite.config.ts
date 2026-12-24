@@ -75,7 +75,7 @@ export default defineConfig({
         "error",
         { additionalTestBlockFunctions: ["it.effect", "it.live", "it.effect.each"] },
       ],
-      // Effect 4 marks most of `effect/http` unstable; `./sources` is built on it.
+      // Effect 4 marks most of `effect/http` unstable; `./Sources` is built on it.
       "effecttsgo/unstable-api-usage": "off",
       // Not in `recommended`: keeps an `unknown` error channel from landing.
       "effecttsgo/any-unknown-in-error-context": "error",

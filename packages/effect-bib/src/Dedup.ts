@@ -20,7 +20,7 @@
  * turn a candidate into a yes/no.
  *
  * @copyright Thomas Foster
- * @module effect-bib/dedup-match
+ * @module effect-bib/Dedup
  * @since 0.1.0
  */
 
@@ -28,7 +28,7 @@ import * as Arr from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { type BiblioRecord, cslNameDisplay } from "./record.ts";
+import { type BiblioRecord, cslNameDisplay } from "./Record.ts";
 import { stripCslMarkup } from "./render/markup.ts";
 
 /**
@@ -191,7 +191,7 @@ const MIN_TITLE_TOKENS_NO_AUTHOR = 2;
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { isConfidentMatch, scoreMatch } from "@thomasfosterau/effect-bib"
+ * import { isConfidentMatch, scoreMatch } from "@thomasfosterau/effect-bib/Dedup"
  *
  * // Leading articles, punctuation and initials fold away before scoring.
  * const score = scoreMatch(
@@ -271,7 +271,7 @@ export function matchConfidence(score: MatchScore): number {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { bestConfidentMatch } from "@thomasfosterau/effect-bib"
+ * import { bestConfidentMatch } from "@thomasfosterau/effect-bib/Dedup"
  *
  * const incoming = { title: "The Hobbit", authors: ["J. R. R. Tolkien"] }
  * const best = bestConfidentMatch(incoming, [

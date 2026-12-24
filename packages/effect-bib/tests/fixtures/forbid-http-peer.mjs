@@ -12,7 +12,7 @@ import { FORBIDDEN_SPECIFIER } from "./forbidden-effect-modules.mjs";
 
 // The pattern reaches the hooks thread through `initialize`'s `data`, so no
 // value is spliced into the hook source. `FORBID_ALSO`, when set, is a second
-// pattern blocked alongside it: the `./record` cases pass
+// pattern blocked alongside it: the `./Record` cases pass
 // `@thomasfosterau/effect-parse` there.
 const also = process.env["FORBID_ALSO"];
 const source =

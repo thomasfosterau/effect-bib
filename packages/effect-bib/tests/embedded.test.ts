@@ -1,5 +1,5 @@
 /**
- * Unit tests for `readEmbeddedMetadata` (`src/embedded.ts`): Highwire
+ * Unit tests for `readEmbeddedMetadata` (`src/Embedded.ts`): Highwire
  * Press, Dublin Core, schema.org JSON-LD and COinS metadata on a page read
  * into records, the precedence between them, and the bounds on untrusted
  * pages.
@@ -11,7 +11,7 @@ import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
-import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib";
+import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib/Embedded";
 import { expectAt, expectSome } from "./assert.ts";
 
 /** A JSON value as JSON text. */

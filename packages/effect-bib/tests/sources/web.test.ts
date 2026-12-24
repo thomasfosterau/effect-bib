@@ -20,9 +20,9 @@ import {
   LookupFailed,
   lookupWebPage,
   RefusedUrl,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import { addressRefusal, type ResolveAddresses } from "../../src/sources/fetch-policy.ts";
-import { MAX_INPUT_LENGTH } from "../../src/parse.ts";
+import { MAX_INPUT_LENGTH } from "../../src/Parse.ts";
 import { stubRouter, type StubRoute, withLayer } from "./stub-http.ts";
 import { expectSome } from "../assert.ts";
 

@@ -20,7 +20,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { type BiblioRecord, type CslName, yearOf } from "../../record.ts";
+import { type BiblioRecord, type CslName, yearOf } from "../../Record.ts";
 import {
   citationName,
   issuedYearWithSuffix,

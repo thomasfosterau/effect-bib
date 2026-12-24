@@ -9,7 +9,7 @@
  * and identifier validation.
  *
  * @copyright Thomas Foster
- * @module effect-bib/embedded
+ * @module effect-bib/Embedded
  * @since 0.1.0
  */
 
@@ -22,14 +22,14 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Str from "effect/String";
 import { limitOr } from "./limits.ts";
-import { MAX_INPUT_LENGTH, MAX_RECORDS } from "./parse.ts";
+import { MAX_INPUT_LENGTH, MAX_RECORDS } from "./read/shared.ts";
 import {
   type BiblioRecord,
   type CslItemType,
   fromCslJson,
   type RecordLimits,
   sanitiseText,
-} from "./record.ts";
+} from "./Record.ts";
 
 /**
  * What a page's embedded metadata yields: the record for the page itself,
@@ -727,7 +727,7 @@ function toRecord(found: Item, options: EmbeddedOptions): BiblioRecord {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Option from "effect/Option"
- * import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib"
+ * import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib/Embedded"
  *
  * const html = `<html><head>
  *   <meta name="citation_title" content="Structure of Scientific Revolutions">

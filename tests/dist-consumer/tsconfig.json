@@ -15,6 +15,18 @@
       "@thomasfosterau/effect-bib/CitationSyntax": [
         "../../packages/effect-bib/dist/CitationSyntax.d.ts"
       ],
+      "@thomasfosterau/effect-bib/Dedup": ["../../packages/effect-bib/dist/Dedup.d.ts"],
+      "@thomasfosterau/effect-bib/Embedded": ["../../packages/effect-bib/dist/Embedded.d.ts"],
+      "@thomasfosterau/effect-bib/Highlights": ["../../packages/effect-bib/dist/Highlights.d.ts"],
+      "@thomasfosterau/effect-bib/Identifiers": ["../../packages/effect-bib/dist/Identifiers.d.ts"],
+      "@thomasfosterau/effect-bib/Parse": ["../../packages/effect-bib/dist/Parse.d.ts"],
+      "@thomasfosterau/effect-bib/Record": ["../../packages/effect-bib/dist/Record.d.ts"],
+      "@thomasfosterau/effect-bib/Render": ["../../packages/effect-bib/dist/Render.d.ts"],
+      "@thomasfosterau/effect-bib/Sources": ["../../packages/effect-bib/dist/Sources.d.ts"],
+      "@thomasfosterau/effect-bib/Streaming": ["../../packages/effect-bib/dist/Streaming.d.ts"],
+      "@thomasfosterau/effect-bib/Write": ["../../packages/effect-bib/dist/Write.d.ts"],
+      "@thomasfosterau/effect-bib/Xml": ["../../packages/effect-bib/dist/Xml.d.ts"],
+      "@thomasfosterau/effect-bib/Yaml": ["../../packages/effect-bib/dist/Yaml.d.ts"],
       "@thomasfosterau/effect-bib/record": ["../../packages/effect-bib/dist/record/index.d.ts"],
       "@thomasfosterau/effect-bib/sources": ["../../packages/effect-bib/dist/sources/index.d.ts"],
       "@thomasfosterau/effect-bib/xml": ["../../packages/effect-bib/dist/xml/index.d.ts"],

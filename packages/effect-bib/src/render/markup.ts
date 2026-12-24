@@ -97,7 +97,7 @@ function closeFrame(stack: Frame[], asSpan: boolean): void {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { parseCslMarkup, toHtml, toPlainText } from "@thomasfosterau/effect-bib"
+ * import { parseCslMarkup, toHtml, toPlainText } from "@thomasfosterau/effect-bib/Render"
  *
  * const title = parseCslMarkup('The <i>Escherichia coli</i> genome and <span class="nocase">DNA</span>')
  *
@@ -152,7 +152,7 @@ const CSL_TAGS: Readonly<Record<Styled["_tag"], readonly [string, string]>> = {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { concat, italic, text, toCslMarkup } from "@thomasfosterau/effect-bib"
+ * import { concat, italic, text, toCslMarkup } from "@thomasfosterau/effect-bib/Render"
  *
  * assert.strictEqual(toCslMarkup(concat(text("On "), italic(text("Homo sapiens")))), "On <i>Homo sapiens</i>")
  * ```
@@ -179,7 +179,7 @@ export function toCslMarkup(rich: RichText): string {
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { stripCslMarkup } from "@thomasfosterau/effect-bib"
+ * import { stripCslMarkup } from "@thomasfosterau/effect-bib/Render"
  *
  * assert.strictEqual(stripCslMarkup("The <i>Beagle</i> voyage"), "The Beagle voyage")
  * ```

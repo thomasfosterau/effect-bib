@@ -1,19 +1,17 @@
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
+import { HighlightSkipReason } from "@thomasfosterau/effect-bib/Highlights";
+import { ImportFormat, ParseMode, SkipReason } from "@thomasfosterau/effect-bib/Parse";
 import {
   CiteMode,
   CitePosition,
-  HighlightSkipReason,
-  ImportFormat,
-  LatexDialect,
   LocatorLabel,
-  ParseMode,
   ReferenceClass,
-  SkipReason,
-} from "@thomasfosterau/effect-bib";
-import { XmlImportFormat } from "@thomasfosterau/effect-bib/xml";
-import { YamlImportFormat } from "@thomasfosterau/effect-bib/yaml";
+} from "@thomasfosterau/effect-bib/Render";
+import { LatexDialect } from "@thomasfosterau/effect-bib/Write";
+import { XmlImportFormat } from "@thomasfosterau/effect-bib/Xml";
+import { YamlImportFormat } from "@thomasfosterau/effect-bib/Yaml";
 
 const expectLiterals = <const A extends readonly [string, ...string[]]>(
   schema: Schema.Literals<A>,

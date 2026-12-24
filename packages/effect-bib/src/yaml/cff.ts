@@ -1,7 +1,7 @@
 /**
  * Citation File Format 1.2.0 (`CITATION.cff`), read with full YAML through
  * `effect/encoding/Yaml` and written as block YAML. This module is behind the
- * `./yaml` entry point so the root entry never loads the experimental decoder.
+ * `./Yaml` entry point so the root entry never loads the experimental decoder.
  *
  * @module effect-bib/yaml/cff
  * @since 0.4.0
@@ -16,7 +16,7 @@ import * as R from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Yaml from "effect/encoding/Yaml";
-import { decodeDoi } from "../identifiers.ts";
+import { decodeDoi } from "../Identifiers.ts";
 import {
   capped,
   endOutcomes,
@@ -33,9 +33,9 @@ import {
   fromCslJson,
   sanitiseText,
   sanitiseYear,
-} from "../record.ts";
+} from "../Record.ts";
 import { stripCslMarkup } from "../render/markup.ts";
-import { writeYamlMapping } from "../yaml.ts";
+import { writeYamlMapping } from "../yaml-subset.ts";
 import { cleanText, entry, textEntry, underPolicy } from "./values.ts";
 
 /** A CFF work with every upstream member still untrusted. */
@@ -362,7 +362,7 @@ const workInput = (
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { parseCff } from "@thomasfosterau/effect-bib/yaml"
+ * import { parseCff } from "@thomasfosterau/effect-bib/Yaml"
  *
  * const [outcome] = parseCff([
  *   "cff-version: 1.2.0",
@@ -553,8 +553,8 @@ function cffMapping(record: BiblioRecord, options: CffWriteOptions): Schema.Json
  * @example
  * ```ts
  * import * as assert from "node:assert"
- * import { fromCslJson } from "@thomasfosterau/effect-bib"
- * import { parseCff, toCff } from "@thomasfosterau/effect-bib/yaml"
+ * import { fromCslJson } from "@thomasfosterau/effect-bib/Record"
+ * import { parseCff, toCff } from "@thomasfosterau/effect-bib/Yaml"
  *
  * const record = fromCslJson({
  *   type: "software",

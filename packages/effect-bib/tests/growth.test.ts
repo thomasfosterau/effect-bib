@@ -9,13 +9,9 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import { describe, expect } from "vite-plus/test";
-import {
-  CitationSyntax,
-  parseCsv,
-  parseKindleClippings,
-  parseMedline,
-  parseReadwiseCsv,
-} from "../src/index.ts";
+import { CitationSyntax } from "@thomasfosterau/effect-bib";
+import { parseKindleClippings, parseReadwiseCsv } from "@thomasfosterau/effect-bib/Highlights";
+import { parseCsv, parseMedline } from "@thomasfosterau/effect-bib/Parse";
 
 const SIZE = 8000;
 

@@ -8,7 +8,8 @@ import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { decodeDoi, MAX_INPUT_LENGTH } from "@thomasfosterau/effect-bib";
+import { decodeDoi } from "@thomasfosterau/effect-bib/Identifiers";
+import { MAX_INPUT_LENGTH } from "@thomasfosterau/effect-bib/Parse";
 import {
   CrossrefResponse,
   lookupCrossrefByDoi,

@@ -19,6 +19,12 @@ import * as Str from "effect/String";
 import type * as Types from "effect/Types";
 import { assert, describe, expect } from "vite-plus/test";
 import {
+  parseBibtex,
+  parseCslYaml,
+  parseRis,
+  type ParseOutcome,
+} from "@thomasfosterau/effect-bib/Parse";
+import {
   BiblioRecord as BiblioRecordSchema,
   type BiblioRecord,
   type CslDate,
@@ -26,16 +32,10 @@ import {
   type CslJsonItem,
   type CslName,
   fromCslJson,
-  parseBibtex,
-  parseCslYaml,
-  parseRis,
-  type ParseOutcome,
-  stripCslMarkup,
-  toBibtex,
   toCslJson,
-  toCslYaml,
-  toRis,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Record";
+import { stripCslMarkup } from "@thomasfosterau/effect-bib/Render";
+import { toBibtex, toCslYaml, toRis } from "@thomasfosterau/effect-bib/Write";
 
 const parsedOne = (outcomes: readonly ParseOutcome[]): BiblioRecord => {
   expect(outcomes).toHaveLength(1);

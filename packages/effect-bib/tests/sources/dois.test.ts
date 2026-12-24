@@ -21,12 +21,12 @@ import type * as Schema from "effect/Schema";
 import * as Tracer from "effect/Tracer";
 import * as TestClock from "effect/testing/TestClock";
 import { Headers, HttpClient, HttpClientError, HttpClientResponse } from "effect/http";
-import { Doi } from "@thomasfosterau/effect-bib";
+import { Doi } from "@thomasfosterau/effect-bib/Identifiers";
 import {
   BiblioLookup,
   biblioLookupClientLayer,
   type BiblioLookupOptions,
-} from "@thomasfosterau/effect-bib/sources";
+} from "@thomasfosterau/effect-bib/Sources";
 import { expectSome } from "../assert.ts";
 import { withLayer } from "./stub-http.ts";
 

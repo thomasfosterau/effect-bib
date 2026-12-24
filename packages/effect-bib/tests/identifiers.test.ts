@@ -1,6 +1,6 @@
 /**
  * Unit tests for the branded, checksum-validated identifier layer
- * (`src/identifiers.ts`).
+ * (`src/Identifiers.ts`).
  *
  * Covers each checksum (ISBN-10 mod-11, ISBN-13 mod-10/EAN, ISSN mod-11,
  * ORCID ISO 7064 mod-11-2), the ISBN 10↔13 conversions, the canonical
@@ -29,7 +29,7 @@ import {
   decodePmid,
   isbnForms,
   normaliseDoi,
-} from "@thomasfosterau/effect-bib";
+} from "@thomasfosterau/effect-bib/Identifiers";
 import { expectSome } from "./assert.ts";
 
 // ── Deterministic pseudo-random generator (dependency-free property tests) ─

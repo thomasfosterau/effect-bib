@@ -8,8 +8,11 @@
     "src/sources/index.ts",
     "src/xml/index.ts",
     "src/yaml/index.ts",
-    "src/render/index.ts",
-    "src/write/index.ts"
+    "src/Parse.ts",
+    "src/Render.ts",
+    "src/Write.ts",
+    "src/Sources.ts",
+    "src/Yaml.ts"
   ],
   "parseCompilerOptions": "./tsconfig.build.json",
   "examplesCompilerOptions": {
