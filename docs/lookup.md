@@ -6,7 +6,28 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 ## The service
 
-**`BiblioLookup`** — `Context.Service` with `byIsbnRecord(isbn: string)`, `byDoiRecord(doi: string)`, `byDoiCsl(doi: string)` → `Effect<Option<BiblioRecord>, LookupError>` `byDois(dois: ReadonlyArray<Doi>)` → `Effect<HashMap<Doi, BiblioRecord>, LookupError>` and `byTitle(query: string)` → `Effect<readonly BiblioRecord[], LookupError>`. Each method decodes the raw identifier first and fails with `InvalidIdentifier` before any request; a clean upstream 404 is `Option.none()`; `byTitle` never fails on an empty result. `byDoiCsl` asks `https://doi.org` itself for the DOI's CSL-JSON by content negotiation (`Accept: application/vnd.citationstyles.csl+json`), which the DOI's own registration agency answers — Crossref, DataCite or mEDRA — so it reaches DOIs Crossref's API does not hold; the record carries `provenance: { source: "csl-json", retrievedBy: { identifierType: "doi", endpoint: "https://doi.org" } }`.
+**`BiblioLookup`** — `Context.Service` with `byIsbnRecord(isbn: string)`, `byDoiRecord(doi: string)`, `byDoiCsl(doi: string)` → `Effect<Option<BiblioRecord>, LookupError>` `byPmid(pmid: string)`, `byArxiv(id: string)`, `byIdentifier(value: string)` → `Effect<Option<BiblioRecord>, LookupError>`, `byDois(dois: ReadonlyArray<Doi>)` → `Effect<HashMap<Doi, BiblioRecord>, LookupError>` and `byTitle(query: string)` → `Effect<readonly BiblioRecord[], LookupError>`. Each method decodes the raw identifier first and fails with `InvalidIdentifier` before any request; a clean upstream 404 is `Option.none()`; `byTitle` never fails on an empty result. `byDoiCsl` asks `https://doi.org` itself for the DOI's CSL-JSON by content negotiation (`Accept: application/vnd.citationstyles.csl+json`), which the DOI's own registration agency answers — Crossref, DataCite or mEDRA — so it reaches DOIs Crossref's API does not hold; the record carries `provenance: { source: "csl-json", retrievedBy: { identifierType: "doi", endpoint: "https://doi.org" } }`.
+
+## PubMed and arXiv
+
+**`byPmid(pmid)`** asks PubMed, through NCBI's [E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25499/), for the article's MEDLINE record and reads it with `parseMedline`, so the fields match an imported `.nbib` file, `PMC` id and DOI included. The record carries `provenance: { source: "medline", retrievedBy: { identifierType: "pmid", … } }`. Lookups made at the same moment share a request, up to 200 PMIDs each. NCBI asks callers to name themselves, so each request sends `contact` as its `tool` and `email` parameters.
+
+**`byArxiv(id)`** takes a new or old id (`2101.01234`, `hep-th/9901001`), with or without a version, and resolves [the DOI arXiv registers](https://info.arxiv.org/help/doi.html) for it (`10.48550/arXiv.<id>`) the way `byDoiCsl` does, under the `doi` source's limit. arXiv has one DOI for all of an article's versions, so the record describes the latest one and its `identifiers.arxiv` has no version. arXiv's own API is not used: [its terms](https://info.arxiv.org/help/api/tou.html) allow one request every three seconds over all of your machines.
+
+## Any identifier
+
+**`byIdentifier(value)`** looks up whichever of these the value is, by the same decoders as the root entry, and fails with `InvalidIdentifier { kind: "unknown" }` before any request when it is none of them:
+
+| Value | Looked up by |
+| --- | --- |
+| DOI, or a `doi.org` address | `byDoiRecord`, then `byDoiCsl` when Crossref does not hold it |
+| arXiv id, or an `arxiv.org` address | `byArxiv` |
+| PMCID (`PMC3159421`) | the PMID the [PMC ID Converter](https://pmc.ncbi.nlm.nih.gov/tools/id-converter-api) gives, or else the DOI |
+| ISBN | `byIsbnRecord` |
+| PMID (digits, `PMID:` optional) | `byPmid` |
+| any other `http(s)` address | `byUrl`, returning the page's record |
+
+A web address is fetched under the [request policy](#fetching-a-page-byurl-and-the-request-policy), so take care with values from people you don't trust: read what the policy does not cover first.
 
 ## Many DOIs
 
@@ -76,7 +97,7 @@ const lookupLayer = biblioLookupLayer({
 program.pipe(Effect.provide(lookupLayer)); // Effect<Option<BiblioRecord>, LookupError>
 ```
 
-**`credentials`** holds API keys as `Redacted` values. `openAlexApiKey` is sent as `Authorization: Bearer` on every OpenAlex request and nowhere else, and never appears in an error, span or log. OpenAlex works without a key, but [a free one](https://help.openalex.org/api/authentication/) allows three times the requests a second and ten times the daily budget. When the daily budget is spent, lookups fail with `Status` 429.
+**`credentials`** holds API keys as `Redacted` values. `openAlexApiKey` is sent as `Authorization: Bearer` on every OpenAlex request and nowhere else, and never appears in an error, span or log. OpenAlex works without a key, but [a free one](https://help.openalex.org/api/authentication/) allows three times the requests a second and ten times the daily budget. When the daily budget is spent, lookups fail with `Status` 429. `ncbiApiKey` allows 10 PubMed requests a second instead of 3. NCBI takes it only as the `api_key` query parameter: this package keeps it out of errors, spans and logs, but an `HttpClient` of your own that logs request URLs would log it.
 
 ```ts skip-type-checking
 const lookupLayer = biblioLookupLayer({
@@ -87,7 +108,7 @@ const lookupLayer = biblioLookupLayer({
 
 ## Errors
 
-**Errors** — `InvalidIdentifier { kind: "isbn" | "doi", value }` and `RefusedUrl { url, reason }` (fix the input, don't retry) and `LookupFailed { source: LookupSource, reason, description }` (an upstream failure); `LookupError` is their union and `LookupSource` is `"openlibrary" | "crossref" | "openalex" | "doi" | "web"`. A `RefusedUrl` omits credentials, query and fragment from `url`, and uses `<unparseable URL>` for unparseable input. `LookupFailed.description` contains only a fixed reason, status or source name: never a request URL, contact parameter, credential or unnecessary upstream response detail, so errors are safe to log.
+**Errors** — `InvalidIdentifier { kind: "isbn" | "doi" | "arxiv" | "pmid" | "unknown", value }` and `RefusedUrl { url, reason }` (fix the input, don't retry) and `LookupFailed { source: LookupSource, reason, description }` (an upstream failure); `LookupError` is their union and `LookupSource` is `"openlibrary" | "crossref" | "openalex" | "doi" | "web" | "pubmed"`. A `RefusedUrl` omits credentials, query and fragment from `url`, and uses `<unparseable URL>` for unparseable input. `LookupFailed.description` contains only a fixed reason, status or source name: never a request URL, contact parameter, credential or unnecessary upstream response detail, so errors are safe to log.
 
 **`LookupFailed.reason`** says which kind of failure it was, for `Effect.catchReason("LookupFailed", …)`:
 
@@ -102,7 +123,7 @@ const lookupLayer = biblioLookupLayer({
 
 ## Limits and retry
 
-Both are shared by every lookup through the layer, so build the layer once. Crossref and OpenAlex are limited by default, to what they publish for callers like you (checked on 24 December 2026):
+Both are shared by every lookup through the layer, so build the layer once. Crossref, OpenAlex and PubMed are limited by default, to what they publish for callers like you (checked on 24 December 2026):
 
 | Service | Caller | Requests for one record | Requests for a list | At once |
 | --- | --- | --- | --- | --- |
@@ -110,8 +131,10 @@ Both are shared by every lookup through the layer, so build the layer once. Cros
 | Crossref | gives none | 5 a second | 1 a second | 1 |
 | OpenAlex | has a key in `credentials` | 30 a second | the same 30 | no limit |
 | OpenAlex | has none | 10 a second | the same 10 | no limit |
+| PubMed | has a key in `credentials` | 10 a second | the same 10 | no limit |
+| PubMed | has none | 3 a second | the same 3 | no limit |
 
-Sources: Crossref's [December 2025](https://crossref.org/blog/announcing-changes-to-rest-api-rate-limits/) and [July 2026](https://community.crossref.org/t/refining-rest-api-limits-for-improved-stability-and-reliability/16137) announcements, and OpenAlex's [authentication page](https://help.openalex.org/api/authentication/). When Crossref's `x-rate-limit-limit` and `x-rate-limit-interval` headers state a slower rate, that kind of request slows to match until they state a faster one; they never raise it above the table. The other sources are not limited by default, and nothing is retried unless you ask.
+Sources: Crossref's [December 2025](https://crossref.org/blog/announcing-changes-to-rest-api-rate-limits/) and [July 2026](https://community.crossref.org/t/refining-rest-api-limits-for-improved-stability-and-reliability/16137) announcements, OpenAlex's [authentication page](https://help.openalex.org/api/authentication/), and NLM on [E-utilities limits](https://support.nlm.nih.gov/knowledgebase/article/KA-05317/en-us). When Crossref's `x-rate-limit-limit` and `x-rate-limit-interval` headers state a slower rate, that kind of request slows to match until they state a faster one; they never raise it above the table. The other sources are not limited by default, and nothing is retried unless you ask.
 
 ```ts skip-type-checking
 const lookupLayer = biblioLookupLayer({

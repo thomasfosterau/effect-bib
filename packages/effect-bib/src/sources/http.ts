@@ -79,6 +79,36 @@ const onHttpError = (
     ),
   );
 
+/** GETs a bounded body and reads it with `decode`, as one exchange under the policy in force. */
+const boundedGet = <A, R>(
+  client: HttpClient.HttpClient,
+  url: string,
+  source: LookupSource,
+  kind: RequestKind,
+  decode: (text: string) => Effect.Effect<A, Schema.SchemaError, R>,
+): Effect.Effect<Option.Option<A>, LookupFailed, R> =>
+  client.get(url).pipe(
+    observing(source, kind),
+    Effect.flatMap((response) =>
+      readBoundedText(response, MAX_INPUT_LENGTH, source).pipe(
+        Effect.flatMap(decode),
+        Effect.asSome,
+      ),
+    ),
+    Effect.catchTags({
+      HttpClientError: (error) => onHttpError(error, source),
+      SchemaError: () =>
+        Effect.fail(
+          new LookupFailed({
+            source,
+            reason: new UnexpectedBodyReason(),
+            description: `${source} response did not match the expected shape`,
+          }),
+        ),
+    }),
+    (exchange) => runExchange(exchange, source, kind),
+  );
+
 /**
  * Builds a JSON GET helper bound to a base URL and a source name. Reads at
  * most `MAX_INPUT_LENGTH` bytes within the shared ten-second timeout, then
@@ -97,24 +127,26 @@ export const jsonGet =
     schema: S,
     kind: RequestKind = "single",
   ): Effect.Effect<Option.Option<S["Type"]>, LookupFailed, S["DecodingServices"]> =>
-    client.get(`${base}${path}`).pipe(
-      observing(source, kind),
-      Effect.flatMap((response) =>
-        readBoundedText(response, MAX_INPUT_LENGTH, source).pipe(
-          Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
-          Effect.asSome,
-        ),
-      ),
-      Effect.catchTags({
-        HttpClientError: (error) => onHttpError(error, source),
-        SchemaError: () =>
-          Effect.fail(
-            new LookupFailed({
-              source,
-              reason: new UnexpectedBodyReason(),
-              description: `${source} response did not match the expected shape`,
-            }),
-          ),
-      }),
-      (exchange) => runExchange(exchange, source, kind),
+    boundedGet(
+      client,
+      `${base}${path}`,
+      source,
+      kind,
+      Schema.decodeEffect(Schema.fromJsonString(schema)),
     );
+
+/** Text that is not markup or JSON, which a text service sends only to report a fault. */
+const PlainText = Schema.String.check(Schema.isPattern(/^(?!\s*[<{])/));
+
+/**
+ * GETs a plain-text body, with the bounds and failures of {@link jsonGet}.
+ *
+ * @since 0.6.0
+ */
+export const textGet = (
+  client: HttpClient.HttpClient,
+  url: string,
+  source: LookupSource,
+  kind: RequestKind,
+): Effect.Effect<Option.Option<string>, LookupFailed> =>
+  boundedGet(client, url, source, kind, Schema.decodeEffect(PlainText));

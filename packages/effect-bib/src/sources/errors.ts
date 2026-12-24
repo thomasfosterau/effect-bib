@@ -13,18 +13,27 @@ import * as Schema from "effect/Schema";
 
 /**
  * The external source authorities a lookup can fail against: `doi` is
- * content negotiation at `doi.org`, `web` a page fetched by `byUrl`.
+ * content negotiation at `doi.org`, `web` a page fetched by `byUrl`,
+ * `pubmed` NCBI's E-utilities and PMC ID Converter.
  *
  * @since 0.1.0
  */
-export const LookupSource = Schema.Literals(["openlibrary", "crossref", "openalex", "doi", "web"]);
+export const LookupSource = Schema.Literals([
+  "openlibrary",
+  "crossref",
+  "openalex",
+  "doi",
+  "web",
+  "pubmed",
+]);
 /**
  * @since 0.1.0
  */
 export type LookupSource = typeof LookupSource.Type;
 
 /**
- * A bad identifier the caller supplied — fix the input, don't retry.
+ * A bad identifier the caller supplied — fix the input, don't retry. The
+ * kind is `unknown` when `byIdentifier` was given something it does not know.
  *
  * @since 0.1.0
  */
@@ -32,7 +41,7 @@ export class InvalidIdentifier extends Schema.TaggedError<
   InvalidIdentifier,
   { readonly brand: unique symbol }
 >()("InvalidIdentifier", {
-  kind: Schema.Literals(["isbn", "doi"]),
+  kind: Schema.Literals(["isbn", "doi", "arxiv", "pmid", "unknown"]),
   value: Schema.String,
 }) {}
 

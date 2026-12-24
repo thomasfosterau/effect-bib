@@ -1,5 +1,5 @@
 /**
- * The request limits Crossref and OpenAlex publish, as read on 24 December
+ * The request limits Crossref, OpenAlex and NCBI publish, as read on 24 December
  * 2026. `docs/lookup.md` lists them with their sources; change both together.
  *
  * @copyright Thomas Foster
@@ -36,7 +36,9 @@ const CROSSREF_PUBLIC: PublishedLimit = {
 export const publishedLimits = (caller: {
   readonly hasEmail: boolean;
   readonly hasOpenAlexKey: boolean;
+  readonly hasNcbiKey: boolean;
 }): Partial<Record<LookupSource, PublishedLimit>> => ({
   crossref: caller.hasEmail ? CROSSREF_POLITE : CROSSREF_PUBLIC,
   openalex: { rate: perSecond(caller.hasOpenAlexKey ? 30 : 10) },
+  pubmed: { rate: perSecond(caller.hasNcbiKey ? 10 : 3) },
 });

@@ -11,6 +11,7 @@
  * **Sources.** `byIsbnRecord` resolves via OpenLibrary, `byDoiRecord` via
  * Crossref, `byDois` and `byTitle` via OpenAlex. Crossref stays the authority
  * for one DOI; OpenAlex answers for many, whichever agency registered them.
+ * `byPmid` resolves via PubMed and `byArxiv` via the DOI arXiv registers.
  *
  * A clean upstream 404 is `Option.none()`; every other failure is the typed
  * {@link LookupError} channel. Both layers take the caller's
@@ -33,7 +34,15 @@ import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Str from "effect/String";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { decodeDoi, decodeIsbn, type Doi } from "../identifiers.ts";
+import {
+  decodeArxiv,
+  decodeDoi,
+  decodeIsbn,
+  decodePmcid,
+  decodePmid,
+  type Doi,
+  type Pmcid,
+} from "../identifiers.ts";
 import { type EmbeddedMetadata } from "../embedded.ts";
 import { type BiblioRecord } from "../record.ts";
 import { type LookupContact } from "./contact.ts";
@@ -45,7 +54,10 @@ import {
   exchangePolicyOf,
 } from "./exchange.ts";
 import { lookupDoiCsl } from "./doi.ts";
-import { crossrefDoiResolver, DoiRequest, openAlexDoiResolver } from "./dois.ts";
+import { crossrefDoiResolver, openAlexDoiResolver } from "./dois.ts";
+import { lookupArxiv } from "./arxiv.ts";
+import { requestRecord } from "./batching.ts";
+import { convertPmcid, pubMedResolver } from "./pubmed.ts";
 import { lookupOpenLibraryByIsbn } from "./openlibrary.ts";
 import { searchOpenAlexByTitle } from "./openalex.ts";
 import { type ResolveAddresses } from "./fetch-policy.ts";
@@ -61,6 +73,10 @@ import { lookupWebPage } from "./web.ts";
  */
 const userAgent = (contact: LookupContact): string =>
   `${contact.product} (mailto:${contact.email})`;
+
+/** An `http(s)` address, which `byUrl` then holds to the request policy. */
+const decodeWebAddress = (raw: string): Option.Option<string> =>
+  Option.filter(Option.some(raw.trim()), (value) => /^https?:\/\//i.test(value));
 
 /** Decodes a DOI or fails with the public identifier error. */
 const decodeDoiOrFail = Effect.fnUntraced(function* (raw: string) {
@@ -81,6 +97,12 @@ export interface LookupCredentials {
    * 30 requests a second instead of 10, and ten times the daily budget.
    */
   readonly openAlexApiKey?: Redacted.Redacted;
+  /**
+   * An NCBI API key, for PubMed: 10 requests a second instead of 3. NCBI
+   * takes it only as the `api_key` query parameter, so an `HttpClient` of
+   * your own that logs request URLs would log it.
+   */
+  readonly ncbiApiKey?: Redacted.Redacted;
 }
 
 /**
@@ -106,7 +128,7 @@ export interface BiblioLookupOptions {
   readonly credentials?: LookupCredentials;
   /**
    * How fast each source may be asked, shared by every lookup through the
-   * layer. Crossref and OpenAlex have defaults, the limits they publish for
+   * layer. Crossref, OpenAlex and PubMed have defaults, the limits they publish for
    * callers like you; naming one here replaces its defaults, and `{}` lifts
    * them. Any other source is limited only when named. `web` is one limit for
    * every site `byUrl` reaches, and `doi` one for `byDoiCsl`, whichever
@@ -157,6 +179,9 @@ export interface BiblioLookupOptions {
  *   byDoiRecord: () => Effect.succeed(Option.none()),
  *   byDois: () => Effect.succeed(HashMap.empty()),
  *   byDoiCsl: () => Effect.succeed(Option.none()),
+ *   byPmid: () => Effect.succeed(Option.none()),
+ *   byArxiv: () => Effect.succeed(Option.none()),
+ *   byIdentifier: () => Effect.succeed(Option.none()),
  *   byTitle: () => Effect.succeed([]),
  *   byUrl: () => Effect.succeed(Option.none()),
  * })
@@ -191,6 +216,26 @@ export class BiblioLookup extends Context.Service<
      * agency registered the DOI (Crossref, DataCite, …).
      */
     readonly byDoiCsl: (doi: string) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
+    /**
+     * PubMed lookup by PMID. Lookups made at the same moment share a
+     * request, up to 200 to each.
+     */
+    readonly byPmid: (pmid: string) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
+    /**
+     * arXiv lookup by id, through the DOI arXiv registers. The record
+     * describes the latest version, whatever version the id names.
+     */
+    readonly byArxiv: (id: string) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
+    /**
+     * Looks up a DOI, arXiv id, PMCID, PMID, ISBN or web address, whichever
+     * the value is; anything else fails with `InvalidIdentifier`. A DOI
+     * Crossref does not hold is asked for at `doi.org`, a PMCID through the
+     * PMID or DOI it stands for, and a web address gives the page's record.
+     * Digits alone read as a PMID, or an ISBN when they are one.
+     */
+    readonly byIdentifier: (
+      value: string,
+    ) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
     /** CSL-native title search via OpenAlex, ranked by upstream relevance. */
     readonly byTitle: (query: string) => Effect.Effect<readonly BiblioRecord[], LookupError>;
     /**
@@ -222,11 +267,13 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   retry,
 }: BiblioLookupOptions) {
   const openAlexApiKey = Option.fromUndefinedOr(credentials?.openAlexApiKey);
+  const ncbiApiKey = Option.fromUndefinedOr(credentials?.ncbiApiKey);
   const policy = yield* exchangePolicyOf({
     limits,
     published: publishedLimits({
       hasEmail: Str.isNonEmpty(contact.email.trim()),
       hasOpenAlexKey: Option.isSome(openAlexApiKey),
+      hasNcbiKey: Option.isSome(ncbiApiKey),
     }),
     retry: Option.fromUndefinedOr(retry),
   });
@@ -261,6 +308,9 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   const crossrefDois = crossrefDoiResolver(client);
   const openAlexDois = openAlexDoiResolver(openAlexClient, contact);
 
+  const pubMed = pubMedResolver(client, contact, ncbiApiKey);
+  const hopOptions = resolveAddresses === undefined ? {} : { resolveAddresses };
+
   const byIsbnRecord = Effect.fn("BiblioLookup.byIsbnRecord")(function* (raw: string) {
     const isbn = decodeIsbn(raw);
     if (Option.isNone(isbn)) return yield* new InvalidIdentifier({ kind: "isbn", value: raw });
@@ -269,16 +319,16 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
 
   const byDoiRecord = Effect.fn("BiblioLookup.byDoiRecord")(function* (raw: string) {
     const doi = yield* decodeDoiOrFail(raw);
-    return yield* Effect.request(new DoiRequest({ doi }), crossrefDois);
+    return yield* requestRecord(doi, crossrefDois);
   }, underPolicy);
 
   const byDois = Effect.fn("BiblioLookup.byDois")(function* (raw: ReadonlyArray<Doi>) {
     const dois = yield* Effect.forEach(raw, decodeDoiOrFail, { concurrency: 1 });
     const found = yield* Effect.forEach(
-      Arr.dedupe(dois),
+      dois,
       (doi) =>
         Effect.map(
-          Effect.request(new DoiRequest({ doi }), openAlexDois),
+          requestRecord(doi, openAlexDois),
           Option.map((record) => [doi, record] as const),
         ),
       { concurrency: "unbounded" },
@@ -288,11 +338,19 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
 
   const byDoiCsl = Effect.fn("BiblioLookup.byDoiCsl")(function* (raw: string) {
     const doi = yield* decodeDoiOrFail(raw);
-    return yield* lookupDoiCsl(
-      client,
-      doi,
-      resolveAddresses === undefined ? {} : { resolveAddresses },
-    );
+    return yield* lookupDoiCsl(client, doi, hopOptions);
+  }, underPolicy);
+
+  const byPmid = Effect.fn("BiblioLookup.byPmid")(function* (raw: string) {
+    const pmid = decodePmid(raw);
+    if (Option.isNone(pmid)) return yield* new InvalidIdentifier({ kind: "pmid", value: raw });
+    return yield* requestRecord(pmid.value, pubMed);
+  }, underPolicy);
+
+  const byArxiv = Effect.fn("BiblioLookup.byArxiv")(function* (raw: string) {
+    const id = decodeArxiv(raw);
+    if (Option.isNone(id)) return yield* new InvalidIdentifier({ kind: "arxiv", value: raw });
+    return yield* lookupArxiv(client, id.value, hopOptions);
   }, underPolicy);
 
   const byTitle = Effect.fn("BiblioLookup.byTitle")(function* (query: string) {
@@ -300,14 +358,54 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   }, underPolicy);
 
   const byUrl = Effect.fn("BiblioLookup.byUrl")(function* (url: string) {
-    return yield* lookupWebPage(
-      pageClient,
-      url,
-      resolveAddresses === undefined ? {} : { resolveAddresses },
-    );
+    return yield* lookupWebPage(pageClient, url, hopOptions);
   }, underPolicy);
 
-  return { byIsbnRecord, byDoiRecord, byDois, byDoiCsl, byTitle, byUrl } as const;
+  /** A DOI's record from Crossref, else from whichever agency registered it. */
+  const byAnyDoi = Effect.fnUntraced(function* (doi: Doi) {
+    const record = yield* byDoiRecord(doi);
+    return Option.isSome(record) ? record : yield* byDoiCsl(doi);
+  });
+
+  /** A PMC article's record: PubMed's, else its DOI's. */
+  const byPmcid = Effect.fnUntraced(function* (pmcid: Pmcid) {
+    const { pmid, doi } = yield* convertPmcid(client, pmcid, contact);
+    const record = yield* Effect.transposeOption(Option.map(pmid, byPmid));
+    if (Option.isSome(Option.flatten(record))) return Option.flatten(record);
+    return Option.flatten(yield* Effect.transposeOption(Option.map(doi, byAnyDoi)));
+  });
+
+  const byIdentifier = Effect.fn("BiblioLookup.byIdentifier")(function* (raw: string) {
+    // No two decoders accept the same value, except that a `doi.org` or
+    // `arxiv.org` address is also a web address, which is why that is last.
+    const lookup = Option.firstSomeOf([
+      Option.map(decodeDoi(raw), byAnyDoi),
+      Option.map(decodeArxiv(raw), byArxiv),
+      Option.map(decodePmcid(raw), byPmcid),
+      Option.map(decodeIsbn(raw), byIsbnRecord),
+      Option.map(decodePmid(raw), byPmid),
+      Option.map(decodeWebAddress(raw), (url) =>
+        Effect.map(
+          byUrl(url),
+          Option.flatMap(({ page }) => page),
+        ),
+      ),
+    ]);
+    if (Option.isNone(lookup)) return yield* new InvalidIdentifier({ kind: "unknown", value: raw });
+    return yield* lookup.value;
+  }, underPolicy);
+
+  return {
+    byIsbnRecord,
+    byDoiRecord,
+    byDois,
+    byDoiCsl,
+    byPmid,
+    byArxiv,
+    byIdentifier,
+    byTitle,
+    byUrl,
+  } as const;
 });
 
 /**

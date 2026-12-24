@@ -30,7 +30,7 @@ assert.strictEqual(renderReference(record, { style: apaStyle }), "(n.d.). Sapien
 
 | Package | Entry points |
 | --- | --- |
-| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (records, identifiers, parsers and writers, dedup, rendering; browser-safe), `./CitationSyntax` (Pandoc and LaTeX citations; also in `.`), `./record` (the record model alone, `effect` only), `./sources` (Crossref / OpenAlex / OpenLibrary lookup over `HttpClient`), `./xml` (EndNote XML and MODS), `./yaml` (CITATION.cff and Hayagriva) |
+| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (records, identifiers, parsers and writers, dedup, rendering; browser-safe), `./CitationSyntax` (Pandoc and LaTeX citations; also in `.`), `./record` (the record model alone, `effect` only), `./sources` (Crossref / OpenAlex / OpenLibrary / PubMed lookup over `HttpClient`), `./xml` (EndNote XML and MODS), `./yaml` (CITATION.cff and Hayagriva) |
 
 ## Docs
 

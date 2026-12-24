@@ -1,6 +1,6 @@
 # `@thomasfosterau/effect-bib`
 
-Bibliographic toolkit on Effect: CSL-JSON records as Effect Schema, checksummed ISBN / DOI / ISSN / ORCID identifiers, BibTeX / RIS / CSV / CSL-JSON / CSL YAML / CITATION.cff / Hayagriva parsing and BibTeX / BibLaTeX / RIS / CSL YAML / CITATION.cff / Hayagriva writing, same-work dedup scoring, APA / Vancouver / Chicago rendering, and Crossref / OpenAlex / OpenLibrary lookup over Effect's `HttpClient`.
+Bibliographic toolkit on Effect: CSL-JSON records as Effect Schema, checksummed ISBN / DOI / ISSN / ORCID identifiers, BibTeX / RIS / CSV / CSL-JSON / CSL YAML / CITATION.cff / Hayagriva parsing and BibTeX / BibLaTeX / RIS / CSL YAML / CITATION.cff / Hayagriva writing, same-work dedup scoring, APA / Vancouver / Chicago rendering, and Crossref / OpenAlex / OpenLibrary / PubMed lookup over Effect's `HttpClient`.
 
 > [!CAUTION]
 > Experimental and pre-1.0, largely written with Claude Code. The API may change between minor versions.

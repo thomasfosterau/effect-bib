@@ -9,17 +9,14 @@
 
 import * as Arr from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as HashMap from "effect/HashMap";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
-import * as Request from "effect/Request";
-import * as RequestResolver from "effect/RequestResolver";
 import * as Schema from "effect/Schema";
 import { type HttpClient } from "effect/http";
 import { decodeDoi, type Doi } from "../identifiers.ts";
 import { type BiblioRecord } from "../record.ts";
+import { type Found, recordResolver, type RecordResolver } from "./batching.ts";
 import { type LookupContact } from "./contact.ts";
 import { CrossrefResponse, lookupCrossrefByDoi, normaliseCrossrefRecord } from "./crossref.ts";
 import { CROSSREF_BASE, OPENALEX_BASE } from "./endpoints.ts";
@@ -37,31 +34,6 @@ const MAX_BATCH = 100;
 
 /** The most encoded characters of DOIs in one request, well inside OpenAlex's 8,190-byte URLs. */
 const MAX_BATCH_LENGTH = 6_000;
-
-/** The outcome of looking one DOI up. */
-type Answer = Effect.Effect<Option.Option<BiblioRecord>, LookupFailed>;
-
-/** The records a list request found, by DOI. */
-type Found = HashMap.HashMap<Doi, BiblioRecord>;
-
-/** How one service answers for DOIs. */
-interface DoiSource {
-  readonly one: (doi: Doi) => Answer;
-  readonly many: (dois: readonly Doi[]) => Effect.Effect<Found, LookupFailed>;
-  /** Settles a DOI the list request did not return. */
-  readonly missing: (doi: Doi) => Answer;
-}
-
-/**
- * One DOI to look up.
- *
- * @since 0.6.0
- */
-export class DoiRequest extends Request.TaggedClass("DoiRequest")<
-  { readonly doi: Doi },
-  Option.Option<BiblioRecord>,
-  LookupFailed
-> {}
 
 /** Whether a DOI can sit in a filter, where `,` and `|` separate values and cannot be escaped. */
 const fitsFilter = (doi: Doi): boolean => !/[,|]/.test(doi);
@@ -83,51 +55,8 @@ const groupsOf = (dois: readonly Doi[]): ReadonlyArray<readonly Doi[]> => [
   ...Arr.flatMap(Arr.chunksOf(Arr.filter(dois, fitsFilter), MAX_BATCH), splitByLength),
 ];
 
-const makeResolver = ({
-  one,
-  many,
-  missing,
-}: DoiSource): RequestResolver.RequestResolver<DoiRequest> =>
-  RequestResolver.make((entries) => {
-    const waiting = Arr.groupBy(entries, ({ request }) => request.doi);
-    const settle = (doi: Doi, answer: Answer) =>
-      Effect.flatMap(Effect.exit(answer), (exit) =>
-        Effect.forEach(waiting[doi] ?? [], Request.complete(exit), {
-          concurrency: 1,
-          discard: true,
-        }),
-      );
-    const ask = (group: readonly Doi[]) =>
-      group.length === 1
-        ? Effect.forEach(group, (doi) => settle(doi, one(doi)), { concurrency: 1, discard: true })
-        : Effect.flatMap(Effect.exit(many(group)), (exit) =>
-            Effect.forEach(
-              group,
-              (doi) =>
-                settle(
-                  doi,
-                  Exit.isFailure(exit)
-                    ? Effect.failCause(exit.cause)
-                    : Option.match(HashMap.get(exit.value, doi), {
-                        onNone: () => missing(doi),
-                        onSome: Effect.succeedSome,
-                      }),
-                ),
-              { concurrency: "unbounded", discard: true },
-            ),
-          );
-    return Effect.forEach(
-      groupsOf(Arr.map(R.values(waiting), ([first]) => first.request.doi)),
-      ask,
-      {
-        concurrency: "unbounded",
-        discard: true,
-      },
-    );
-  });
-
 /** Records by the DOI each carries; the first wins, as the service ranks them. */
-const byOwnDoi = (records: readonly BiblioRecord[]): Found =>
+const byOwnDoi = (records: readonly BiblioRecord[]): Found<Doi> =>
   HashMap.fromIterable(
     Arr.flatMap(Arr.reverse(records), (record) =>
       record.identifiers.doi === undefined ? [] : [[record.identifiers.doi, record] as const],
@@ -148,8 +77,9 @@ const OPENALEX_FIELDS =
 export const openAlexDoiResolver = (
   client: HttpClient.HttpClient,
   contact: LookupContact,
-): RequestResolver.RequestResolver<DoiRequest> =>
-  makeResolver({
+): RecordResolver<Doi> =>
+  recordResolver({
+    groups: groupsOf,
     one: (doi) => lookupOpenAlexByDoi(client, doi, contact),
     many: Effect.fn("lookupOpenAlexByDois")(function* (dois: readonly Doi[]) {
       const params = new URLSearchParams({
@@ -206,11 +136,10 @@ const isListFault = ({ reason }: LookupFailed): boolean =>
  *
  * @since 0.6.0
  */
-export const crossrefDoiResolver = (
-  client: HttpClient.HttpClient,
-): RequestResolver.RequestResolver<DoiRequest> => {
+export const crossrefDoiResolver = (client: HttpClient.HttpClient): RecordResolver<Doi> => {
   const one = (doi: Doi) => lookupCrossrefByDoi(client, doi);
-  return makeResolver({
+  return recordResolver({
+    groups: groupsOf,
     one,
     many: Effect.fn("lookupCrossrefByDois")(
       function* (dois: readonly Doi[]) {
@@ -230,7 +159,7 @@ export const crossrefDoiResolver = (
           ),
         );
       },
-      Effect.catchIf(isListFault, () => Effect.succeed<Found>(HashMap.empty())),
+      Effect.catchIf(isListFault, () => Effect.succeed<Found<Doi>>(HashMap.empty())),
     ),
     missing: one,
   });
