@@ -6,7 +6,7 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 ## Formats, options and outcomes
 
-**`parseBibliographicFile(content, format, options?): ParseOutcome[]`** — `format` is `ImportFormat` (`"bibtex" | "zotero-json" | "csl-yaml" | "csv" | "ris" | "medline" | "refer"`); the per-format parsers `parseBibtex`, `parseZoteroJson`, `parseCslYaml`, `parseCsv`, `parseRis`, `parseMedline`, `parseRefer` (each `(content, options?)`) are exported too, and **`detectFormat(content): Option<ImportFormat>`** guesses the format from the content. Pure and network-free; the BibTeX scanner is a grammar in [`@thomasfosterau/effect-parse`](https://github.com/thomasfosterau/effect-parse) combinators, with brace nesting capped at 32 levels (deeper nesting stops the scan like an unbalanced tail). One `ParseOutcome` per source entry: `{ outcome: "parsed", record, position? }` or `{ outcome: "skipped", reason: SkipReason, position? }`, where `position` is the entry's `SourcePosition` (`{ offset, line, column }` of a BibTeX entry's `@`, an RIS `TY` line, the first line of a MEDLINE or Refer record, or a CSV row; CSL-JSON has none). An entry's key (BibTeX's citation key, RIS `ID`, a CSV `key` / `citation key` / `id` column, CSL-JSON `id` / `citation-key`) is the record's `id` and `citation-key`.
+**`parseBibliographicFile(content, format, options?): ParseOutcome[]`** — `format` is `ImportFormat` (`"bibtex" | "zotero-json" | "csl-yaml" | "csv" | "ris" | "medline" | "refer"`); the per-format parsers `parseBibtex`, `parseZoteroJson`, `parseCslYaml`, `parseCsv`, `parseRis`, `parseMedline`, `parseRefer` (each `(content, options?)`) are exported too, and **`detectFormat(content): Option<ImportFormat>`** guesses the format from the content. Pure and network-free; the BibTeX scanner is a grammar in [`@thomasfosterau/effect-parse`](https://github.com/thomasfosterau/effect-parse) combinators, with brace nesting capped at 32 levels (deeper nesting stops the scan like an unbalanced tail). One `ParseOutcome` per source entry: `{ outcome: "parsed", record, position }` or `{ outcome: "skipped", reason: SkipReason, position }`, where `position` is an `Option` of the entry's `SourcePosition` (`{ offset, line, column }` of a BibTeX entry's `@`, an RIS `TY` line, the first line of a MEDLINE or Refer record, or a CSV row; `Option.none()` for CSL-JSON, CSL YAML and an outcome about the whole file). An entry's key (BibTeX's citation key, RIS `ID`, a CSV `key` / `citation key` / `id` column, CSL-JSON `id` / `citation-key`) is the record's `id` and `citation-key`.
 
 `options` is a `ParseOptions`: `mode` (`ParseMode`) and the bounds. In the default `"import"` mode a record needs a title and at least one dedup identifier (ISBN or DOI), else it is skipped (`"no-title"` / `"no-identifier"`); in `"lenient"` mode every entry the format admits is a record, as a document's bibliography needs. CSL-JSON and CSL YAML items are read in full with `fromCslJson` in either mode (an item with no `type` takes one from its identifier in `"import"` mode). `maxRecords` (default `MAX_RECORDS`, 5000), `maxInputLength` (default `MAX_INPUT_LENGTH`, 8,000,000 code units), `maxFieldLength` and `maxAuthors` set the bounds; input over the input cap is one `"too-large"` outcome, and entries past the record cap one trailing `"truncated"` outcome. `"malformed"` marks an entry (or a whole JSON or CSV file) that could not be read.
 
@@ -27,7 +27,7 @@ assert.strictEqual(outcomes[1].outcome === "skipped" ? outcomes[1].reason : unde
 
 The XML formats are the `./Xml` entry point, since they read with `effect/encoding/Xml`, which is experimental. Each parser returns an `Effect` of the same `ParseOutcome`s that never fails, and takes the same `ParseOptions`. **`parseEndnoteXml(content)`** reads EndNote's XML export: `ref-type`'s `name` (the names of Refer's `%0`) is the type, `titles/title` the title, `contributors/authors` the authors (an Edited Book's are its editors) and `secondary-authors` the editors, `titles/secondary-title` (or `periodical/full-title`) the container, then `volume`, `number`, `pages`, the year of `dates/year`, `publisher`, `isbn` (ISBN and ISSN), `electronic-resource-num` (DOI) and `label` (or `rec-number`) as the `id` and `citation-key`. **`parseMods(content)`** reads MODS, a `<modsCollection>` or one `<mods>`, under any namespace prefix: the main `titleInfo`, authors and editors by `role` (no role reads as an author), the type from a known `genre` or from the `relatedItem type="host"` (a part of a serial is a journal article, of anything else a chapter), the host's title as the container, `originInfo`, `part` details and page `extent`, and the `isbn`, `issn`, `doi`, `pmid`, `pmcid` and `arxiv` `identifier`s. `detectXmlFormat` tells the two apart by their root element, and `parseBibliographicXml(content, format)` dispatches.
 
-The decoder never expands an entity, so a document that uses one (an XXE attempt included) is `malformed`, as is one that is not well-formed: the records before the fault are kept, then one `malformed` outcome ends the list. Records carry no `position`.
+The decoder never expands an entity, so a document that uses one (an XXE attempt included) is `malformed`, as is one that is not well-formed: the records before the fault are kept, then one `malformed` outcome ends the list. Each `position` is `Option.none()`.
 
 ## BibTeX
 
@@ -44,7 +44,7 @@ assert.deepStrictEqual(chapter?.author, [
 ]);
 assert.deepStrictEqual(chapter?.extra, { "tex.others": ["author"] });
 assert.strictEqual(chapter?.["citation-key"], "chapter");
-assert.deepStrictEqual(outcomes[1].position, { offset: 168, line: 3, column: 1 });
+assert.deepStrictEqual(outcomes[1].position, Option.some({ offset: 168, line: 3, column: 1 }));
 
 // A document's bibliography: no identifier needed.
 const [thesis] = parseBibtex(
@@ -93,7 +93,7 @@ assert.strictEqual(
   outcomes[0].outcome === "parsed" ? outcomes[0].record.publisher : undefined,
   "Oxford University Press",
 );
-assert.deepStrictEqual(outcomes[1].position, { offset: 108, line: 3, column: 1 });
+assert.deepStrictEqual(outcomes[1].position, Option.some({ offset: 108, line: 3, column: 1 }));
 ```
 
 ## Reading highlights

@@ -262,11 +262,9 @@ describe("author-date citations", () => {
         "\n",
       ),
     );
-    expect(result.bibliography.entries.map((entry) => entry.id)).toEqual([
-      "smith2001",
-      "smith2004a",
-      "smith2004b",
-    ]);
+    expect(result.bibliography.entries.map((entry) => entry.id)).toEqual(
+      Arr.map(["smith2001", "smith2004a", "smith2004b"], Option.some),
+    );
   });
 
   it("disambiguates by more names, then by initials", () => {
@@ -360,7 +358,9 @@ describe("author-date citations", () => {
       style: apaStyle,
       nocite: ["harari", "unknown"],
     });
-    expect(listed.bibliography.entries.map((entry) => entry.id)).toEqual(["harari", "ray2004"]);
+    expect(listed.bibliography.entries.map((entry) => entry.id)).toEqual(
+      Arr.map(["harari", "ray2004"], Option.some),
+    );
     const all = renderCitations([], records, { style: apaStyle, nocite: "*" });
     expect(all.bibliography.entries).toHaveLength(records.length);
   });

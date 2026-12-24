@@ -120,14 +120,14 @@ describe("parseKindleClippings", () => {
     );
     expect(reasons(outcomes)).toEqual(["bookmark", "no-text", "no-text", "malformed"]);
     const last = outcomes.at(-1);
-    assert(last?.outcome === "skipped" && last.position !== undefined);
-    expect(last.position.line).toBe(16);
+    assert(last?.outcome === "skipped" && Option.isSome(last.position));
+    expect(last.position.value.line).toBe(16);
   });
 
   it("bounds the input, the records and the text", () => {
     const one = clipping("A (B, C)", "- Your Highlight on Location 1", "x".repeat(50));
     expect(parseKindleClippings(one, { maxInputLength: 10 })).toEqual([
-      { outcome: "skipped", reason: "too-large" },
+      { outcome: "skipped", reason: "too-large", position: Option.none() },
     ]);
     const capped = parseKindleClippings(one.repeat(3), { maxRecords: 2, maxTextLength: 5 });
     expect(reasons(capped)).toEqual(["truncated"]);
@@ -177,12 +177,14 @@ describe("parseReadwiseCsv", () => {
 
   it("refuses a file without a Highlight column, and bounds the input and rows", () => {
     expect(parseReadwiseCsv("Title,Author\nA,B")).toEqual([
-      { outcome: "skipped", reason: "malformed" },
+      { outcome: "skipped", reason: "malformed", position: Option.none() },
     ]);
-    expect(parseReadwiseCsv("")).toEqual([{ outcome: "skipped", reason: "malformed" }]);
+    expect(parseReadwiseCsv("")).toEqual([
+      { outcome: "skipped", reason: "malformed", position: Option.none() },
+    ]);
     const rows = `${READWISE_HEADER}\nA,T\nB,T\nC,T`;
     expect(parseReadwiseCsv(rows, { maxInputLength: 10 })).toEqual([
-      { outcome: "skipped", reason: "too-large" },
+      { outcome: "skipped", reason: "too-large", position: Option.none() },
     ]);
     const capped = parseReadwiseCsv(rows, { maxRecords: 2 });
     expect(parsed(capped).map((h) => h.text)).toEqual(["A", "B"]);

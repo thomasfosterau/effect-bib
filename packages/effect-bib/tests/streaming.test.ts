@@ -30,7 +30,7 @@ import {
   parseBibliographic,
   parseBibliographicStream,
 } from "@thomasfosterau/effect-bib/Streaming";
-import { expectAt } from "./assert.ts";
+import { expectAt, skipped, offsetOf, lineOf } from "./assert.ts";
 
 /** `text` cut into chunks of `size` characters. */
 const chunked = (text: string, size: number): Stream.Stream<string> =>
@@ -112,7 +112,7 @@ function vendoredBibtex(): Array<{ readonly name: string; readonly source: strin
 
 /** Outcomes sorted by source position: a crossref child may be emitted out of document order. */
 const byPosition = (outcomes: readonly ParseOutcome[]): readonly ParseOutcome[] =>
-  Arr.sortWith(outcomes, (outcome) => outcome.position?.offset ?? 0, Order.Number);
+  Arr.sortWith(outcomes, offsetOf, Order.Number);
 
 describe("parseBibliographicStream", () => {
   it.effect.each([
@@ -223,7 +223,9 @@ describe("parseBibliographicStream", () => {
       expect(expectAt(outcomes, 2).position).toEqual(
         expectAt(parseBibliographicFile(bibtex, "bibtex"), 2).position,
       );
-      expect(expectAt(outcomes, 2).position).toEqual({ offset: 155, line: 3, column: 1 });
+      expect(expectAt(outcomes, 2).position).toEqual(
+        Option.some({ offset: 155, line: 3, column: 1 }),
+      );
     }),
   );
 
@@ -239,12 +241,8 @@ describe("parseBibliographicStream", () => {
         ].join("\n");
         const outcomes = yield* streamed(bibtex, 9, "bibtex", { mode: "lenient" });
         // The orphan waits for its parent until the end of the input, so it comes last.
-        expect(outcomes.map((outcome) => outcome.position?.line)).toEqual([2, 3, 4, 1]);
-        const byLine = Arr.sortWith(
-          outcomes,
-          (outcome) => outcome.position?.offset ?? 0,
-          Order.Number,
-        );
+        expect(outcomes.map(lineOf)).toEqual(Arr.map([2, 3, 4, 1], Option.some));
+        const byLine = Arr.sortWith(outcomes, offsetOf, Order.Number);
         expect(byLine).toEqual(parseBibliographicFile(bibtex, "bibtex", { mode: "lenient" }));
       }),
   );
@@ -323,9 +321,7 @@ describe("parseBibliographicStream", () => {
 
   it.effect("reads a CSV header without a title column as one malformed outcome", () =>
     Effect.gen(function* () {
-      expect(yield* streamed("author,year\nA,2000\n", 3, "csv")).toEqual([
-        { outcome: "skipped", reason: "malformed" },
-      ]);
+      expect(yield* streamed("author,year\nA,2000\n", 3, "csv")).toEqual([skipped("malformed")]);
       expect(yield* streamed("", 3, "csv")).toEqual([]);
     }),
   );

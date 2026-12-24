@@ -22,6 +22,7 @@ import {
   parseHayagriva,
   toHayagriva,
 } from "@thomasfosterau/effect-bib/Yaml";
+import { skipped } from "./assert.ts";
 
 /** The one record of `source`. */
 function read(source: string, bibtexMarkup = false): BiblioRecord {
@@ -140,6 +141,7 @@ describe("parseHayagriva on the format's reference examples", () => {
           identifiers: { doi: "10.1103/physrevb.102.165126" },
           provenance: { source: "hayagriva" },
         },
+        position: Option.none(),
       },
     ]);
   });
@@ -325,7 +327,7 @@ describe("parseHayagriva on bad input", () => {
   it.each(["a: [", "- a\n- b", "just text", "", "a: { type: book }\na: { type: book }"])(
     "gives one malformed outcome for %j",
     (source) => {
-      expect(parseHayagriva(source)).toEqual([{ outcome: "skipped", reason: "malformed" }]);
+      expect(parseHayagriva(source)).toEqual([skipped("malformed")]);
     },
   );
 
@@ -343,11 +345,9 @@ describe("parseHayagriva on bad input", () => {
     const options = { mode: "lenient", maxRecords: 1 } as const;
     expect(parseHayagriva("a: { title: T }\nb: { title: T }", options)).toEqual([
       expect.objectContaining({ outcome: "parsed" }),
-      { outcome: "skipped", reason: "truncated" },
+      skipped("truncated"),
     ]);
-    expect(parseHayagriva("a: {}", { maxInputLength: 2 })).toEqual([
-      { outcome: "skipped", reason: "too-large" },
-    ]);
+    expect(parseHayagriva("a: {}", { maxInputLength: 2 })).toEqual([skipped("too-large")]);
     const [one] = parseHayagriva('a: { author: ["A, B", "C, D"] }', {
       mode: "lenient",
       maxAuthors: 1,

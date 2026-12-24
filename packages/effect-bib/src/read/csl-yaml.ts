@@ -12,7 +12,13 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { readYaml } from "../yaml-subset.ts";
 import { cslItemOutcomes, readCslItemArray } from "./csl-json.ts";
-import { type ParseOptions, type ParseOutcome, settings, withinInputCap } from "./shared.ts";
+import {
+  type ParseOptions,
+  type ParseOutcome,
+  settings,
+  withinInputCap,
+  skipped,
+} from "./shared.ts";
 
 /** A parsed CSL YAML body: a `references:` mapping (Pandoc's form). */
 const decodeCslReferences = Schema.decodeUnknownOption(
@@ -72,7 +78,7 @@ export function parseCslYaml(content: string, options: ParseOptions = {}): Parse
       ),
     );
     return Option.match(items, {
-      onNone: (): ParseOutcome[] => [{ outcome: "skipped", reason: "malformed" }],
+      onNone: (): ParseOutcome[] => [skipped("malformed")],
       onSome: (list) => cslItemOutcomes(list, config),
     });
   });

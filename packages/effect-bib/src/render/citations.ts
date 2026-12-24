@@ -888,7 +888,7 @@ function bibliographyOf(pass: Pass, ids: readonly string[]): RenderedBibliograph
                 ? toPlainText(rich)
                 : style.renderReference(record, ctx),
             rich,
-            id,
+            id: Option.some(id),
           };
         }),
         constVoid,

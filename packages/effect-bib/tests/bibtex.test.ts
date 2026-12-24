@@ -3,17 +3,19 @@
  * `@string` macros and `#` concatenation, LaTeX → Unicode decoding, BibTeX
  * name rules, `crossref` / `xdata` inheritance, the BibLaTeX field set and
  * dates, the entry-type mapping, and the `extra` passthrough for fields
- * with no typed slot. The import policy (a title and an ISBN or DOI) is
+ * with no typed slot. The import * as Option from "effect/Option";
+import policy (a title and an ISBN or DOI) is
  * unchanged, so every fixture carries a DOI.
  *
  * @module tests/unit/biblio-bibtex
  */
 
+import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { MAX_INPUT_LENGTH, parseBibtex, type ParseOutcome } from "@thomasfosterau/effect-bib/Parse";
 import { MAX_AUTHORS, MAX_TEXT_FIELD_LENGTH } from "@thomasfosterau/effect-bib/Record";
-import { expectAt } from "./assert.ts";
+import { expectAt, skipped } from "./assert.ts";
 
 /** Narrows a `ParseOutcome` to its parsed record, failing the test otherwise. */
 function expectParsed(outcome: ParseOutcome) {
@@ -819,7 +821,11 @@ describe("edge cases", () => {
 
   it("reads an entry with no fields as having none", () => {
     expect(parseBibtex(`@book{onlykey}`)).toEqual([
-      { outcome: "skipped", reason: "no-title", position: { offset: 0, line: 1, column: 1 } },
+      {
+        outcome: "skipped",
+        reason: "no-title",
+        position: Option.some({ offset: 0, line: 1, column: 1 }),
+      },
     ]);
     expect(parseBibtex(`@book{onlykey}`, { mode: "lenient" })).toEqual([
       {
@@ -831,7 +837,7 @@ describe("edge cases", () => {
           identifiers: {},
           provenance: { source: "bibtex" },
         },
-        position: { offset: 0, line: 1, column: 1 },
+        position: Option.some({ offset: 0, line: 1, column: 1 }),
       },
     ]);
   });
@@ -848,11 +854,11 @@ describe("citation keys, positions and lenient mode", () => {
     const [book, page] = parseBibtex(content);
     if (book === undefined) assert.fail("expected the book outcome");
     expect(expectParsed(book)).toMatchObject({ id: "harari2015", "citation-key": "harari2015" });
-    expect(book.position).toEqual({ offset: 13, line: 2, column: 1 });
+    expect(book.position).toEqual(Option.some({ offset: 13, line: 2, column: 1 }));
     expect(page).toMatchObject({
       outcome: "skipped",
       reason: "no-identifier",
-      position: { offset: content.indexOf("@misc"), line: 4, column: 3 },
+      position: Option.some({ offset: content.indexOf("@misc"), line: 4, column: 3 }),
     });
   });
 
@@ -879,7 +885,7 @@ describe("citation keys, positions and lenient mode", () => {
     const content = Array.from({ length: 4 }, (_, i) => `@misc{k${i}, title = {T${i}}}`).join("\n");
     const outcomes = parseBibtex(content, { mode: "lenient", maxRecords: 2 });
     expect(outcomes).toHaveLength(3);
-    expect(outcomes[2]).toEqual({ outcome: "skipped", reason: "truncated" });
+    expect(outcomes[2]).toEqual(skipped("truncated"));
     expect(parseBibtex(content, { mode: "lenient", maxRecords: 4 })).toHaveLength(4);
   });
 
@@ -899,9 +905,7 @@ describe("citation keys, positions and lenient mode", () => {
 
   it("reads input over a raised input cap, and reports input over the cap as too-large", () => {
     const entry = "@misc{k, title = {T}}";
-    expect(parseBibtex(entry, { maxInputLength: 5 })).toEqual([
-      { outcome: "skipped", reason: "too-large" },
-    ]);
+    expect(parseBibtex(entry, { maxInputLength: 5 })).toEqual([skipped("too-large")]);
     expect(
       parseBibtex(entry.padEnd(MAX_INPUT_LENGTH + 10, " "), {
         mode: "lenient",

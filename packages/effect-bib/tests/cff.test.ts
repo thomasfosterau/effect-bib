@@ -16,7 +16,7 @@ import {
   parseCff,
   toCff,
 } from "@thomasfosterau/effect-bib/Yaml";
-import { expectAt } from "./assert.ts";
+import { expectAt, skipped } from "./assert.ts";
 
 /** The records of parsed outcomes, failing the test on a skipped one. */
 function records(outcomes: readonly ParseOutcome[]): BiblioRecord[] {
@@ -221,16 +221,14 @@ describe("CFF mapping precedence and bounds", () => {
   });
 
   it("applies the import policy and input/record/author/field caps", () => {
-    expect(parseCff(minimal)).toEqual([{ outcome: "skipped", reason: "no-identifier" }]);
+    expect(parseCff(minimal)).toEqual([skipped("no-identifier")]);
     expect(parseCff("cff-version: 1.2.0\ndoi: 10.5281/zenodo.123456\n")).toEqual([
-      { outcome: "skipped", reason: "no-title" },
+      skipped("no-title"),
     ]);
-    expect(parseCff(minimal, { maxInputLength: 10 })).toEqual([
-      { outcome: "skipped", reason: "too-large" },
-    ]);
+    expect(parseCff(minimal, { maxInputLength: 10 })).toEqual([skipped("too-large")]);
     const capped = parseCff(withReferences, { mode: "lenient", maxRecords: 2 });
     expect(capped).toHaveLength(3);
-    expect(capped[2]).toEqual({ outcome: "skipped", reason: "truncated" });
+    expect(capped[2]).toEqual(skipped("truncated"));
     const [limited] = records(
       parseCff(minimal, { mode: "lenient", maxFieldLength: 5, maxAuthors: 1 }),
     );
@@ -279,9 +277,7 @@ describe("CFF detection and malformed input", () => {
     "- cff-version\n- 1.2.0",
     "cff-version: 1.2.0\ntitle: 'unterminated",
   ])("rejects malformed or unsupported input %j", (source) => {
-    expect(parseCff(source, { mode: "lenient" })).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
+    expect(parseCff(source, { mode: "lenient" })).toEqual([skipped("malformed")]);
   });
 
   it("is total and bounded for deterministic arbitrary strings and deep nesting", () => {

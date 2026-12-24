@@ -190,6 +190,7 @@ export function renderBibliography(
       label: style.category === "numeric" ? Option.some(`${i + 1}.`) : Option.none(),
       text: style.renderReference(record, ctx),
       rich,
+      id: Option.none(),
     };
   });
   return { style: style.id, entries };

@@ -12,7 +12,7 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 ## Rich text
 
-`renderReferenceRich(record, options): RichText` is the same reference with its formatting kept (APA's italic titles, journals and volumes; a linked DOI), and every `RenderedEntry` carries `rich` beside `text`. `RichText` is a small format-neutral inline AST (`Text`, `Italic`, `Bold`, `SmallCaps`, `Superscript`, `Subscript`, `NoCase`, `Link`, `Display`) with `toPlainText`, `toHtml` (citeproc-js's markup; a link renders only for an `http(s)` or `mailto` URL) and `toMarkdown` adapters. Italics flip-flop as in citeproc-js: italic inside italic (a species name in an italic book title) renders upright, as a `font-style:normal` span in HTML and outside the emphasis in Markdown. The string functions are `toPlainText` over the same tree.
+`renderReferenceRich(record, options): RichText` is the same reference with its formatting kept (APA's italic titles, journals and volumes; a linked DOI), and every `RenderedEntry` carries `rich` beside `text`, and its `id` as an `Option` (`Option.some` from `renderCitations`, whose records have ids). `RichText` is a small format-neutral inline AST (`Text`, `Italic`, `Bold`, `SmallCaps`, `Superscript`, `Subscript`, `NoCase`, `Link`, `Display`) with `toPlainText`, `toHtml` (citeproc-js's markup; a link renders only for an `http(s)` or `mailto` URL) and `toMarkdown` adapters. Italics flip-flop as in citeproc-js: italic inside italic (a species name in an italic book title) renders upright, as a `font-style:normal` span in HTML and outside the emphasis in Markdown. The string functions are `toPlainText` over the same tree.
 
 ## CSL markup in fields
 

@@ -237,7 +237,7 @@ export type Checks = [
   /** _dateVariable */ Assert<OptionalSlot<BiblioRecord, "available-date", CslDate>>,
   /** _categories */ Assert<OptionalSlot<BiblioRecord, "categories", readonly string[]>>,
   /** _outcomeIsTagged */ Assert<Equals<ParseOutcome["outcome"], "parsed" | "skipped">>,
-  /** _outcomePosition */ Assert<OptionalSlot<ParseOutcome, "position", SourcePosition>>,
+  /** _outcomePosition */ Assert<Equals<ParseOutcome["position"], Option.Option<SourcePosition>>>,
   /** _skipReasons */ Assert<
     Equals<SkipReason, "no-identifier" | "no-title" | "malformed" | "too-large" | "truncated">
   >,
@@ -270,6 +270,9 @@ export type Checks = [
   /** _bestKeepsTheCandidateType */ Assert<Equals<Option.Option.Value<typeof best>["id"], number>>,
   /** _bibliographyEntries */ Assert<
     Equals<(typeof bibliography.entries)[number]["label"], Option.Option<string>>
+  >,
+  /** _bibliographyEntryId */ Assert<
+    Equals<(typeof bibliography.entries)[number]["id"], Option.Option<string>>
   >,
   /** _programRequiresTheService */ Assert<Equals<Effect.Services<typeof program>, BiblioLookup>>,
   /** _programFailsOnTheTypedChannel */ Assert<Equals<Effect.Error<typeof program>, LookupError>>,

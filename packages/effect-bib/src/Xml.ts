@@ -29,6 +29,7 @@ import {
   type Settings,
   settings,
   toOutcome,
+  skipped,
 } from "./read/shared.ts";
 import { REFER_TYPES } from "./read/refer.ts";
 import { risNames } from "./read/ris.ts";
@@ -148,19 +149,15 @@ const parseXml = (
 ): Effect.Effect<ParseOutcome[]> => {
   const config = settings(options);
   if (content.length > config.maxInputLength) {
-    return Effect.succeed([{ outcome: "skipped", reason: "too-large" }]);
+    return Effect.succeed([skipped("too-large")]);
   }
   return Effect.map(read(content, config.maxRecords + 1), ({ elements, broken }) => {
     const outcomes = Arr.map(elements.slice(0, config.maxRecords), (element) =>
       outcome(element, config),
     );
     const tail: ReadonlyArray<ParseOutcome> = [
-      ...(elements.length > config.maxRecords
-        ? [{ outcome: "skipped", reason: "truncated" } as const]
-        : []),
-      ...(broken && elements.length <= config.maxRecords
-        ? [{ outcome: "skipped", reason: "malformed" } as const]
-        : []),
+      ...(elements.length > config.maxRecords ? [skipped("truncated")] : []),
+      ...(broken && elements.length <= config.maxRecords ? [skipped("malformed")] : []),
     ];
     return [...outcomes, ...tail];
   });

@@ -12,6 +12,7 @@
  */
 
 import * as Option from "effect/Option";
+import type { ParseOutcome, SkippedEntry, SkipReason } from "@thomasfosterau/effect-bib/Parse";
 import { expect } from "vite-plus/test";
 
 /** The value inside a `Some`; fails the test when the Option is `None`. */
@@ -29,3 +30,18 @@ export function expectAt<A>(values: readonly A[], index: number, what = "a value
     ? expect.fail(`expected ${what} at index ${index}, got undefined`)
     : value;
 }
+
+/** The outcome of an entry skipped with no position. */
+export const skipped = (reason: SkipReason): SkippedEntry => ({
+  outcome: "skipped",
+  reason,
+  position: Option.none(),
+});
+
+/** The offset an outcome's entry starts at, 0 when it has no position. */
+export const offsetOf = (outcome: ParseOutcome): number =>
+  Option.match(outcome.position, { onNone: () => 0, onSome: ({ offset }) => offset });
+
+/** The line an outcome's entry starts on. */
+export const lineOf = (outcome: ParseOutcome): Option.Option<number> =>
+  Option.map(outcome.position, ({ line }) => line);

@@ -27,6 +27,7 @@ import {
   settings,
   toOutcome,
   withinInputCap,
+  skipped,
 } from "./shared.ts";
 
 /** A cell scan's state: the cells closed so far, the open cell's text and whether a quoted span just closed. */
@@ -170,7 +171,7 @@ function csvOutcomes(content: string, config: Settings): ParseOutcome[] {
   if (first === undefined) return [];
   const header = parseCsvLine(first.text);
   const index = csvHeaderIndex(header);
-  if (index.title === undefined) return [{ outcome: "skipped", reason: "malformed" }];
+  if (index.title === undefined) return [skipped("malformed")];
 
   const cell = (cells: readonly string[], key: CsvColumn): Option.Option<string> =>
     Option.flatMap(Option.fromUndefinedOr(index[key]), (column) => Arr.get(cells, column));

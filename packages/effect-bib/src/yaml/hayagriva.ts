@@ -21,6 +21,7 @@ import {
   type ParseOutcome,
   settings,
   withinInputCap,
+  skipped,
 } from "../read/shared.ts";
 import type { BiblioRecord } from "../Record.ts";
 import { citationKeys } from "../write/keys.ts";
@@ -73,7 +74,7 @@ export function parseHayagriva(content: string, options: ParseOptions = {}): Par
       Result.getSuccess(Result.try({ try: () => Yaml.parse(input), catch: () => "malformed" })),
       decodeRoot,
     );
-    if (Option.isNone(root)) return [{ outcome: "skipped", reason: "malformed" }];
+    if (Option.isNone(root)) return [skipped("malformed")];
     const [entries, truncated] = capped(R.toEntries(root.value), config);
     return endOutcomes(
       Arr.map(entries, ([key, value]) => entryOutcome(key, { value }, config)),

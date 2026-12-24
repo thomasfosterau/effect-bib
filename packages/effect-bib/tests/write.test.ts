@@ -19,7 +19,7 @@ import {
 } from "@thomasfosterau/effect-bib/Parse";
 import { type BiblioRecord, fromCslJson, toCslJson } from "@thomasfosterau/effect-bib/Record";
 import { toBibtex, toCslYaml, toRis } from "@thomasfosterau/effect-bib/Write";
-import { expectAt } from "./assert.ts";
+import { expectAt, skipped } from "./assert.ts";
 
 /** The records of parsed outcomes, failing the test on a skipped one. */
 function records(outcomes: readonly ParseOutcome[]): BiblioRecord[] {
@@ -550,15 +550,9 @@ describe("CSL YAML", () => {
   });
 
   it("rejects YAML outside the subset, and a document with no references, as malformed", () => {
-    expect(parseCslYaml("references:\n- &a {title: T}\n- *a\n")).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
-    expect(parseCslYaml("title: Just a document\n")).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
-    expect(parseCslYaml("references:\n  - [unclosed\n")).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
+    expect(parseCslYaml("references:\n- &a {title: T}\n- *a\n")).toEqual([skipped("malformed")]);
+    expect(parseCslYaml("title: Just a document\n")).toEqual([skipped("malformed")]);
+    expect(parseCslYaml("references:\n  - [unclosed\n")).toEqual([skipped("malformed")]);
   });
 });
 
@@ -612,7 +606,7 @@ describe("CSL YAML reader edge cases", () => {
     expect(outcome.outcome === "parsed" ? outcome.record.abstract : undefined).toBe("last");
     expect(one("references:\n- title: T\n  note:")[0].outcome).toBe("parsed");
     expect(one("references:\n- title: T\n  abstract: |\n")[0].outcome).toBe("parsed");
-    expect(one("")).toEqual([{ outcome: "skipped", reason: "malformed" }]);
+    expect(one("")).toEqual([skipped("malformed")]);
   });
 
   it.each([
@@ -632,14 +626,12 @@ describe("CSL YAML reader edge cases", () => {
     ["flow nesting past the limit", `references:\n- ${"[".repeat(70)}${"]".repeat(70)}`],
     ["a list entry after the root mapping", "references: []\n- y"],
   ])("rejects %s", (_, yaml) => {
-    expect(parseCslYaml(yaml)).toEqual([{ outcome: "skipped", reason: "malformed" }]);
+    expect(parseCslYaml(yaml)).toEqual([skipped("malformed")]);
   });
 
   it("rejects block nesting past the limit", () => {
     const deep = Arr.makeBy(70, (level) => `${"  ".repeat(level)}k:`).join("\n");
-    expect(parseCslYaml(`references:\n- ${deep}`)).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
+    expect(parseCslYaml(`references:\n- ${deep}`)).toEqual([skipped("malformed")]);
   });
 });
 

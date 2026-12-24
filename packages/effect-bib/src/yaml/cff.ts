@@ -25,6 +25,7 @@ import {
   type Settings,
   settings,
   withinInputCap,
+  skipped,
 } from "../read/shared.ts";
 import {
   type BiblioRecord,
@@ -386,10 +387,10 @@ export function parseCff(content: string, options: ParseOptions = {}): ParseOutc
       Result.try({ try: () => Yaml.parse(input), catch: () => "malformed" }),
     );
     const root = Option.flatMap(parsed, decodeRoot);
-    if (Option.isNone(root)) return [{ outcome: "skipped", reason: "malformed" }];
+    if (Option.isNone(root)) return [skipped("malformed")];
     const version = cleanText(decodeText(root.value["cff-version"]), config.maxFieldLength);
     if (!Option.contains(version, "1.2.0")) {
-      return [{ outcome: "skipped", reason: "malformed" }];
+      return [skipped("malformed")];
     }
     const message = cleanText(decodeText(root.value.message), config.maxFieldLength);
     const preferred =
@@ -414,7 +415,7 @@ export function parseCff(content: string, options: ParseOptions = {}): ParseOutc
     const [works, truncated] = capped(all, config);
     const outcomes = Arr.map(works, (candidate): ParseOutcome => {
       const outcome = Option.match(candidate.work, {
-        onNone: (): ParseOutcome => ({ outcome: "skipped", reason: "malformed" }),
+        onNone: (): ParseOutcome => skipped("malformed"),
         onSome: (work) =>
           underPolicy(readWork(work, candidate.fallback, config, candidate.extra), config),
       });

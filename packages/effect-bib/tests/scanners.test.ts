@@ -24,12 +24,13 @@ import {
 } from "@thomasfosterau/effect-bib/Parse";
 import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
 import { rowBreak } from "../src/csv-rows.ts";
+import { lineOf } from "./assert.ts";
 
 /** Each outcome as `[title, publisher, line]`, or `[outcome, reason]` for a skipped one. */
 const summary = (outcomes: readonly ParseOutcome[]) =>
   outcomes.map((outcome) =>
     outcome.outcome === "parsed"
-      ? [outcome.record.title, outcome.record.publisher ?? null, outcome.position?.line ?? null]
+      ? [outcome.record.title, outcome.record.publisher ?? null, Option.getOrNull(lineOf(outcome))]
       : [outcome.outcome, outcome.reason],
   );
 

@@ -43,6 +43,7 @@ import {
   type ParseOutcome,
   settings,
   type SourcePosition,
+  skipped,
 } from "./read/shared.ts";
 import { type ImportFormat, parseBibliographicFile } from "./read/file.ts";
 import { bibtexOutcomes } from "./read/bibtex.ts";
@@ -324,9 +325,7 @@ function parseUnits(
   return Arr.getSomes(
     Arr.map(parse(document), (outcome) =>
       Option.map(
-        Option.flatMap(Option.fromUndefinedOr(outcome.position?.offset), (offset) =>
-          MutableHashMap.get(starts, offset),
-        ),
+        Option.flatMap(outcome.position, ({ offset }) => MutableHashMap.get(starts, offset)),
         (unit) => at(outcome, unit.position),
       ),
     ),
@@ -537,9 +536,7 @@ function capRecords(state: State, outcomes: readonly ParseOutcome[], maxRecords:
   if (truncated) state.done = true;
   return [
     ...kept.map((outcome) => Result.succeed(outcome)),
-    ...(truncated
-      ? [Result.succeed<ParseOutcome>({ outcome: "skipped", reason: "truncated" })]
-      : []),
+    ...(truncated ? [Result.succeed<ParseOutcome>(skipped("truncated"))] : []),
   ];
 }
 
@@ -665,6 +662,7 @@ function step(
  * ```ts
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
+ * import * as Option from "effect/Option"
  * import * as Stream from "effect/Stream"
  * import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming"
  *
@@ -678,7 +676,7 @@ function step(
  * const outcomes = Effect.runSync(Stream.runCollect(parseBibliographicStream(chunks, "bibtex")))
  * assert.deepStrictEqual(outcomes.map((outcome) => outcome.outcome), ["parsed", "parsed"])
  * assert.strictEqual(outcomes[0].outcome === "parsed" ? outcomes[0].record.publisher : undefined, "Oxford University Press")
- * assert.deepStrictEqual(outcomes[1].position, { offset: 108, line: 3, column: 1 })
+ * assert.deepStrictEqual(outcomes[1].position, Option.some({ offset: 108, line: 3, column: 1 }))
  * ```
  *
  * @since 0.1.0
