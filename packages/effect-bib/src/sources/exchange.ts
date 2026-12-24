@@ -72,8 +72,38 @@ export interface LookupRetry {
  */
 const EXCHANGE_TIMEOUT = "10 seconds";
 
+/**
+ * What a request asks for: one record, or a page of them. Crossref limits
+ * the two separately.
+ *
+ * @since 0.6.0
+ */
+export type RequestKind = "single" | "list";
+
+/** A {@link LookupLimit}'s `rate`. */
+type LookupRate = NonNullable<LookupLimit["rate"]>;
+
+/**
+ * The limits a service publishes, applied unless the caller names the source.
+ *
+ * @since 0.6.0
+ */
+export interface PublishedLimit extends LookupLimit {
+  /** The rate for `list` requests, counted apart from `rate`; they share it when absent. */
+  readonly listRate?: LookupRate;
+  /** Whether the service's `x-rate-limit-*` response headers may slow a rate down. */
+  readonly followsHeaders?: boolean;
+}
+
 /** Runs an effect in its turn. */
 type Pace = <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
+
+/** How one kind of request to one source is paced. */
+interface Lane {
+  readonly pace: Pace;
+  /** Takes in the rate a response's headers state. */
+  readonly observe: (headers: Headers.Headers) => Effect.Effect<void>;
+}
 
 /**
  * The limits and retry policy a {@link BiblioLookup} runs its exchanges under.
@@ -81,7 +111,7 @@ type Pace = <A, E, R>(self: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
  * @since 0.5.0
  */
 export interface ExchangePolicy {
-  readonly paces: HashMap.HashMap<LookupSource, Pace>;
+  readonly lanes: HashMap.HashMap<LookupSource, Readonly<Record<RequestKind, Lane>>>;
   readonly retry: Option.Option<LookupRetry>;
 }
 
@@ -93,81 +123,168 @@ export interface ExchangePolicy {
  */
 export const CurrentExchangePolicy = Context.Reference<ExchangePolicy>(
   "@thomasfosterau/effect-bib/sources/CurrentExchangePolicy",
-  { defaultValue: () => ({ paces: HashMap.empty(), retry: Option.none() }) },
+  { defaultValue: () => ({ lanes: HashMap.empty(), retry: Option.none() }) },
 );
 
 /** A count from the caller's options as a whole number of at least 1, so a limit can never block for good. */
 const atLeastOne = (count: number): number => (count >= 1 ? Math.floor(count) : 1);
 
+/** At most `requests` starts in any `millis`. */
+interface RateWindow {
+  readonly requests: number;
+  readonly millis: number;
+}
+
+/** How long until another start fits in the window, given the earlier ones, oldest first. */
+const waitFor =
+  (starts: readonly number[], now: number) =>
+  ({ requests, millis }: RateWindow): number =>
+    Option.match(Arr.get(starts, starts.length - requests), {
+      onNone: () => 0,
+      // At most one window, even if the clock has been set back.
+      onSome: (start) => Math.min(Math.max(start + millis - now, 0), millis),
+    });
+
+/** The longest interval taken from a header, so that no response can stop lookups for good. */
+const MAX_HEADER_SECONDS = 60;
+
+/** A header holding a whole number of at least 1, with an optional `s` for seconds. */
+const positiveHeader = (headers: Headers.Headers, name: string): Option.Option<number> =>
+  Headers.get(headers, name).pipe(
+    Option.map((value) => value.trim()),
+    Option.filter((value) => /^\d{1,9}s?$/.test(value)),
+    Option.map((value) => Number.parseInt(value, 10)),
+    Option.filter((count) => count >= 1),
+  );
+
+/** The rate a response's `x-rate-limit-limit` and `x-rate-limit-interval` state. */
+const headerRate = (headers: Headers.Headers): Option.Option<RateWindow> =>
+  Option.all({
+    requests: positiveHeader(headers, "x-rate-limit-limit"),
+    seconds: Option.filter(
+      positiveHeader(headers, "x-rate-limit-interval"),
+      (seconds) => seconds <= MAX_HEADER_SECONDS,
+    ),
+  }).pipe(Option.map(({ requests, seconds }) => ({ requests, millis: seconds * 1000 })));
+
 /**
- * Waits until fewer than `requests` starts fall in the last `interval`, then
- * records this one. The turnstile is held while waiting, so callers start in
- * the order they came, and one interrupted while waiting records nothing.
+ * Lets no more than `rate` start. The turnstile is held while waiting, so
+ * callers start in the order they came, and one interrupted while waiting
+ * records nothing. A slower rate read from headers applies on top of the
+ * configured one until a response states a faster one.
  */
-const makeRate = Effect.fnUntraced(function* (requests: number, interval: Duration.Duration) {
+const makeRate = Effect.fnUntraced(function* (rate: LookupRate) {
+  const configured: RateWindow = {
+    requests: atLeastOne(rate.requests),
+    millis: Duration.toMillis(Duration.fromInputUnsafe(rate.interval)),
+  };
   const turnstile = yield* Semaphore.make(1);
-  // The latest starts, oldest first, never more than `requests` of them.
+  const windows = yield* Ref.make<Arr.NonEmptyReadonlyArray<RateWindow>>([configured]);
+  // The latest starts, oldest first, no more than the windows look back at.
   const starts = yield* Ref.make<readonly number[]>([]);
-  const window = Duration.toMillis(interval);
   const takeTurn = turnstile.withPermit(
     Effect.gen(function* () {
+      const limits = yield* Ref.get(windows);
       const recent = yield* Ref.get(starts);
-      const oldest = Arr.head(recent);
-      if (recent.length >= requests && Option.isSome(oldest)) {
-        const now = yield* Clock.currentTimeMillis;
-        // At most one window, even if the clock has been set back.
-        yield* Effect.sleep(Math.min(Math.max(oldest.value + window - now, 0), window));
-      }
+      const now = yield* Clock.currentTimeMillis;
+      yield* Effect.sleep(Math.max(...Arr.map(limits, waitFor(recent, now))));
       const started = yield* Clock.currentTimeMillis;
-      yield* Ref.set(starts, Arr.takeRight(Arr.append(recent, started), requests));
+      const kept = Math.max(...Arr.map(limits, ({ requests }) => requests));
+      yield* Ref.set(starts, Arr.takeRight(Arr.append(recent, started), kept));
     }),
   );
-  return { takeTurn };
+  const observe = (headers: Headers.Headers) =>
+    Option.match(headerRate(headers), {
+      onNone: () => Effect.void,
+      onSome: (stated) =>
+        Ref.set(
+          windows,
+          stated.requests * configured.millis < configured.requests * stated.millis
+            ? [configured, stated]
+            : [configured],
+        ),
+    });
+  return { takeTurn, observe };
 });
 
-/** The {@link Pace} of one source's limit. */
-const makePace = Effect.fnUntraced(function* (limit: LookupLimit) {
+/** One source's lanes: `list` requests have their own rate when the service publishes one, and share the rest. */
+const makeLanes = Effect.fnUntraced(function* (limit: PublishedLimit) {
   const slots = yield* Effect.transposeOption(
     Option.map(Option.fromUndefinedOr(limit.concurrency), (count) =>
       Semaphore.make(atLeastOne(count)),
     ),
   );
   const rate = yield* Effect.transposeOption(
-    Option.map(Option.fromUndefinedOr(limit.rate), ({ requests, interval }) =>
-      makeRate(atLeastOne(requests), Duration.fromInputUnsafe(interval)),
-    ),
+    Option.map(Option.fromUndefinedOr(limit.rate), makeRate),
   );
-  const pace: Pace = (self) => {
-    const started = Option.isSome(rate) ? Effect.andThen(rate.value.takeTurn, self) : self;
-    return Option.isSome(slots) ? slots.value.withPermit(started) : started;
-  };
-  return pace;
+  const listRate = yield* Effect.transposeOption(
+    Option.map(Option.fromUndefinedOr(limit.listRate), makeRate),
+  );
+  const laneOf = (own: typeof rate): Lane => ({
+    pace: (self) => {
+      const started = Option.isSome(own) ? Effect.andThen(own.value.takeTurn, self) : self;
+      return Option.isSome(slots) ? slots.value.withPermit(started) : started;
+    },
+    observe: (headers) =>
+      limit.followsHeaders === true && Option.isSome(own)
+        ? own.value.observe(headers)
+        : Effect.void,
+  });
+  return { single: laneOf(rate), list: laneOf(Option.orElse(listRate, () => rate)) };
 });
 
 /**
- * Builds the {@link ExchangePolicy} for a layer's options. The limits'
- * state lives as long as the policy, so every lookup of one layer shares it.
+ * Builds the {@link ExchangePolicy} for a layer's options. A source the
+ * caller names in `limits` gets that limit alone, and any other what it
+ * publishes. The limits' state lives as long as the policy, so every lookup
+ * of one layer shares it.
  *
  * @since 0.5.0
  */
 export const exchangePolicyOf = Effect.fnUntraced(function* (options: {
   readonly limits: Partial<Record<LookupSource, LookupLimit>>;
+  readonly published: Partial<Record<LookupSource, PublishedLimit>>;
   readonly retry: Option.Option<LookupRetry>;
 }) {
-  const paces = HashMap.fromIterable(
+  const lanes = HashMap.fromIterable(
     yield* Effect.forEach(
       LookupSource.literals,
       (source) =>
-        Effect.map(makePace(options.limits[source] ?? {}), (pace) => [source, pace] as const),
+        Effect.map(
+          makeLanes(options.limits[source] ?? options.published[source] ?? {}),
+          (own) => [source, own] as const,
+        ),
       { concurrency: 1 },
     ),
   );
-  const policy: ExchangePolicy = {
-    paces,
-    retry: options.retry,
-  };
+  const policy: ExchangePolicy = { lanes, retry: options.retry };
   return policy;
 });
+
+/** The lane outside any policy: no waiting, and nothing to slow down. */
+const OPEN_LANE: Lane = { pace: identity, observe: () => Effect.void };
+
+/** The lane of one kind of request to one source. */
+const laneFor = (policy: ExchangePolicy, source: LookupSource, kind: RequestKind): Lane =>
+  Option.match(HashMap.get(policy.lanes, source), {
+    onNone: () => OPEN_LANE,
+    onSome: (lanes) => lanes[kind],
+  });
+
+/**
+ * Takes in the rate limit a response's headers state, for the sources whose
+ * published limits say to.
+ *
+ * @since 0.6.0
+ */
+export const observeRateLimit = (
+  { headers }: HttpClientResponse.HttpClientResponse,
+  source: LookupSource,
+  kind: RequestKind,
+): Effect.Effect<void> =>
+  Effect.flatMap(Effect.service(CurrentExchangePolicy), (policy) =>
+    laneFor(policy, source, kind).observe(headers),
+  );
 
 const TRANSIENT_REASONS: readonly LookupFailureReason["_tag"][] = ["Transport", "Timeout"];
 
@@ -240,6 +357,7 @@ const retrying = <A, E extends LookupError, R>(
 export const runExchange = <A, E extends LookupError, R>(
   exchange: Effect.Effect<A, E, R>,
   source: LookupSource,
+  kind: RequestKind = "single",
 ): Effect.Effect<A, E | LookupFailed, R> =>
   Effect.flatMap(Effect.service(CurrentExchangePolicy), (policy) => {
     const attempt = exchange.pipe(
@@ -255,7 +373,7 @@ export const runExchange = <A, E extends LookupError, R>(
         kind: "client",
         attributes: { "biblio.source": source },
       }),
-      Option.getOrElse(HashMap.get(policy.paces, source), (): Pace => identity),
+      laneFor(policy, source, kind).pace,
     );
     return Option.match(policy.retry, {
       onNone: () => attempt,

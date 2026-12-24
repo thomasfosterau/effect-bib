@@ -17,7 +17,7 @@ import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, type HttpClientError } from "effect/http";
+import { HttpClient, type HttpClientError, type HttpClientResponse } from "effect/http";
 import { MAX_INPUT_LENGTH } from "../parse.ts";
 import { sanitiseText } from "../record.ts";
 import {
@@ -26,7 +26,7 @@ import {
   TransportReason,
   UnexpectedBodyReason,
 } from "./errors.ts";
-import { failWithStatus, runExchange } from "./exchange.ts";
+import { failWithStatus, observeRateLimit, type RequestKind, runExchange } from "./exchange.ts";
 import { readBoundedText } from "./fetch-policy.ts";
 
 /** One untrusted array element as a string; `None` for anything else. */
@@ -41,6 +41,23 @@ export function firstString(values: Option.Option<readonly unknown[]>): Option.O
   if (Option.isNone(values)) return Option.none();
   return Arr.findFirst(values.value, (value) => Option.flatMap(decodeString(value), sanitiseText));
 }
+
+/** Reads the rate limit an answer states, whatever its status. */
+const observing =
+  (source: LookupSource, kind: RequestKind) =>
+  <R>(
+    exchange: Effect.Effect<
+      HttpClientResponse.HttpClientResponse,
+      HttpClientError.HttpClientError,
+      R
+    >,
+  ) =>
+    exchange.pipe(
+      Effect.tap((response) => observeRateLimit(response, source, kind)),
+      Effect.tapError(({ response }) =>
+        response === undefined ? Effect.void : observeRateLimit(response, source, kind),
+      ),
+    );
 
 /** A 404 is `None`; any other error status or transport fault a {@link LookupFailed}. */
 const onHttpError = (
@@ -78,8 +95,10 @@ export const jsonGet =
   <S extends Schema.Top>(
     path: string,
     schema: S,
+    kind: RequestKind = "single",
   ): Effect.Effect<Option.Option<S["Type"]>, LookupFailed, S["DecodingServices"]> =>
     client.get(`${base}${path}`).pipe(
+      observing(source, kind),
       Effect.flatMap((response) =>
         readBoundedText(response, MAX_INPUT_LENGTH, source).pipe(
           Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
@@ -97,5 +116,5 @@ export const jsonGet =
             }),
           ),
       }),
-      (exchange) => runExchange(exchange, source),
+      (exchange) => runExchange(exchange, source, kind),
     );

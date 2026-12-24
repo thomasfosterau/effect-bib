@@ -6,7 +6,15 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 ## The service
 
-**`BiblioLookup`** — `Context.Service` with `byIsbnRecord(isbn: string)`, `byDoiRecord(doi: string)`, `byDoiCsl(doi: string)` → `Effect<Option<BiblioRecord>, LookupError>` and `byTitle(query: string)` → `Effect<readonly BiblioRecord[], LookupError>`. Each method decodes the raw identifier first and fails with `InvalidIdentifier` before any request; a clean upstream 404 is `Option.none()`; `byTitle` never fails on an empty result. `byDoiCsl` asks `https://doi.org` itself for the DOI's CSL-JSON by content negotiation (`Accept: application/vnd.citationstyles.csl+json`), which the DOI's own registration agency answers — Crossref, DataCite or mEDRA — so it reaches DOIs Crossref's API does not hold; the record carries `provenance: { source: "csl-json", retrievedBy: { identifierType: "doi", endpoint: "https://doi.org" } }`.
+**`BiblioLookup`** — `Context.Service` with `byIsbnRecord(isbn: string)`, `byDoiRecord(doi: string)`, `byDoiCsl(doi: string)` → `Effect<Option<BiblioRecord>, LookupError>` `byDois(dois: ReadonlyArray<Doi>)` → `Effect<HashMap<Doi, BiblioRecord>, LookupError>` and `byTitle(query: string)` → `Effect<readonly BiblioRecord[], LookupError>`. Each method decodes the raw identifier first and fails with `InvalidIdentifier` before any request; a clean upstream 404 is `Option.none()`; `byTitle` never fails on an empty result. `byDoiCsl` asks `https://doi.org` itself for the DOI's CSL-JSON by content negotiation (`Accept: application/vnd.citationstyles.csl+json`), which the DOI's own registration agency answers — Crossref, DataCite or mEDRA — so it reaches DOIs Crossref's API does not hold; the record carries `provenance: { source: "csl-json", retrievedBy: { identifierType: "doi", endpoint: "https://doi.org" } }`.
+
+## Many DOIs
+
+**`byDois(dois)`** asks OpenAlex for up to 100 DOIs in each request and returns the records it found, by DOI. A DOI it does not know is left out of the map; a request that fails fails the whole call. Use it to complete a reference list. Its records come from OpenAlex, so they can differ from `byDoiRecord`'s, which come from Crossref.
+
+**`byDoiRecord`** lookups made at the same moment (`Effect.forEach(…, { concurrency: "unbounded" })`) also share requests to Crossref, up to 100 DOIs each, and give the same records as lookups made one by one. A DOI missing from the shared answer is asked for by itself, because only that request follows a DOI that another has replaced. A lookup on its own waits for nothing and makes a request of its own.
+
+A DOI containing `,` or `|`, which a filter cannot hold, always has a request of its own.
 
 ## Fetching a page: `byUrl` and the request policy
 
@@ -55,7 +63,7 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 **`biblioLookupLayer(options): Layer<BiblioLookup>`** — production, over `FetchHttpClient` (the global fetch). **`biblioLookupClientLayer(options): Layer<BiblioLookup, never, HttpClient>`** — over whatever `HttpClient` is in context, which is how a test injects a stubbed fetch. Both attach `acceptJson`, `filterStatusOk` and a polite `User-Agent` built from the required `options.contact`. Each call builds a new layer, so build it once and share it.
 
-**`LookupContact`** — `{ product, email }`, who is making the lookups. Every request sends `User-Agent: <product> (mailto:<email>)`, and OpenAlex requests also send `mailto=<email>`, so Crossref and OpenAlex route you to their polite pool and can reach you about your traffic. Use your own application's name and address; the package ships no default.
+**`LookupContact`** — `{ product, email }`, who is making the lookups. Every request sends `User-Agent: <product> (mailto:<email>)`, and OpenAlex requests also send `mailto=<email>`. Crossref gives callers with an address its polite pool, whose limits are counted per address, and both can reach you about your traffic. Use your own application's name and address; the package ships no default.
 
 ```ts
 const program = Effect.gen(function* () {
@@ -66,6 +74,15 @@ const lookupLayer = biblioLookupLayer({
   contact: { product: "my-app/1.0", email: "ops@example.org" },
 });
 program.pipe(Effect.provide(lookupLayer)); // Effect<Option<BiblioRecord>, LookupError>
+```
+
+**`credentials`** holds API keys as `Redacted` values. `openAlexApiKey` is sent as `Authorization: Bearer` on every OpenAlex request and nowhere else, and never appears in an error, span or log. OpenAlex works without a key, but [a free one](https://help.openalex.org/api/authentication/) allows three times the requests a second and ten times the daily budget. When the daily budget is spent, lookups fail with `Status` 429.
+
+```ts skip-type-checking
+const lookupLayer = biblioLookupLayer({
+  contact,
+  credentials: { openAlexApiKey: Redacted.make(key) },
+});
 ```
 
 ## Errors
@@ -85,22 +102,31 @@ program.pipe(Effect.provide(lookupLayer)); // Effect<Option<BiblioRecord>, Looku
 
 ## Limits and retry
 
-Both are off unless you ask for them, and both are shared by every lookup through the layer, so build the layer once.
+Both are shared by every lookup through the layer, so build the layer once. Crossref and OpenAlex are limited by default, to what they publish for callers like you (checked on 24 December 2026):
+
+| Service | Caller | Requests for one record | Requests for a list | At once |
+| --- | --- | --- | --- | --- |
+| Crossref | gives an email address in `contact` | 10 a second | 3 a second | 3 |
+| Crossref | gives none | 5 a second | 1 a second | 1 |
+| OpenAlex | has a key in `credentials` | 30 a second | the same 30 | no limit |
+| OpenAlex | has none | 10 a second | the same 10 | no limit |
+
+Sources: Crossref's [December 2025](https://crossref.org/blog/announcing-changes-to-rest-api-rate-limits/) and [July 2026](https://community.crossref.org/t/refining-rest-api-limits-for-improved-stability-and-reliability/16137) announcements, and OpenAlex's [authentication page](https://help.openalex.org/api/authentication/). When Crossref's `x-rate-limit-limit` and `x-rate-limit-interval` headers state a slower rate, that kind of request slows to match until they state a faster one; they never raise it above the table. The other sources are not limited by default, and nothing is retried unless you ask.
 
 ```ts skip-type-checking
 const lookupLayer = biblioLookupLayer({
   contact,
   limits: {
-    crossref: { concurrency: 3, rate: { requests: 10, interval: "1 second" } },
-    openlibrary: { concurrency: 1 },
+    openlibrary: { concurrency: 1, rate: { requests: 1, interval: "1 second" } },
+    openalex: { rate: { requests: 5, interval: "1 second" } }, // instead of the default
   },
   retry: {}, // the defaults: 3 retries from 500 ms, at most 30 seconds apart
 });
 ```
 
-- **`limits`** sets how fast each source may be asked: `concurrency` is the most requests in flight, and `rate` the most started in any `interval`. The numbers above are an example, not the services' published limits. Requests over a limit wait in order, and the wait is not part of the ten-second timeout. Retries and the follow-up requests of one lookup (OpenLibrary's authors) count; the redirects of one request do not count again.
+- **`limits`** sets how fast each source may be asked: `concurrency` is the most requests in flight, and `rate` the most started in any `interval`. A source you name gets your limit alone, for every kind of request and whatever its headers say; `{}` lifts the default. Requests over a limit wait in order, and the wait is not part of the ten-second timeout. Retries and the follow-up requests of one lookup (OpenLibrary's authors) count; the redirects of one request do not count again.
 - **`retry`** repeats the failures the table marks, with exponential, jittered backoff. A `Retry-After` header, in seconds or as a date, is waited out in full; if it asks for longer than `maxDelay`, the lookup fails at once with the wait in `reason.retryAfter`. Only the failed request is repeated, not the whole lookup.
-- **The per-source functions** below have neither: they run each request once, as soon as they are called.
+- **The per-source functions** below have neither, defaults included: they run each request once, as soon as they are called.
 - **Caching** is left to you, since only the application knows how stale a record may be: wrap a method with Effect's `Cache.make({ lookup, capacity, timeToLive })`.
 
 ## Tracing
@@ -109,7 +135,7 @@ Each request is a `BiblioLookup.request` span with one attribute, `biblio.source
 
 ## Per-source functions
 
-**Per-source functions** (take an already-composed `HttpClient` and a proven identifier): `lookupOpenLibraryByIsbn(client, isbn)`, `lookupCrossrefByDoi(client, doi)`, `lookupDoiCsl(client, doi, { resolveAddresses? })`, `lookupWebPage(client, url, { resolveAddresses? })`, `lookupOpenAlexByDoi(client, doi, contact)`, `searchOpenAlexByTitle(client, query, contact)` (the OpenAlex pair sends `contact.email` as `mailto`; the User-Agent is whatever your client sets). The lenient response schemas (`OpenLibraryEdition`, `OpenLibraryAuthor`, `CrossrefResponse`, `OpenAlexWork`, `OpenAlexSearchResponse`) and normalisers (`normaliseOpenLibraryRecord`, `normaliseCrossrefRecord`, `normaliseOpenAlexRecord`) are exported so a consumer can drive them against recorded fixtures.
+**Per-source functions** (take an already-composed `HttpClient` and a proven identifier): `lookupOpenLibraryByIsbn(client, isbn)`, `lookupCrossrefByDoi(client, doi)`, `lookupDoiCsl(client, doi, { resolveAddresses? })`, `lookupWebPage(client, url, { resolveAddresses? })`, `lookupOpenAlexByDoi(client, doi, contact)`, `searchOpenAlexByTitle(client, query, contact)` (the OpenAlex pair sends `contact.email` as `mailto`; the User-Agent, and an OpenAlex key, are whatever your client sets). The lenient response schemas (`OpenLibraryEdition`, `OpenLibraryAuthor`, `CrossrefResponse`, `OpenAlexWork`, `OpenAlexSearchResponse`) and normalisers (`normaliseOpenLibraryRecord`, `normaliseCrossrefRecord`, `normaliseOpenAlexRecord`) are exported so a consumer can drive them against recorded fixtures.
 
 ## Embedded metadata
 

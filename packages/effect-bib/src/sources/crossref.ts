@@ -35,11 +35,10 @@ import {
   sanitiseText,
   sanitiseYear,
 } from "../record.ts";
+import { CROSSREF_BASE } from "./endpoints.ts";
 import { LookupFailed } from "./errors.ts";
 import { firstString, jsonGet } from "./http.ts";
 import { optionalSlots } from "./slots.ts";
-
-const CROSSREF_BASE = "https://api.crossref.org";
 
 /**
  * Lenient schema for the Crossref `/works/<doi>` response envelope. Only
