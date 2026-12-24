@@ -101,7 +101,7 @@ describe("closed-union runtime schemas", () => {
 
   it("lists and decodes YAML members", () => {
     expect.hasAssertions();
-    expectLiterals(YamlImportFormat, ["cff"]);
+    expectLiterals(YamlImportFormat, ["cff", "hayagriva"]);
     expect(Schema.decodeUnknownOption(YamlImportFormat)("not-a-member")).toEqual(Option.none());
   });
 });

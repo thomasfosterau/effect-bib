@@ -302,6 +302,7 @@ export const ProvenanceSource = Schema.Literals([
   "endnote-xml",
   "mods",
   "cff",
+  "hayagriva",
   "manual",
 ]);
 /**

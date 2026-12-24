@@ -88,7 +88,9 @@ import {
   detectYamlFormat,
   parseBibliographicYaml,
   parseCff,
+  parseHayagriva,
   toCff,
+  toHayagriva,
   YamlImportFormat,
 } from "@thomasfosterau/effect-bib/yaml";
 
@@ -153,6 +155,8 @@ export const mods = parseMods("");
 export const xmlFormat: Option.Option<XmlImportFormat> = detectXmlFormat("");
 export const cff: ParseOutcome[] = parseCff("");
 export const cffDispatch: ParseOutcome[] = parseBibliographicYaml("", "cff");
+export const hayagriva: ParseOutcome[] = parseHayagriva("");
+export const hayagrivaYaml: string = toHayagriva([record]);
 export const cffYaml: string = toCff(record, { message: "Cite this work" });
 export const cffOptions: CffWriteOptions = { message: "Cite this work" };
 export const yamlFormat: Option.Option<YamlImportFormat> = detectYamlFormat("");
@@ -290,7 +294,7 @@ export type Checks = [
   /** _xmlParsersNeedNothing */ Assert<Equals<Effect.Services<typeof mods>, never>>,
   /** _xmlParsersYieldOutcomes */ Assert<Equals<Effect.Success<typeof mods>, ParseOutcome[]>>,
   /** _xmlFormats */ Assert<Equals<XmlImportFormat, "endnote-xml" | "mods">>,
-  /** _yamlFormats */ Assert<Equals<YamlImportFormat, "cff">>,
+  /** _yamlFormats */ Assert<Equals<YamlImportFormat, "cff" | "hayagriva">>,
   /** _cffParsersYieldOutcomes */ Assert<Equals<typeof cff, ParseOutcome[]>>,
   /** _cffDispatcherYieldsOutcomes */ Assert<Equals<typeof cffDispatch, ParseOutcome[]>>,
   /** _recoveredNeverFails */ Assert<Equals<Effect.Error<typeof recovered>, never>>,

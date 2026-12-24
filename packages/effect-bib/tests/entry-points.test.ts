@@ -303,14 +303,16 @@ describe("yaml entry point", () => {
     expect(yaml.modules.filter((module) => module.startsWith("sources/"))).toEqual([]);
   });
 
-  it("exports the CFF reader, writer, dispatcher and format detector", async () => {
+  it("exports the CFF and Hayagriva readers and writers, the dispatcher and the format detector", async () => {
     const entry = await import("@thomasfosterau/effect-bib/yaml");
     expect(sorted(R.keys(entry))).toEqual([
       "YamlImportFormat",
       "detectYamlFormat",
       "parseBibliographicYaml",
       "parseCff",
+      "parseHayagriva",
       "toCff",
+      "toHayagriva",
     ]);
   });
 });
