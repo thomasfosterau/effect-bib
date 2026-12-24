@@ -88,9 +88,9 @@ const run = <A, E>(
 
 const byDoi = (lookup: BiblioLookup["Service"]) => lookup.byDoiRecord(DOI);
 
-const manyDois = (count: number) => (lookup: BiblioLookup["Service"]) =>
+const manyTitles = (count: number) => (lookup: BiblioLookup["Service"]) =>
   Effect.all(
-    Arr.makeBy(count, () => byDoi(lookup)),
+    Arr.makeBy(count, () => lookup.byTitle("a work")),
     { concurrency: "unbounded" },
   );
 
@@ -256,8 +256,11 @@ describe("retry", () => {
 describe("limits", () => {
   it.effect("keeps no more requests in flight than the source allows", () =>
     Effect.gen(function* () {
-      const { layer, load, starts } = recorder(() => Option.some(json(WORK)), "1 second");
-      yield* run(layer, { limits: { crossref: { concurrency: 2 } } }, manyDois(5));
+      const { layer, load, starts } = recorder(
+        () => Option.some(json({ results: [] })),
+        "1 second",
+      );
+      yield* run(layer, { limits: { openalex: { concurrency: 2 } } }, manyTitles(5));
       expect(load.most).toBe(2);
       expect(starts).toEqual([0, 0, 1_000, 1_000, 2_000]);
     }),
@@ -265,18 +268,18 @@ describe("limits", () => {
 
   it.effect("starts no more requests in any interval than the source allows", () =>
     Effect.gen(function* () {
-      const { layer, starts } = recorder(() => Option.some(json(WORK)));
+      const { layer, starts } = recorder(() => Option.some(json({ results: [] })));
       const rate = { requests: 2, interval: "3 seconds" } as const;
-      yield* run(layer, { limits: { crossref: { rate } } }, manyDois(5));
+      yield* run(layer, { limits: { openalex: { rate } } }, manyTitles(5));
       expect(starts).toEqual([0, 0, 3_000, 3_000, 6_000]);
     }),
   );
 
   it.effect("does not count the wait for a turn against the time limit", () =>
     Effect.gen(function* () {
-      const { layer, starts } = recorder(() => Option.some(json(WORK)));
+      const { layer, starts } = recorder(() => Option.some(json({ results: [] })));
       const rate = { requests: 1, interval: "30 seconds" } as const;
-      yield* run(layer, { limits: { crossref: { rate } } }, manyDois(3));
+      yield* run(layer, { limits: { openalex: { rate } } }, manyTitles(3));
       expect(starts).toEqual([0, 30_000, 60_000]);
     }),
   );
@@ -284,10 +287,10 @@ describe("limits", () => {
   it.effect("counts retries, and frees the source while one waits", () =>
     Effect.gen(function* () {
       const { layer, starts } = recorder((nth) =>
-        Option.some(nth === 1 ? json({}, 429, { "retry-after": "5" }) : json(WORK)),
+        Option.some(nth === 1 ? json({}, 429, { "retry-after": "5" }) : json({ results: [] })),
       );
-      const crossref = { concurrency: 1, rate: { requests: 1, interval: "4 seconds" } } as const;
-      yield* run(layer, { limits: { crossref }, retry: { baseDelay: 0 } }, manyDois(2));
+      const openalex = { concurrency: 1, rate: { requests: 1, interval: "4 seconds" } } as const;
+      yield* run(layer, { limits: { openalex }, retry: { baseDelay: 0 } }, manyTitles(2));
       expect(starts).toEqual([0, 4_000, 8_000]);
     }),
   );
@@ -305,9 +308,9 @@ describe("limits", () => {
 
   it.effect("treats a limit below one as one, not as a block", () =>
     Effect.gen(function* () {
-      const { layer, starts } = recorder(() => Option.some(json(WORK)));
-      const crossref = { concurrency: 0, rate: { requests: 0.5, interval: "1 second" } } as const;
-      yield* run(layer, { limits: { crossref } }, manyDois(2));
+      const { layer, starts } = recorder(() => Option.some(json({ results: [] })));
+      const openalex = { concurrency: 0, rate: { requests: 0.5, interval: "1 second" } } as const;
+      yield* run(layer, { limits: { openalex } }, manyTitles(2));
       expect(starts).toEqual([0, 1_000]);
     }),
   );

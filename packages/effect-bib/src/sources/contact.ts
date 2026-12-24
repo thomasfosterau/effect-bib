@@ -1,7 +1,7 @@
 /**
  * The caller's contact identity, which every {@link BiblioLookup} request
- * carries to the upstream sources. Crossref and OpenAlex route identified
- * callers to their "polite pool" (a faster, more reliable tier) and use the
+ * carries to the upstream sources. Crossref routes identified callers to its
+ * "polite pool", which has higher limits, counted per address, and uses the
  * address to reach whoever runs a misbehaving client, so the identity is
  * the consumer's own, never the package's.
  *

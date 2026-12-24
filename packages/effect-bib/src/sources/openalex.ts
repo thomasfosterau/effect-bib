@@ -5,13 +5,12 @@
  * returning ranked candidates ({@link searchOpenAlexByTitle}), which backs
  * `BiblioLookup.byTitle`.
  *
- * **Polite-pool etiquette.** OpenAlex asks callers to identify themselves
- * with a contact email — either a `mailto` query parameter or a `mailto:`
- * User-Agent — in exchange for a faster, more reliable service tier. We do
- * both: the composed service's User-Agent already carries the caller's
- * {@link LookupContact} address, and every request here additionally
- * appends `?mailto=` with the same address so the polite pool applies to a
- * caller that composes its own client with a different User-Agent.
+ * **Keys and budgets.** OpenAlex limits callers by API key: a free one
+ * raises the request rate and the daily budget, and cursor paging needs one.
+ * These functions send whatever the client carries, so a caller composing
+ * its own sets `Authorization: Bearer <key>` on it; `BiblioLookup` does so
+ * from its `credentials` option. OpenAlex no longer documents the `mailto`
+ * parameter, and every request still sends it, to say who is asking.
  *
  * Untrusted-response discipline: the {@link OpenAlexWork} schema is
  * deliberately lenient (every field optional), and the normaliser only
@@ -41,11 +40,10 @@ import {
   sanitiseText,
 } from "../record.ts";
 import { type LookupContact } from "./contact.ts";
+import { OPENALEX_BASE } from "./endpoints.ts";
 import { LookupFailed } from "./errors.ts";
 import { jsonGet } from "./http.ts";
 import { optionalSlots } from "./slots.ts";
-
-const OPENALEX_BASE = "https://api.openalex.org";
 
 /** How many search results {@link searchOpenAlexByTitle} returns at most. */
 const MAX_SEARCH_RESULTS = 10;

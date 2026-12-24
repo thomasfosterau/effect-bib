@@ -9,10 +9,8 @@
  * OpenAlex's ranked search candidates.
  *
  * **Sources.** `byIsbnRecord` resolves via OpenLibrary, `byDoiRecord` via
- * Crossref, `byTitle` via OpenAlex search. OpenAlex's DOI lookup
- * ({@link lookupOpenAlexByDoi}) is exposed as a standalone source function
- * rather than wired into `byDoiRecord`: Crossref stays the DOI authority
- * here.
+ * Crossref, `byDois` and `byTitle` via OpenAlex. Crossref stays the authority
+ * for one DOI; OpenAlex answers for many, whichever agency registered them.
  *
  * A clean upstream 404 is `Option.none()`; every other failure is the typed
  * {@link LookupError} channel. Both layers take the caller's
@@ -26,12 +24,16 @@
  * @since 0.1.0
  */
 
+import * as Arr from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import type * as Redacted from "effect/Redacted";
+import * as Str from "effect/String";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
-import { decodeDoi, decodeIsbn } from "../identifiers.ts";
+import { decodeDoi, decodeIsbn, type Doi } from "../identifiers.ts";
 import { type EmbeddedMetadata } from "../embedded.ts";
 import { type BiblioRecord } from "../record.ts";
 import { type LookupContact } from "./contact.ts";
@@ -42,11 +44,12 @@ import {
   type LookupRetry,
   exchangePolicyOf,
 } from "./exchange.ts";
-import { lookupCrossrefByDoi } from "./crossref.ts";
 import { lookupDoiCsl } from "./doi.ts";
+import { crossrefDoiResolver, DoiRequest, openAlexDoiResolver } from "./dois.ts";
 import { lookupOpenLibraryByIsbn } from "./openlibrary.ts";
 import { searchOpenAlexByTitle } from "./openalex.ts";
 import { type ResolveAddresses } from "./fetch-policy.ts";
+import { publishedLimits } from "./published-limits.ts";
 import { lookupWebPage } from "./web.ts";
 
 /**
@@ -67,6 +70,20 @@ const decodeDoiOrFail = Effect.fnUntraced(function* (raw: string) {
 });
 
 /**
+ * API keys for the services that take one. They are secrets: sent only to
+ * the service each belongs to, and never put in an error, span or log.
+ *
+ * @since 0.6.0
+ */
+export interface LookupCredentials {
+  /**
+   * An OpenAlex API key, sent as `Authorization: Bearer`. A free one allows
+   * 30 requests a second instead of 10, and ten times the daily budget.
+   */
+  readonly openAlexApiKey?: Redacted.Redacted;
+}
+
+/**
  * Options for {@link biblioLookupLayer} and {@link biblioLookupClientLayer}.
  *
  * @since 0.1.0
@@ -85,9 +102,13 @@ export interface BiblioLookupOptions {
    * URL itself is checked.
    */
   readonly resolveAddresses?: ResolveAddresses;
+  /** API keys, for the services that take one. */
+  readonly credentials?: LookupCredentials;
   /**
    * How fast each source may be asked, shared by every lookup through the
-   * layer. A source not named here is not limited. `web` is one limit for
+   * layer. Crossref and OpenAlex have defaults, the limits they publish for
+   * callers like you; naming one here replaces its defaults, and `{}` lifts
+   * them. Any other source is limited only when named. `web` is one limit for
    * every site `byUrl` reaches, and `doi` one for `byDoiCsl`, whichever
    * agency answers.
    */
@@ -113,6 +134,7 @@ export interface BiblioLookupOptions {
  * ```ts
  * import * as assert from "node:assert"
  * import * as Effect from "effect/Effect"
+ * import * as HashMap from "effect/HashMap"
  * import * as Layer from "effect/Layer"
  * import * as Option from "effect/Option"
  * import { BiblioLookup, biblioLookupLayer } from "@thomasfosterau/effect-bib/sources"
@@ -133,6 +155,7 @@ export interface BiblioLookupOptions {
  * const stub = Layer.succeed(BiblioLookup, {
  *   byIsbnRecord: () => Effect.succeed(Option.none()),
  *   byDoiRecord: () => Effect.succeed(Option.none()),
+ *   byDois: () => Effect.succeed(HashMap.empty()),
  *   byDoiCsl: () => Effect.succeed(Option.none()),
  *   byTitle: () => Effect.succeed([]),
  *   byUrl: () => Effect.succeed(Option.none()),
@@ -150,8 +173,19 @@ export class BiblioLookup extends Context.Service<
     readonly byIsbnRecord: (
       isbn: string,
     ) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
-    /** CSL-native DOI lookup via Crossref. */
+    /**
+     * CSL-native DOI lookup via Crossref. Lookups made at the same moment
+     * share a request.
+     */
     readonly byDoiRecord: (doi: string) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
+    /**
+     * Looks many DOIs up via OpenAlex, 100 to a request. The map is keyed by
+     * the DOIs asked for and leaves out those not found. It fails if any of
+     * its requests does.
+     */
+    readonly byDois: (
+      dois: ReadonlyArray<Doi>,
+    ) => Effect.Effect<HashMap.HashMap<Doi, BiblioRecord>, LookupError>;
     /**
      * DOI lookup by content negotiation at `doi.org`: CSL-JSON from whichever
      * agency registered the DOI (Crossref, DataCite, …).
@@ -183,10 +217,19 @@ export class BiblioLookup extends Context.Service<
 const makeBiblioLookup = Effect.fnUntraced(function* ({
   contact,
   resolveAddresses,
+  credentials,
   limits = {},
   retry,
 }: BiblioLookupOptions) {
-  const policy = yield* exchangePolicyOf({ limits, retry: Option.fromUndefinedOr(retry) });
+  const openAlexApiKey = Option.fromUndefinedOr(credentials?.openAlexApiKey);
+  const policy = yield* exchangePolicyOf({
+    limits,
+    published: publishedLimits({
+      hasEmail: Str.isNonEmpty(contact.email.trim()),
+      hasOpenAlexKey: Option.isSome(openAlexApiKey),
+    }),
+    retry: Option.fromUndefinedOr(retry),
+  });
   const underPolicy = Effect.provideService(CurrentExchangePolicy, policy);
   const baseClient = yield* HttpClient.HttpClient;
   // `byUrl` reaches hosts the caller names, so it sends the product alone,
@@ -211,6 +254,13 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
     HttpClient.filterStatusOk,
   );
 
+  const openAlexClient = Option.match(openAlexApiKey, {
+    onNone: () => client,
+    onSome: (key) => HttpClient.mapRequest(client, HttpClientRequest.bearerToken(key)),
+  });
+  const crossrefDois = crossrefDoiResolver(client);
+  const openAlexDois = openAlexDoiResolver(openAlexClient, contact);
+
   const byIsbnRecord = Effect.fn("BiblioLookup.byIsbnRecord")(function* (raw: string) {
     const isbn = decodeIsbn(raw);
     if (Option.isNone(isbn)) return yield* new InvalidIdentifier({ kind: "isbn", value: raw });
@@ -219,7 +269,21 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
 
   const byDoiRecord = Effect.fn("BiblioLookup.byDoiRecord")(function* (raw: string) {
     const doi = yield* decodeDoiOrFail(raw);
-    return yield* lookupCrossrefByDoi(client, doi);
+    return yield* Effect.request(new DoiRequest({ doi }), crossrefDois);
+  }, underPolicy);
+
+  const byDois = Effect.fn("BiblioLookup.byDois")(function* (raw: ReadonlyArray<Doi>) {
+    const dois = yield* Effect.forEach(raw, decodeDoiOrFail, { concurrency: 1 });
+    const found = yield* Effect.forEach(
+      Arr.dedupe(dois),
+      (doi) =>
+        Effect.map(
+          Effect.request(new DoiRequest({ doi }), openAlexDois),
+          Option.map((record) => [doi, record] as const),
+        ),
+      { concurrency: "unbounded" },
+    );
+    return HashMap.fromIterable(Arr.getSomes(found));
   }, underPolicy);
 
   const byDoiCsl = Effect.fn("BiblioLookup.byDoiCsl")(function* (raw: string) {
@@ -232,7 +296,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   }, underPolicy);
 
   const byTitle = Effect.fn("BiblioLookup.byTitle")(function* (query: string) {
-    return yield* searchOpenAlexByTitle(client, query, contact);
+    return yield* searchOpenAlexByTitle(openAlexClient, query, contact);
   }, underPolicy);
 
   const byUrl = Effect.fn("BiblioLookup.byUrl")(function* (url: string) {
@@ -243,7 +307,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
     );
   }, underPolicy);
 
-  return { byIsbnRecord, byDoiRecord, byDoiCsl, byTitle, byUrl } as const;
+  return { byIsbnRecord, byDoiRecord, byDois, byDoiCsl, byTitle, byUrl } as const;
 });
 
 /**
