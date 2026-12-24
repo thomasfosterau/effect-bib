@@ -8,6 +8,12 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 **`BiblioLookup`** — `Context.Service` with `byIsbnRecord(isbn: string)`, `byDoiRecord(doi: string)`, `byDoiCsl(doi: string)` → `Effect<Option<BiblioRecord>, LookupError>` `byPmid(pmid: string)`, `byArxiv(id: string)`, `byIdentifier(value: string)` → `Effect<Option<BiblioRecord>, LookupError>`, `byDois(dois: ReadonlyArray<Doi>)` → `Effect<HashMap<Doi, BiblioRecord>, LookupError>` and `byTitle(query: string)` → `Effect<readonly BiblioRecord[], LookupError>`. Each method decodes the raw identifier first and fails with `InvalidIdentifier` before any request; a clean upstream 404 is `Option.none()`; `byTitle` never fails on an empty result. `byDoiCsl` asks `https://doi.org` itself for the DOI's CSL-JSON by content negotiation (`Accept: application/vnd.citationstyles.csl+json`), which the DOI's own registration agency answers — Crossref, DataCite or mEDRA — so it reaches DOIs Crossref's API does not hold; the record carries `provenance: { source: "csl-json", retrievedBy: { identifierType: "doi", endpoint: "https://doi.org" } }`.
 
+## Searching by title
+
+**`byTitle(query)`** returns OpenAlex's ten best candidates. **`byTitleStream(query)`** → `Stream<BiblioRecord, LookupError>` goes on through the rest, best first. It asks for a page of 100 only when the stream reaches it, so bound it: `lookup.byTitleStream(query).pipe(Stream.take(50))` makes one request. Each page counts towards the limits and is retried on its own.
+
+OpenAlex allows [only the first page without an API key](https://help.openalex.org/api/paging/). Without `credentials.openAlexApiKey`, a search with more than 100 results gives the first 100 and then fails with `LookupFailed` (`Status` 401).
+
 ## PubMed and arXiv
 
 **`byPmid(pmid)`** asks PubMed, through NCBI's [E-utilities](https://www.ncbi.nlm.nih.gov/books/NBK25499/), for the article's MEDLINE record and reads it with `parseMedline`, so the fields match an imported `.nbib` file, `PMC` id and DOI included. The record carries `provenance: { source: "medline", retrievedBy: { identifierType: "pmid", … } }`. Lookups made at the same moment share a request, up to 200 PMIDs each. NCBI asks callers to name themselves, so each request sends `contact` as its `tool` and `email` parameters.
@@ -158,7 +164,7 @@ Each request is a `BiblioLookup.request` span with one attribute, `biblio.source
 
 ## Per-source functions
 
-**Per-source functions** (take an already-composed `HttpClient` and a proven identifier): `lookupOpenLibraryByIsbn(client, isbn)`, `lookupCrossrefByDoi(client, doi)`, `lookupDoiCsl(client, doi, { resolveAddresses? })`, `lookupWebPage(client, url, { resolveAddresses? })`, `lookupOpenAlexByDoi(client, doi, contact)`, `searchOpenAlexByTitle(client, query, contact)` (the OpenAlex pair sends `contact.email` as `mailto`; the User-Agent, and an OpenAlex key, are whatever your client sets). The lenient response schemas (`OpenLibraryEdition`, `OpenLibraryAuthor`, `CrossrefResponse`, `OpenAlexWork`, `OpenAlexSearchResponse`) and normalisers (`normaliseOpenLibraryRecord`, `normaliseCrossrefRecord`, `normaliseOpenAlexRecord`) are exported so a consumer can drive them against recorded fixtures.
+**Per-source functions** (take an already-composed `HttpClient` and a proven identifier): `lookupOpenLibraryByIsbn(client, isbn)`, `lookupCrossrefByDoi(client, doi)`, `lookupDoiCsl(client, doi, { resolveAddresses? })`, `lookupWebPage(client, url, { resolveAddresses? })`, `lookupOpenAlexByDoi(client, doi, contact)`, `searchOpenAlexByTitle(client, query, contact)`, `streamOpenAlexByTitle(client, query, contact)` (the OpenAlex ones send `contact.email` as `mailto`; the User-Agent, and an OpenAlex key, are whatever your client sets). The lenient response schemas (`OpenLibraryEdition`, `OpenLibraryAuthor`, `CrossrefResponse`, `OpenAlexWork`, `OpenAlexSearchResponse`) and normalisers (`normaliseOpenLibraryRecord`, `normaliseCrossrefRecord`, `normaliseOpenAlexRecord`) are exported so a consumer can drive them against recorded fixtures.
 
 ## Embedded metadata
 

@@ -259,6 +259,7 @@ describe("sources entry point", () => {
       "openLibraryAuthorKeys",
       "openLibraryAuthorName",
       "searchOpenAlexByTitle",
+      "streamOpenAlexByTitle",
     ]);
   });
 });

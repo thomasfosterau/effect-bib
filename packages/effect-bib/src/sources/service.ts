@@ -32,6 +32,7 @@ import * as HashMap from "effect/HashMap";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
+import * as Stream from "effect/Stream";
 import * as Str from "effect/String";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
@@ -59,7 +60,7 @@ import { lookupArxiv } from "./arxiv.ts";
 import { requestRecord } from "./batching.ts";
 import { convertPmcid, pubMedResolver } from "./pubmed.ts";
 import { lookupOpenLibraryByIsbn } from "./openlibrary.ts";
-import { searchOpenAlexByTitle } from "./openalex.ts";
+import { searchOpenAlexByTitle, streamOpenAlexByTitle } from "./openalex.ts";
 import { type ResolveAddresses } from "./fetch-policy.ts";
 import { publishedLimits } from "./published-limits.ts";
 import { lookupWebPage } from "./web.ts";
@@ -159,6 +160,7 @@ export interface BiblioLookupOptions {
  * import * as HashMap from "effect/HashMap"
  * import * as Layer from "effect/Layer"
  * import * as Option from "effect/Option"
+ * import * as Stream from "effect/Stream"
  * import { BiblioLookup, biblioLookupLayer } from "@thomasfosterau/effect-bib/sources"
  *
  * const program = Effect.gen(function* () {
@@ -183,6 +185,7 @@ export interface BiblioLookupOptions {
  *   byArxiv: () => Effect.succeed(Option.none()),
  *   byIdentifier: () => Effect.succeed(Option.none()),
  *   byTitle: () => Effect.succeed([]),
+ *   byTitleStream: () => Stream.empty,
  *   byUrl: () => Effect.succeed(Option.none()),
  * })
  * const found = await Effect.runPromise(program.pipe(Effect.provide(stub)))
@@ -238,6 +241,14 @@ export class BiblioLookup extends Context.Service<
     ) => Effect.Effect<Option.Option<BiblioRecord>, LookupError>;
     /** CSL-native title search via OpenAlex, ranked by upstream relevance. */
     readonly byTitle: (query: string) => Effect.Effect<readonly BiblioRecord[], LookupError>;
+    /**
+     * Every candidate `byTitle` would rank, not only the first ten. Pages of
+     * 100 are asked for as the stream is pulled, so take what you need:
+     * `Stream.take(50)` makes one request. Past the first page OpenAlex
+     * needs `credentials.openAlexApiKey`, and fails with a `Status` 401
+     * without it.
+     */
+    readonly byTitleStream: (query: string) => Stream.Stream<BiblioRecord, LookupError>;
     /**
      * A publisher page's embedded citation metadata (the page record and its
      * COinS records), fetched under the library's request policy: a URL it
@@ -357,6 +368,12 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
     return yield* searchOpenAlexByTitle(openAlexClient, query, contact);
   }, underPolicy);
 
+  const byTitleStream = (query: string) =>
+    streamOpenAlexByTitle(openAlexClient, query, contact).pipe(
+      Stream.withSpan("BiblioLookup.byTitleStream"),
+      Stream.provideService(CurrentExchangePolicy, policy),
+    );
+
   const byUrl = Effect.fn("BiblioLookup.byUrl")(function* (url: string) {
     return yield* lookupWebPage(pageClient, url, hopOptions);
   }, underPolicy);
@@ -404,6 +421,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
     byArxiv,
     byIdentifier,
     byTitle,
+    byTitleStream,
     byUrl,
   } as const;
 });
