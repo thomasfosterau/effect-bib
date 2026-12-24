@@ -11,7 +11,6 @@
 // @effect-diagnostics experimentalApiUsage:off
 import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
-import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
 import * as Result from "effect/Result";
@@ -37,6 +36,7 @@ import {
 } from "../record.ts";
 import { stripCslMarkup } from "../render/markup.ts";
 import { writeYamlMapping } from "../yaml.ts";
+import { cleanText, entry, textEntry, underPolicy } from "./values.ts";
 
 /** A CFF work with every upstream member still untrusted. */
 const CffWork = Schema.Struct({
@@ -104,31 +104,6 @@ const decodeIdentifier = Schema.decodeUnknownOption(CffIdentifier);
 const decodeArray = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown));
 const decodeText = Schema.decodeUnknownOption(Schema.Union([Schema.String, Schema.Finite]));
 const decodeString = Schema.decodeUnknownOption(Schema.String);
-
-/** A sanitised string or finite number from an upstream field. */
-function cleanText(
-  value: Option.Option<string | number>,
-  maxLength: number,
-): Option.Option<string> {
-  return Option.flatMap(value, (text) => sanitiseText(String(text), maxLength));
-}
-
-/** One defined JSON object entry, or no entries. */
-function entry(
-  key: string,
-  value: Option.Option<Schema.Json>,
-): Array<readonly [string, Schema.Json]> {
-  return Arr.fromOption(Option.map(value, (json) => [key, json] as const));
-}
-
-/** One sanitised text entry, or no entries. */
-function textEntry(
-  key: string,
-  value: Option.Option<string | number>,
-  maxLength: number,
-): Array<readonly [string, Schema.Json]> {
-  return entry(key, cleanText(value, maxLength));
-}
 
 /** CFF work/reference types mapped to CSL, with unlisted types left to the caller's fallback. */
 const CFF_TYPES = HashMap.fromIterable<string, CslItemType>([
@@ -354,27 +329,6 @@ function readWork(
     : { ...result, extra: { ...record.extra, ...preserved } };
 }
 
-/** Applies the shared import policy to one CFF work. */
-function workOutcome(
-  work: CffWork,
-  fallback: CslItemType,
-  config: Settings,
-  extra: readonly ExtraEntry[],
-): ParseOutcome {
-  const record = readWork(work, fallback, config, extra);
-  if (!config.lenient && record.title === undefined) {
-    return { outcome: "skipped", reason: "no-title" };
-  }
-  if (
-    !config.lenient &&
-    record.identifiers.isbn === undefined &&
-    record.identifiers.doi === undefined
-  ) {
-    return { outcome: "skipped", reason: "no-identifier" };
-  }
-  return { outcome: "parsed", record };
-}
-
 interface WorkInput {
   readonly work: Option.Option<CffWork>;
   readonly fallback: CslItemType;
@@ -461,7 +415,8 @@ export function parseCff(content: string, options: ParseOptions = {}): ParseOutc
     const outcomes = Arr.map(works, (candidate): ParseOutcome => {
       const outcome = Option.match(candidate.work, {
         onNone: (): ParseOutcome => ({ outcome: "skipped", reason: "malformed" }),
-        onSome: (work) => workOutcome(work, candidate.fallback, config, candidate.extra),
+        onSome: (work) =>
+          underPolicy(readWork(work, candidate.fallback, config, candidate.extra), config),
       });
       return candidate.preferred && outcome.outcome === "parsed"
         ? { ...outcome, preferred: true }
@@ -620,56 +575,4 @@ export function toCff(record: BiblioRecord, options: CffWriteOptions = {}): stri
   const authors = Arr.getSomes(Arr.map(record.author ?? [], writeAuthor));
   if (Option.isNone(title) || Arr.isReadonlyArrayEmpty(authors)) return "";
   return `${writeYamlMapping(cffMapping(record, options)).join("\n")}\n`;
-}
-
-/**
- * The runtime schema for {@link YamlImportFormat}.
- *
- * @since 0.4.0
- */
-export const YamlImportFormat = Schema.Literals(["cff"]);
-
-/**
- * The YAML formats this entry reads.
- *
- * @since 0.4.0
- */
-export type YamlImportFormat = typeof YamlImportFormat.Type;
-
-/**
- * Parses `content` of a {@link YamlImportFormat} with its own reader.
- *
- * @since 0.4.0
- */
-export function parseBibliographicYaml(
-  content: string,
-  format: YamlImportFormat,
-  options: ParseOptions = {},
-): ParseOutcome[] {
-  return Match.value(format).pipe(
-    Match.when("cff", () => parseCff(content, options)),
-    Match.exhaustive,
-  );
-}
-
-/**
- * Guesses the {@link YamlImportFormat} of `content` from a top-level
- * `cff-version:` key. Looks at the first 4 KB only; other YAML, including CSL
- * YAML's top-level `references:`, returns `Option.none()`.
- *
- * @example
- * ```ts
- * import * as assert from "node:assert"
- * import * as Option from "effect/Option"
- * import { detectYamlFormat } from "@thomasfosterau/effect-bib/yaml"
- *
- * assert.deepStrictEqual(detectYamlFormat("cff-version: 1.2.0\ntitle: T"), Option.some("cff"))
- * assert.deepStrictEqual(detectYamlFormat("references: []"), Option.none())
- * ```
- *
- * @since 0.4.0
- */
-export function detectYamlFormat(content: string): Option.Option<YamlImportFormat> {
-  const head = content.replace(/^﻿/, "").slice(0, 4096);
-  return /^cff-version\s*:/m.test(head) ? Option.some("cff") : Option.none();
 }

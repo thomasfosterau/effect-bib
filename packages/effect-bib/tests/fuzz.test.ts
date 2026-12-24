@@ -11,6 +11,7 @@ import {
 } from "../src/index.ts";
 import { parseBibliographicXml } from "../src/xml/xml.ts";
 import { parseCff } from "../src/yaml/cff.ts";
+import { parseHayagriva, toHayagriva } from "../src/yaml/hayagriva.ts";
 import { failingSeeds } from "./fuzz.ts";
 
 type Samples = Arr.NonEmptyReadonlyArray<string>;
@@ -56,6 +57,9 @@ const XML: Samples = [
 const CFF: Samples = [
   'cff-version: 1.2.0\ntitle: X\nauthors:\n  - family-names: D\n    given-names: J\ndate-released: 2021-08-11\nreferences:\n  - type: book\n    title: "q: z"\n',
 ];
+const HAYAGRIVA: Samples = [
+  'a:\n  type: Article\n  title: { value: "The {DNA} of $x$", short: D }\n  author: ["von Doe, Jr, J", UNICEF]\n  date: ~2011-11\n  serial-number: { doi: 10.1/x, arxiv: 1906.00350 }\n  affiliated:\n    - { role: translator, names: "A, B" }\n  parent: &p\n    type: Periodical\n    title: P\n    volume: 1-2\nb: { type: book, url: { value: "https://a.b/", date: 2020 }, parent: [*p, { type: original }] }\n',
+];
 const PAGES: Samples = [
   '<html><head><title>T</title><meta name="citation_title" content="A &amp; B"><meta name="DC.date" content="2001"><script type="application/ld+json">{"@type":"Book","name":"n","author":[{"name":"q"}]}</script><span class="Z3988" title="ctx_ver=Z39.88-2004&rft.title=x%20y"></span></head></html>',
 ];
@@ -89,6 +93,25 @@ describe("mutated files", () => {
       expect(
         yield* failingSeeds(CFF, (text: string) =>
           Effect.sync(() => Array.isArray(parseCff(text))),
+        ),
+      ).toEqual([]);
+    }),
+  );
+  it.effect("Hayagriva", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* failingSeeds(HAYAGRIVA, (text: string) =>
+          Effect.sync(() => {
+            const outcomes = parseHayagriva(text, { mode: "lenient" });
+            const records = outcomes.flatMap((one) =>
+              one.outcome === "parsed" ? [one.record] : [],
+            );
+            // What the writer gives is always one entry per record, whatever was read.
+            return (
+              parseHayagriva(toHayagriva(records), { mode: "lenient" }).length ===
+              Math.max(records.length, 1)
+            );
+          }),
         ),
       ).toEqual([]);
     }),

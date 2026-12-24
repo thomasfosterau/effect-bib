@@ -11,7 +11,7 @@ Wire compatibility, the entry-point split, the `Option` contract and what the pa
 | `./record` | `effect` only | The record model alone: `BiblioRecord` and its CSL schemas, provenance, the identifier brands and decoders, `toCslJson` / `fromCslJson` and the name, date and sanitising helpers (the root's own bindings) |
 | `./sources` | `effect/http` | The `BiblioLookup` service and its layers, the per-source lookup functions and response schemas, the typed error channel |
 | `./xml` | `effect/encoding/Xml` | The EndNote XML and MODS parsers and `detectXmlFormat` |
-| `./yaml` | `effect/encoding/Yaml` | The CITATION.cff 1.2.0 reader and writer, `parseBibliographicYaml` and `detectYamlFormat` |
+| `./yaml` | `effect/encoding/Yaml` | The CITATION.cff 1.2.0 and Hayagriva readers and writers, `parseBibliographicYaml` and `detectYamlFormat` |
 
 The split is a packaging commitment, not a convention: the root entry resolves none of the `effect` platform modules (`effect/http`, `effect/sql`, `effect/graphql`, …; see [the forbidden-module list](https://github.com/thomasfosterau/effect-bib/blob/trunk/packages/effect-bib/tests/fixtures/forbidden-effect-modules.mjs)) and no `sources/`, `xml/` or `yaml/` module, so a browser bundle that imports it never loads the HTTP clients or the experimental XML / YAML decoders; `./record` resolves no module outside `effect`, effect-parse included; `./xml` adds `effect/encoding/Xml` alone and `./yaml` adds `effect/encoding/Yaml` alone. Those modules are experimental, so CI pins the `effect` minor they are tested with and the peer floor is `^4.0.6`, which includes both decoders. [`tests/entry-points.test.ts`](https://github.com/thomasfosterau/effect-bib/blob/trunk/packages/effect-bib/tests/entry-points.test.ts) walks the real import graph of the sources and of the built artifact, and loads each built entry with the modules it must not reach made unresolvable.
 
@@ -33,6 +33,42 @@ The `./yaml` entry reads and writes CFF 1.2.0 without changing the `BiblioRecord
 | `preferred-citation`, `references` | Further outcomes after the root, in that order. Only a parsed preferred citation carries `preferred: true`. |
 
 The reader drops contacts, commits, identifier descriptions, scope text and other unmodelled CFF keys rather than validating the full CFF JSON Schema. The writer emits only the mappings above, not preferred citations or references. It returns an empty string when the record has no usable title or author, because CFF requires both. CSL markup, partial / literal / raw dates (the writer emits only complete ISO `YYYY-MM-DD` date parts), provenance and unrelated `extra` keys are not written. Common reference fields `journal`, `volume`, `issue`, `pages`, `publisher`, `isbn` and `issn` map to their CSL equivalents.
+
+## Hayagriva mapping
+
+The `./yaml` entry reads and writes [Hayagriva](https://github.com/typst/hayagriva/blob/main/docs/file-format.md), the YAML bibliography format of Typst. Types follow Hayagriva's own CSL mapping, except that `legislation` is always `legislation` (never `bill`), `misc` is always `document`, a talk (an `article` whose parent is a `conference`) is a `speech`, and types Hayagriva maps to nothing take a near one.
+
+| Hayagriva type | CSL type read |
+| --- | --- |
+| `article` | By its parent: `periodical` `article-journal`, `newspaper` `article-newspaper`, `proceedings` `paper-conference`, `blog` `post-weblog`, `report` `report`, `thesis` `thesis`, `reference` `entry-encyclopedia`, `book` / `anthology` `chapter`, `thread` `post`, `web` `webpage`, `conference` `speech`; otherwise `article` |
+| `chapter`, `anthos` | `chapter` (`chapter` in a `reference` is `entry-encyclopedia`) |
+| `entry` | `entry-encyclopedia` in a `reference`, otherwise `entry` |
+| `book`, `reference`, `proceedings` | `book` (`book` in a `periodical` is `periodical`) |
+| `anthology` | `collection` |
+| `periodical`, `newspaper` | `periodical` |
+| `web`, `blog`, `thread` | `webpage` (`web` in a `blog` is `post-weblog`, in a `thread` `post`) |
+| `video`, `scene` | `motion_picture`; a `video` in a `video` or `audio` is `broadcast`, a `scene` in a `performance` is `performance` |
+| `audio` | `song`; in an `audio` or `video` `broadcast`, in a `book` `musical_score` |
+| `artwork` | `graphic`; in an `article` `figure` |
+| `conference`, `exhibition` | `event` |
+| `repository` | `software` |
+| `case`, `letter`, `misc`, `original` | `legal_case`, `personal_communication`, `document`, `document` |
+| `legislation`, `manuscript`, `patent`, `performance`, `post`, `report`, `thesis` | The same |
+
+| Hayagriva | Bibliographic record |
+| --- | --- |
+| Entry key | `id` and `citation-key` |
+| `parent` | The first that is none of the below fills `container-title`, `container-title-short`, `container-author`. Its own parent, or the parent of a whole work such as a `book`, fills `collection-title`, `collection-number` (its `volume`) and `collection-editor`. A `conference` or `exhibition` fills `event-title`, `event-place`, `event-date`; a `repository` `source`; an `original` the `original-*` variables. |
+| `volume` | `volume`, the container's before the entry's |
+| `issue`, `edition`, `volume-total`, `language`, `genre`, `archive`, `publisher`, `editor`, `date`, `affiliated`, `isbn`, `issn`, `url` | Their variables, the entry's before the container's |
+| `serial-number` | `doi`, `pmid`, `pmcid`, `arxiv`, `isbn` and `issn` fill `identifiers` when they are valid, `version` fills `version`, and `serial` or a bare value fills `number` |
+| `location` | `event-place` of an event or performance, otherwise `publisher-place` when the publisher has none |
+| `organization` | `publisher` of a thesis or report that has none, otherwise `authority` |
+| `chapter`, `page-range`, `page-total`, `runtime`, `archive-location` | `chapter-number`, `page`, `number-of-pages`, `dimensions`, `archive-place` |
+
+These go to `extra`: identifiers that are not valid and other schemes (`hayagriva.serial-number`), roles CSL has no variable for (`hayagriva.affiliated`), `time-range` (`hayagriva.time-range`), and the parents and grandparents the table above does not use (`hayagriva.parents`, at most 16 of each level). A person's `alias` and unknown fields are dropped.
+
+`toHayagriva` writes the inverse. These types have no equivalent and read back as a near one: `article-magazine`, `review` and `review-book` (`article-journal`), `bill`, `regulation` and `treaty` (`legislation`), `classic` and `pamphlet` (`book`), `dataset` (`software`), `entry-dictionary` (`entry-encyclopedia`), `map` (`graphic`), `standard` (`report`), and `hearing`, `interview` and `personal_communication` (`document`; Hayagriva documents a `letter` type, but its releases up to 0.10.1 reject a file that uses it). ORCIDs, `extra`, seasons, the end of a date range, `literal` dates and the variables not named above are not written, and a dropping particle is written as a prefix, which reads back as non-dropping.
 
 ## Compatibility
 

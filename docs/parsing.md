@@ -1,6 +1,6 @@
 # Parsing and writing
 
-Reading BibTeX, RIS, CSV, CSL-JSON, CSL YAML, MEDLINE and Refer files into records, and writing records back out. Those formats use the root entry (`@thomasfosterau/effect-bib`); EndNote XML / MODS and CITATION.cff use the separate `./xml` and `./yaml` entries described below.
+Reading BibTeX, RIS, CSV, CSL-JSON, CSL YAML, MEDLINE and Refer files into records, and writing records back out. Those formats use the root entry (`@thomasfosterau/effect-bib`); EndNote XML / MODS, CITATION.cff and Hayagriva use the separate `./xml` and `./yaml` entries described below.
 
 Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and executes (`vp run -r docgen`); variables an example defines earlier (`record`, `outcomes`, `article`, …) are elided here. Per-export detail (signatures, defaults, bounds) is in the doc comments, which show on hover and ship in the package `.d.ts`.
 
@@ -60,7 +60,7 @@ assert.strictEqual(thesis.outcome === "parsed" ? thesis.record.genre : undefined
 
 ## CITATION.cff
 
-The `./yaml` entry point reads CFF with full YAML through `effect/encoding/Yaml`, which keeps that experimental module out of the root entry. **`parseCff(content, options?)`** returns the root work, then `preferred-citation`, then `references`. Only the preferred citation's parsed outcome has `preferred: true`. **`detectYamlFormat(content)`** recognises a top-level `cff-version:` key, and **`parseBibliographicYaml(content, format, options?)`** dispatches to the reader. The root entry's `detectFormat` and `parseBibliographicFile` deliberately keep their existing format union.
+The `./yaml` entry point reads CFF with full YAML through `effect/encoding/Yaml`, which keeps that experimental module out of the root entry. **`parseCff(content, options?)`** returns the root work, then `preferred-citation`, then `references`. Only the preferred citation's parsed outcome has `preferred: true`. **`detectYamlFormat(content)`** recognises a top-level `cff-version:` key (and Hayagriva, below), and **`parseBibliographicYaml(content, format, options?)`** dispatches to the reader. The root entry's `detectFormat` and `parseBibliographicFile` deliberately keep their existing format union.
 
 The root's `type` maps `software` and `dataset` to the same CSL types and defaults to `software`; common reference types map to their CSL equivalents. `title`, `version` and `abstract` map directly. Person `authors` / `editors` map `family-names`, `given-names`, `name-particle` (to `non-dropping-particle`), `name-suffix` and validated ORCIDs; an entity `name` becomes a CSL `literal`. `date-released`, then `date-published`, then `year`, supplies `issued` as `date-parts`.
 
@@ -69,6 +69,14 @@ The first valid top-level / `identifiers` DOI supplies `identifiers.doi`. `url`,
 Parsing is total and takes the same `ParseOptions` bounds as the root readers. Malformed YAML or a missing / unsupported `cff-version` is one `malformed` outcome; a bad field is dropped without discarding valid siblings. The default `import` mode still requires a title and ISBN / DOI, so use `mode: "lenient"` for the common software case described only by a URL or repository. Input, record, author and field caps apply, with `too-large` and `truncated` outcomes as elsewhere.
 
 **`toCff(record, { message? })`** writes CFF 1.2.0 with the required `cff-version`, `message`, `title` and `authors`, plus the mapped fields present on the record. It writes person and entity authors, ORCIDs, version, complete ISO `YYYY-MM-DD` date parts, DOI, URL, repository-code, license, abstract and keywords. The message option overrides `extra["cff.message"]` and the built-in default. A record without a usable title or author returns `""` rather than invalid CFF. Preferred citations, references, unrelated CSL fields, partial / literal / raw dates, provenance and unrelated `extra` keys are not written; CSL markup is stripped.
+
+## Hayagriva
+
+The `./yaml` entry also reads and writes Hayagriva, the YAML bibliography format of [Typst](https://typst.app). **`parseHayagriva(content, options?)`** gives one outcome per entry, in the file's order except that keys that look like integers come first, and **`detectYamlFormat`** recognises an entry by its `type`.
+
+An entry's parents become the container, collection, event and original variables, and decide its CSL type; the [mapping tables](compatibility.md#hayagriva-mapping) give the details. Case-protected text (`{…}` or `verbatim: true`) reads as plain text, or as CSL's `nocase` span with `bibtexMarkup: true`, as BibTeX's braces do. Typst math keeps its dollars and is not evaluated. A file that is not YAML, is not a mapping, or repeats a key is one `malformed` outcome. Quote a decimal serial number: YAML reads `serial: 1.10` as `1.1` (`arxiv` numbers are restored).
+
+**`toHayagriva(records)`** writes a file for `#bibliography("refs.yml")`, with the keys `toBibtex` would give. Typst rejects a whole file for one field it cannot read, so a value that does not fit its field is left out.
 
 ## As an Effect, and streaming
 
