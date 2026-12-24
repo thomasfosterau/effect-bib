@@ -19,6 +19,7 @@ import {
 } from "@thomasfosterau/effect-bib/Parse";
 import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
 import { failingSeeds } from "./fuzz.ts";
+import { offsetOf } from "./assert.ts";
 
 const FILES: ReadonlyArray<readonly [ImportFormat, Arr.NonEmptyReadonlyArray<string>]> = [
   [
@@ -58,7 +59,7 @@ const cut = (text: string, size: number): Stream.Stream<string> =>
 
 /** A child waits for its parent, so the stream may emit it out of document order. */
 const inOrder = (outcomes: readonly ParseOutcome[]): readonly ParseOutcome[] =>
-  Arr.sortWith(outcomes, (outcome) => outcome.position?.offset ?? 0, Order.Number);
+  Arr.sortWith(outcomes, offsetOf, Order.Number);
 
 describe("mutated files streamed in pieces", () => {
   it.effect.each(FILES)("%s", ([format, samples]) =>

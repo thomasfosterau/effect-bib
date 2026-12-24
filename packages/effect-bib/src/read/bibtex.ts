@@ -23,6 +23,7 @@ import {
   settings,
   toOutcome,
   withinInputCap,
+  parsed,
 } from "./shared.ts";
 
 /**
@@ -74,6 +75,7 @@ import {
  * @example
  * ```ts
  * import * as assert from "node:assert"
+ * import * as Option from "effect/Option"
  * import { parseBibtex } from "@thomasfosterau/effect-bib/Parse"
  *
  * // (Each entry on one line here only because a line-leading `@` would read
@@ -94,7 +96,7 @@ import {
  * assert.deepStrictEqual(chapter?.extra, { "tex.others": ["author"] })
  * assert.strictEqual(chapter?.page, "1-20")
  * assert.strictEqual(chapter?.["citation-key"], "chapter")
- * assert.deepStrictEqual(outcomes[1].position, { offset: 168, line: 3, column: 1 })
+ * assert.deepStrictEqual(outcomes[1].position, Option.some({ offset: 168, line: 3, column: 1 }))
  *
  * // A document's bibliography: no identifier needed.
  * const [thesis] = parseBibtex("@phdthesis{doe2020, title = {On Things}, author = {Doe, Jane}, school = {MIT}, year = 2020}", { mode: "lenient" })
@@ -131,7 +133,5 @@ export const bibtexOutcomes = (
 ): ParseOutcome[] =>
   Arr.map(mapBibtexEntries(entries, config, decoded), ({ fields, additions }) => {
     const outcome = toOutcome(fields, "bibtex", config);
-    return outcome.outcome === "parsed"
-      ? { outcome: "parsed", record: { ...outcome.record, ...additions } }
-      : outcome;
+    return outcome.outcome === "parsed" ? parsed({ ...outcome.record, ...additions }) : outcome;
   });

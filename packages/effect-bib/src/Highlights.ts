@@ -95,8 +95,16 @@ export type HighlightOutcome =
   | {
       readonly outcome: "skipped";
       readonly reason: HighlightSkipReason;
-      readonly position?: SourcePosition;
+      /** Where the entry starts; `Option.none()` for an outcome about the whole file. */
+      readonly position: Option.Option<SourcePosition>;
     };
+
+/** A skipped outcome about the whole file. */
+const skippedFile = (reason: HighlightSkipReason): HighlightOutcome => ({
+  outcome: "skipped",
+  reason,
+  position: Option.none(),
+});
 
 /**
  * The bounds of one read, each defaulting as the bibliographic parsers'
@@ -139,12 +147,10 @@ function withinCaps<A>(
   read: (entries: readonly A[], bounds: Bounds) => HighlightOutcome[],
 ): HighlightOutcome[] {
   const bounds = boundsOf(options);
-  if (content.length > bounds.maxInputLength) return [{ outcome: "skipped", reason: "too-large" }];
+  if (content.length > bounds.maxInputLength) return [skippedFile("too-large")];
   const entries = split(content, bounds);
   const outcomes = read(Arr.take(entries, bounds.maxRecords), bounds);
-  return entries.length > bounds.maxRecords
-    ? [...outcomes, { outcome: "skipped", reason: "truncated" }]
-    : outcomes;
+  return entries.length > bounds.maxRecords ? [...outcomes, skippedFile("truncated")] : outcomes;
 }
 
 /** Authors as a reader app writes them (`A; B`, `A and B`, `A & B`), structured and bounded. */
@@ -306,13 +312,14 @@ function kindleOutcome(
   const at = position(entry.offset);
   const [titleLine, meta = "", ...rest] = Str.split(entry.text, /\r\n|\r|\n/);
   if (!meta.trimStart().startsWith("-")) {
-    return { outcome: "skipped", reason: "malformed", position: at };
+    return { outcome: "skipped", reason: "malformed", position: Option.some(at) };
   }
   if (/bookmark|lesezeichen|signet|marcador|segnalibro/i.test(meta)) {
-    return { outcome: "skipped", reason: "bookmark", position: at };
+    return { outcome: "skipped", reason: "bookmark", position: Option.some(at) };
   }
   const text = highlightText(Arr.join(rest, "\n"), bounds);
-  if (Option.isNone(text)) return { outcome: "skipped", reason: "no-text", position: at };
+  if (Option.isNone(text))
+    return { outcome: "skipped", reason: "no-text", position: Option.some(at) };
   const book = kindleBook(titleLine, bounds);
   return {
     outcome: "parsed",
@@ -480,7 +487,8 @@ const pointRange = <A>(start: A): HighlightRange<A> => ({ start, end: Option.non
 /** Reads one Readwise row. */
 function readwiseOutcome(cell: ReadwiseCell, bounds: Bounds, at: SourcePosition): HighlightOutcome {
   const text = Option.flatMap(cell("highlight"), (value) => highlightText(value, bounds));
-  if (Option.isNone(text)) return { outcome: "skipped", reason: "no-text", position: at };
+  if (Option.isNone(text))
+    return { outcome: "skipped", reason: "no-text", position: Option.some(at) };
   const locationType = Option.map(cell("location type"), Str.toLowerCase);
   const location = Option.flatMap(cell("location"), (value) =>
     Option.liftPredicate(value, (digits) => /^\d+$/.test(digits)),
@@ -562,8 +570,8 @@ export function parseReadwiseCsv(
   const columns = HashMap.fromIterable(Arr.map(header, (name, index) => [name, index] as const));
   if (Option.isNone(HashMap.get(columns, "highlight"))) {
     return content.length > boundsOf(options).maxInputLength
-      ? [{ outcome: "skipped", reason: "too-large" }]
-      : [{ outcome: "skipped", reason: "malformed" }];
+      ? [skippedFile("too-large")]
+      : [skippedFile("malformed")];
   }
   return withinCaps(
     content,

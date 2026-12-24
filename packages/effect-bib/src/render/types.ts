@@ -206,8 +206,11 @@ export interface RenderedEntry {
   readonly text: string;
   /** The formatted reference as rich text. */
   readonly rich: RichText;
-  /** The record's id, for a bibliography from `renderCitations`. */
-  readonly id?: string;
+  /**
+   * The id `renderCitations` was given the record under, or `Option.none()`
+   * for a bibliography from `renderBibliography`.
+   */
+  readonly id: Option.Option<string>;
 }
 
 /**

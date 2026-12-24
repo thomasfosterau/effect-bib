@@ -24,7 +24,7 @@ import {
   decodePmcid,
   decodePmid,
 } from "../../Identifiers.ts";
-import type { ParseOutcome, Settings } from "../../read/shared.ts";
+import { type ParseOutcome, type Settings, skipped } from "../../read/shared.ts";
 import { type BiblioRecord, type CslName, fromCslJson, readCslName } from "../../Record.ts";
 import { cleanText, entry, underPolicy } from "../values.ts";
 import { readDate, readFormatted, readPerson } from "./text.ts";
@@ -619,6 +619,6 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
  */
 export const entryOutcome = (key: string, slot: Slot, config: Settings): ParseOutcome =>
   Option.match(decodeFields(slot.value), {
-    onNone: () => ({ outcome: "skipped", reason: "malformed" }),
+    onNone: () => skipped("malformed"),
     onSome: (fields) => underPolicy(readEntry(key, typed(fields, "misc"), config), config),
   });

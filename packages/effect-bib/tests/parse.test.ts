@@ -27,7 +27,7 @@ import {
   type ParseOutcome,
 } from "@thomasfosterau/effect-bib/Parse";
 import { MAX_AUTHORS, toCslJson, yearOf } from "@thomasfosterau/effect-bib/Record";
-import { expectAt } from "./assert.ts";
+import { expectAt, skipped } from "./assert.ts";
 
 /** Encodes a fixture value to the JSON text a parser receives. */
 const toJsonText = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
@@ -253,19 +253,17 @@ describe("parseZoteroJson", () => {
   });
 
   it("returns a single malformed outcome for invalid JSON", () => {
-    expect(parseZoteroJson("{not json")).toEqual([{ outcome: "skipped", reason: "malformed" }]);
+    expect(parseZoteroJson("{not json")).toEqual([skipped("malformed")]);
   });
 
   it("skips a non-object item as malformed but keeps parsing the rest", () => {
     const outcomes = parseZoteroJson(toJsonText([42, { title: "Good", ISBN: "9780062316097" }]));
-    expect(outcomes[0]).toEqual({ outcome: "skipped", reason: "malformed" });
+    expect(outcomes[0]).toEqual(skipped("malformed"));
     expect(expectParsed(expectAt(outcomes, 1)).title).toBe("Good");
   });
 
   it("reads an array item as an item with no fields (no-title), not as malformed", () => {
-    expect(parseZoteroJson(toJsonText([[1, 2]]))).toEqual([
-      { outcome: "skipped", reason: "no-title" },
-    ]);
+    expect(parseZoteroJson(toJsonText([[1, 2]]))).toEqual([skipped("no-title")]);
   });
 
   it("yields no outcomes for JSON that is neither an item array nor an items envelope", () => {
@@ -354,16 +352,14 @@ describe("parseCsv", () => {
   });
 
   it("returns a single malformed outcome when the header lacks a title column", () => {
-    expect(parseCsv("isbn,year\n9780062316097,2015")).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
+    expect(parseCsv("isbn,year\n9780062316097,2015")).toEqual([skipped("malformed")]);
   });
 
   it("skips a row with no identifier", () => {
     expect(parseCsv(["title,author", "Untracked,Nobody"].join("\n"))[0]).toEqual({
       outcome: "skipped",
       reason: "no-identifier",
-      position: { offset: 13, line: 2, column: 1 },
+      position: Option.some({ offset: 13, line: 2, column: 1 }),
     });
   });
 });
@@ -442,7 +438,7 @@ describe("parseRis", () => {
     expect(parseRis(["TY  - BOOK", "TI  - Untracked", "ER  - "].join("\n"))[0]).toEqual({
       outcome: "skipped",
       reason: "no-identifier",
-      position: { offset: 0, line: 1, column: 1 },
+      position: Option.some({ offset: 0, line: 1, column: 1 }),
     });
   });
 });
@@ -492,10 +488,7 @@ describe("lenient mode and citation keys", () => {
       genre: "PhD thesis",
       identifiers: { pmid: "15371539" },
     });
-    expect(parseZoteroJson(toJsonText([item]))[0]).toEqual({
-      outcome: "skipped",
-      reason: "no-identifier",
-    });
+    expect(parseZoteroJson(toJsonText([item]))[0]).toEqual(skipped("no-identifier"));
     const imported = expectParsed(
       expectAt(parseZoteroJson(toJsonText([{ ...item, DOI: "10.1000/x" }])), 0),
     );
@@ -506,23 +499,21 @@ describe("lenient mode and citation keys", () => {
     });
     // Read in full, as in lenient mode.
     expect(imported.genre).toBe("PhD thesis");
-    expect(parseZoteroJson(toJsonText([1]), { mode: "lenient" })).toEqual([
-      { outcome: "skipped", reason: "malformed" },
-    ]);
+    expect(parseZoteroJson(toJsonText([1]), { mode: "lenient" })).toEqual([skipped("malformed")]);
   });
 
   it("positions CSV rows, quoted line breaks included, and RIS records after CRLF lines", () => {
     const csv = parseCsv('title,isbn\r\n"A\nB",9780062316097\r\nC,9780062316097');
     expect(csv.map((outcome) => outcome.position)).toEqual([
-      { offset: 12, line: 2, column: 1 },
-      { offset: 33, line: 4, column: 1 },
+      Option.some({ offset: 12, line: 2, column: 1 }),
+      Option.some({ offset: 33, line: 4, column: 1 }),
     ]);
     const ris = parseRis("junk\r\nTY  - BOOK\r\nER  - \r\n\r\n  \r\nTY  - BOOK\r\nER  - ", {
       mode: "lenient",
     });
     expect(ris.map((outcome) => outcome.position)).toEqual([
-      { offset: 6, line: 2, column: 1 },
-      { offset: 32, line: 6, column: 1 },
+      Option.some({ offset: 6, line: 2, column: 1 }),
+      Option.some({ offset: 32, line: 6, column: 1 }),
     ]);
   });
 
@@ -607,9 +598,7 @@ describe("parseBibliographicFile resource bounds", () => {
   it("reports an upload over the input-length cap as one too-large outcome", () => {
     const huge = `@book{x, title={t}, isbn={9780062316097}}`.padEnd(MAX_INPUT_LENGTH + 1, " ");
     Arr.forEach(["bibtex", "zotero-json", "csv", "ris"] as const, (format) => {
-      expect(parseBibliographicFile(huge, format)).toEqual([
-        { outcome: "skipped", reason: "too-large" },
-      ]);
+      expect(parseBibliographicFile(huge, format)).toEqual([skipped("too-large")]);
     });
   });
 
@@ -639,7 +628,7 @@ describe("parseBibliographicFile resource bounds", () => {
     ).join(",");
     const outcomes = parseBibliographicFile(`[${entries}]`, "zotero-json");
     expect(outcomes).toHaveLength(MAX_RECORDS + 1);
-    expect(outcomes[MAX_RECORDS]).toEqual({ outcome: "skipped", reason: "truncated" });
+    expect(outcomes[MAX_RECORDS]).toEqual(skipped("truncated"));
   });
 
   it("caps every format at the caller's record cap, with a truncated outcome only past it", () => {

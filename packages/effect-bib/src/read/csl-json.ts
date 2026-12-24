@@ -21,6 +21,8 @@ import {
   type Settings,
   settings,
   withinInputCap,
+  parsed,
+  skipped,
 } from "./shared.ts";
 
 /**
@@ -39,7 +41,7 @@ import {
 export function parseZoteroJson(content: string, options: ParseOptions = {}): ParseOutcome[] {
   return withinInputCap(content, settings(options), (input, config) => {
     const data = decodeJsonBody(input);
-    if (Option.isNone(data)) return [{ outcome: "skipped", reason: "malformed" }];
+    if (Option.isNone(data)) return [skipped("malformed")];
     return cslItemOutcomes(
       Option.getOrElse(
         Option.orElse(decodeCslItemArray(data.value), () =>
@@ -61,9 +63,9 @@ export function parseZoteroJson(content: string, options: ParseOptions = {}): Pa
 export function cslItemOutcomes(all: readonly Schema.Json[], config: Settings): ParseOutcome[] {
   const [items, truncated] = capped(all, config);
   const outcomes = Arr.map(items, (item): ParseOutcome => {
-    if (!P.isObjectOrArray(item)) return { outcome: "skipped", reason: "malformed" };
+    if (!P.isObjectOrArray(item)) return skipped("malformed");
     const record = fromCslJson(item, config);
-    if (config.lenient) return { outcome: "parsed", record };
+    if (config.lenient) return parsed(record);
     const declared = Option.filter(
       Option.flatMap(decodeTypedItem(item), (typed) => Option.fromUndefinedOr(typed.type)),
       isCslItemType,
@@ -86,14 +88,13 @@ function cslImportOutcome(
   record: BiblioRecord,
   declared: Option.Option<CslItemType>,
 ): ParseOutcome {
-  if (record.title === undefined) return { outcome: "skipped", reason: "no-title" };
+  if (record.title === undefined) return skipped("no-title");
   const { isbn, doi } = record.identifiers;
-  if (isbn === undefined && doi === undefined)
-    return { outcome: "skipped", reason: "no-identifier" };
+  if (isbn === undefined && doi === undefined) return skipped("no-identifier");
   const type = Option.getOrElse(declared, (): CslItemType =>
     isbn !== undefined ? "book" : "article-journal",
   );
-  return { outcome: "parsed", record: { ...record, type } };
+  return parsed({ ...record, type });
 }
 
 /** Decodes an untrusted JSON document body; `None` when the text is not JSON. */

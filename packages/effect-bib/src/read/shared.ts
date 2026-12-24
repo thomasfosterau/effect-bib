@@ -75,26 +75,27 @@ export interface SourcePosition {
 
 /**
  * A source entry that did not yield a record, with the reason it was
- * dropped, and where the entry starts when the format has positions.
+ * dropped, and where the entry starts, `Option.none()` when the format has
+ * no positions.
  *
  * @since 0.1.0
  */
 export interface SkippedEntry {
   readonly outcome: "skipped";
   readonly reason: SkipReason;
-  readonly position?: SourcePosition;
+  readonly position: Option.Option<SourcePosition>;
 }
 
 /**
  * A source entry that parsed into a {@link BiblioRecord}, and where the
- * entry starts when the format has positions.
+ * entry starts, `Option.none()` when the format has no positions.
  *
  * @since 0.1.0
  */
 export interface ParsedEntry {
   readonly outcome: "parsed";
   readonly record: BiblioRecord;
-  readonly position?: SourcePosition;
+  readonly position: Option.Option<SourcePosition>;
   /** CFF's `preferred-citation` marker; absent for every other outcome. */
   readonly preferred?: boolean;
 }
@@ -201,10 +202,34 @@ export function settings(options: ParseOptions): Settings {
 }
 
 /** The one outcome for an input over the cap. */
-const TOO_LARGE: readonly ParseOutcome[] = [{ outcome: "skipped", reason: "too-large" }];
+/**
+ * A skipped outcome that has no position yet ({@link at} adds one).
+ *
+ * @category internal
+ * @since 0.7.0
+ */
+export const skipped = (reason: SkipReason): SkippedEntry => ({
+  outcome: "skipped",
+  reason,
+  position: Option.none(),
+});
+
+/**
+ * A parsed outcome that has no position yet ({@link at} adds one).
+ *
+ * @category internal
+ * @since 0.7.0
+ */
+export const parsed = (record: BiblioRecord): ParsedEntry => ({
+  outcome: "parsed",
+  record,
+  position: Option.none(),
+});
+
+const TOO_LARGE: readonly ParseOutcome[] = [skipped("too-large")];
 
 /** The trailing outcome after the record cap. */
-const TRUNCATED: ParseOutcome = { outcome: "skipped", reason: "truncated" };
+const TRUNCATED: ParseOutcome = skipped("truncated");
 
 /**
  * Runs a parser over an input within its cap: `too-large` over it, else
@@ -284,7 +309,7 @@ export function locator(content: string): (offset: number) => SourcePosition {
  */
 export const at = (outcome: ParseOutcome, position: SourcePosition): ParseOutcome => ({
   ...outcome,
-  position,
+  position: Option.some(position),
 });
 
 // ── Shared record assembly ────────────────────────────────────────────
@@ -316,13 +341,13 @@ export function toOutcome(
   config: Settings,
 ): ParseOutcome {
   const title = sanitiseTitle(fields.title, fields.subtitle, config.maxFieldLength);
-  if (Option.isNone(title) && !config.lenient) return { outcome: "skipped", reason: "no-title" };
+  if (Option.isNone(title) && !config.lenient) return skipped("no-title");
   const year = Option.flatMap(fields.year, (value) =>
     P.isNumber(value) && value < 0 ? Option.some(value) : sanitiseYear(value),
   );
   const identifiers = assembleIdentifiers(fields);
   if (identifiers.isbn === undefined && identifiers.doi === undefined && !config.lenient) {
-    return { outcome: "skipped", reason: "no-identifier" };
+    return skipped("no-identifier");
   }
 
   const optional: Types.Mutable<Pick<BiblioRecord, "id" | "title" | "issued">> = {};
@@ -346,7 +371,7 @@ export function toOutcome(
     identifiers,
     provenance: { source },
   };
-  return { outcome: "parsed", record };
+  return parsed(record);
 }
 
 /** Validates the raw identifiers into the branded sub-record, dropping what fails. */

@@ -8,7 +8,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import type { ParseOutcome, Settings } from "../read/shared.ts";
+import { type ParseOutcome, type Settings, parsed, skipped } from "../read/shared.ts";
 import { type BiblioRecord, sanitiseText } from "../Record.ts";
 
 /**
@@ -59,9 +59,7 @@ export function textEntry(
  */
 export function underPolicy(record: BiblioRecord, config: Settings): ParseOutcome {
   const { isbn, doi } = record.identifiers;
-  if (!config.lenient && record.title === undefined)
-    return { outcome: "skipped", reason: "no-title" };
-  if (!config.lenient && isbn === undefined && doi === undefined)
-    return { outcome: "skipped", reason: "no-identifier" };
-  return { outcome: "parsed", record };
+  if (!config.lenient && record.title === undefined) return skipped("no-title");
+  if (!config.lenient && isbn === undefined && doi === undefined) return skipped("no-identifier");
+  return parsed(record);
 }

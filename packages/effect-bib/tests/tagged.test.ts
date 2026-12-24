@@ -6,6 +6,8 @@
  * @module tests/unit/biblio-tagged
  */
 
+import * as Arr from "effect/Array";
+import * as Option from "effect/Option";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
@@ -17,6 +19,7 @@ import {
   type ParseOutcome,
 } from "@thomasfosterau/effect-bib/Parse";
 import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
+import { skipped, lineOf } from "./assert.ts";
 
 /** Narrows the outcome at `index` to its parsed record, failing the test otherwise. */
 function expectParsed(outcomes: readonly ParseOutcome[], index: number) {
@@ -127,7 +130,7 @@ describe("parseMedline", () => {
 
   it("reads book chapters and books, and positions each record", () => {
     const outcomes = parseMedline(MEDLINE, { mode: "lenient" });
-    expect(outcomes.map((outcome) => outcome.position?.line)).toEqual([1, 21, 28, 34]);
+    expect(outcomes.map(lineOf)).toEqual(Arr.map([1, 21, 28, 34], Option.some));
     expect(expectParsed(outcomes, 1)).toMatchObject({
       type: "chapter",
       title: "A Chapter",
@@ -151,13 +154,10 @@ describe("parseMedline", () => {
       "parsed",
       "skipped",
     ]);
-    expect(parseMedline(MEDLINE, { mode: "lenient", maxRecords: 1 }).at(-1)).toEqual({
-      outcome: "skipped",
-      reason: "truncated",
-    });
-    expect(parseMedline(MEDLINE, { maxInputLength: 10 })).toEqual([
-      { outcome: "skipped", reason: "too-large" },
-    ]);
+    expect(parseMedline(MEDLINE, { mode: "lenient", maxRecords: 1 }).at(-1)).toEqual(
+      skipped("truncated"),
+    );
+    expect(parseMedline(MEDLINE, { maxInputLength: 10 })).toEqual([skipped("too-large")]);
   });
 
   it("drops names that are empty", () => {
@@ -211,7 +211,7 @@ describe("parseRefer", () => {
 
   it("infers a type without %0 and falls back for an unknown one", () => {
     const outcomes = parseRefer(REFER, { mode: "lenient" });
-    expect(outcomes.map((outcome) => outcome.position?.line)).toEqual([1, 16, 23, 26, 29]);
+    expect(outcomes.map(lineOf)).toEqual(Arr.map([1, 16, 23, 26, 29], Option.some));
     expect(expectParsed(outcomes, 2)).toMatchObject({
       type: "chapter",
       "container-title": "A Book",

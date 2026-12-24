@@ -63,7 +63,7 @@ export type ImportFormat = typeof ImportFormat.Type;
  * `citation-key`. Each outcome's `position` is the entry's
  * {@link SourcePosition} (`offset`, `line`, `column` of a BibTeX entry's `@`,
  * an RIS `TY` line, the first line of a MEDLINE or Refer record, or a CSV
- * row; CSL-JSON has none).
+ * row; `Option.none()` for CSL-JSON).
  *
  * @example
  * ```ts
