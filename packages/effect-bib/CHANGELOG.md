@@ -1,5 +1,36 @@
 # @thomasfosterau/effect-bib
 
+## 0.5.0
+
+### Minor Changes
+
+- [#297](https://github.com/thomasfosterau/effect-bib/pull/297) [`0ba2a9d`](https://github.com/thomasfosterau/effect-bib/commit/0ba2a9df90d86c8f220a9c70b09e5cad3fe6a1e9) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Lookups can now be rate limited and retried, and `LookupFailed` says what kind of failure it was.
+
+  - **`limits`** on `biblioLookupLayer` / `biblioLookupClientLayer` caps the requests in flight and the requests started per interval for each source. Off unless set.
+  - **`retry`** repeats transient failures with exponential backoff and honours `Retry-After`. Off unless set; `retry: {}` uses the defaults.
+  - **`LookupFailed.reason`** is one of `Transport`, `Status` (with `status` and `retryAfter`), `UnexpectedBody`, `Timeout`, `TooLarge` or `Redirect`, for `Effect.catchReason`. `description` is unchanged.
+  - **Tracing.** Lookup requests no longer produce Effect's own HTTP client spans or send trace headers, because those spans recorded the request URL, contact email included. Each request is a `BiblioLookup.request` span naming only its source.
+
+  **Migration.** `reason` is required, so code that builds a `LookupFailed` itself, such as a test stub, must add it: `new LookupFailed({ source, reason: new TransportReason(), description })`. Code that only reads or catches the error needs no change.
+
+- [#298](https://github.com/thomasfosterau/effect-bib/pull/298) [`a7f0c0a`](https://github.com/thomasfosterau/effect-bib/commit/a7f0c0acedc61f7adb17dad767505c1bbc20cd1b) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - New `CitationSyntax` module reads citations as writers type them into the clusters `renderCitations` takes, each with the span of source it came from.
+
+  - **`CitationSyntax.pandoc(text)`** reads Pandoc Markdown: `[see @doe99, pp. 33-35; -@smith04]`, `@doe99 [p. 33]`, `@{https://example.com}`.
+  - **`CitationSyntax.latex(text)`** reads `\cite`, `\parencite`, `\autocite`, `\footcite`, `\textcite`, `\citep` and `\citet`, with notes and several keys.
+  - **Locators.** `pp. 33-35`, `chapter 3` or a bare number becomes `label` and `locator`; the rest is the `suffix`.
+
+  It is also importable from `@thomasfosterau/effect-bib/CitationSyntax`.
+
+### Patch Changes
+
+- [#294](https://github.com/thomasfosterau/effect-bib/pull/294) [`2e7178e`](https://github.com/thomasfosterau/effect-bib/commit/2e7178e097beebd76780b1b0f45c59b0ecb1aadb) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - `parseBibliographicStream` now gives the same outcomes as `parseBibliographicFile` for malformed files, and long runs of white space or letters no longer take quadratic time.
+
+  - **Line endings.** A lone CR ends a line in RIS, MEDLINE and Refer files, as it already did in CSV, whether the file is read whole or streamed. An RIS value holding a U+2028 or U+2029 separator is kept instead of dropped.
+  - **Byte order mark.** An RIS file that starts with one keeps its first record, and a MEDLINE or Refer file its first tag.
+  - **BibTeX.** An entry type must be a name BibTeX accepts, so an `@` in a comment, such as an email address, no longer swallows the entry after it. The stream now reads entries inside `@comment`, entries with an escaped brace, and every definition of an `@string` that holds several. It applies only the macros defined before an entry, and it waits for a parent's own parent.
+  - **CSV.** The stream finds the header after leading blank lines and keeps a row of white space, as the whole-file parse does.
+  - **Speed.** The CSV and Readwise author split, the MEDLINE short-name and article-id patterns, and the Kindle title, author and date patterns are linear in the length of the input.
+
 ## 0.4.0
 
 ### Minor Changes
