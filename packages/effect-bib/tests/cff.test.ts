@@ -280,6 +280,31 @@ describe("CFF detection and malformed input", () => {
     expect(parseCff(source, { mode: "lenient" })).toEqual([skipped("malformed")]);
   });
 
+  it("refuses a long digit run as malformed instead of decoding it in quadratic time", () => {
+    const lenient = { mode: "lenient" } as const;
+    expect(parseCff(`cff-version: 1.2.0\ntitle: ${"1".repeat(5000)}x`, lenient)).toEqual([
+      skipped("malformed"),
+    ]);
+    // YAML's `_` digit separators normalize away before the number check.
+    expect(parseCff(`cff-version: 1.2.0\ntitle: ${"1_".repeat(3000)}x`, lenient)).toEqual([
+      skipped("malformed"),
+    ]);
+    // A quoted scalar is guarded too.
+    expect(parseCff(`cff-version: 1.2.0\ntitle: "${"1".repeat(5000)}x"`, lenient)).toEqual([
+      skipped("malformed"),
+    ]);
+  });
+
+  it("parses a digit run up to the guard's bound", () => {
+    const title = `${"1".repeat(256)}x`;
+    const [outcome] = parseCff(`cff-version: 1.2.0\ntitle: ${title}`, { mode: "lenient" });
+    expect(outcome?.outcome).toBe("parsed");
+    expect(outcome?.outcome === "parsed" ? outcome.record.title : undefined).toBe(title);
+    expect(parseCff(`cff-version: 1.2.0\ntitle: ${"1".repeat(257)}x`, { mode: "lenient" })).toEqual(
+      [skipped("malformed")],
+    );
+  });
+
   it("is total and bounded for deterministic arbitrary strings and deep nesting", () => {
     let state = 246;
     const random = () => {

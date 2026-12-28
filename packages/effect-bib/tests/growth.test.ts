@@ -12,6 +12,7 @@ import { describe, expect } from "vite-plus/test";
 import { CitationSyntax } from "@thomasfosterau/effect-bib";
 import { parseKindleClippings, parseReadwiseCsv } from "@thomasfosterau/effect-bib/Highlights";
 import { parseCsv, parseMedline } from "@thomasfosterau/effect-bib/Parse";
+import { parseCff, parseHayagriva } from "@thomasfosterau/effect-bib/Yaml";
 
 const SIZE = 8000;
 
@@ -52,6 +53,16 @@ const CASES: ReadonlyArray<readonly [string, (run: string) => readonly object[],
   ["Pandoc closed brackets", (run) => pandoc(`${run}${run.replaceAll("[", "]")}`), "["],
   ["a locator", (run) => pandoc(`[@a, p. ${run}]`), "3, "],
   ["a Kindle date", (run) => parseKindleClippings(`T (a)\n- Your Highlight ${run}\n\nx`), "a"],
+  [
+    "a CFF digit-run title",
+    (run) => parseCff(`cff-version: 1.2.0\ntitle: ${run}x`, { mode: "lenient" }),
+    "1",
+  ],
+  [
+    "a Hayagriva digit-run title",
+    (run) => parseHayagriva(`doe99:\n  title: ${run}x`, { mode: "lenient" }),
+    "1",
+  ],
 ];
 
 describe("reading time grows with the input", () => {

@@ -11,9 +11,7 @@
 import * as Arr from "effect/Array";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Yaml from "effect/encoding/Yaml";
 import {
   capped,
   endOutcomes,
@@ -28,6 +26,7 @@ import { citationKeys } from "../write/keys.ts";
 import { writeYamlMapping } from "../yaml-subset.ts";
 import { entryOutcome } from "./hayagriva/read.ts";
 import { entryJson } from "./hayagriva/write.ts";
+import { parseYamlDocument } from "./parse.ts";
 
 const decodeRoot = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Unknown));
 
@@ -43,7 +42,10 @@ const decodeRoot = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schem
  * `nocase` span with `bibtexMarkup: true`. The default `import` mode needs a
  * title and an ISBN or DOI, so read a document's bibliography with
  * `mode: "lenient"`. Total and bounded by `ParseOptions`: a file that is not
- * a YAML mapping, or repeats a key, is one `malformed` outcome.
+ * a YAML mapping, or repeats a key, is one `malformed` outcome, as is a scalar
+ * with a run of more than 256 digits — no Hayagriva value is a number that
+ * long — refused before decoding so a long digit run cannot make the YAML
+ * decoder's number check take quadratic time.
  *
  * @example
  * ```ts
@@ -70,10 +72,7 @@ const decodeRoot = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schem
  */
 export function parseHayagriva(content: string, options: ParseOptions = {}): ParseOutcome[] {
   return withinInputCap(content, settings(options), (input, config) => {
-    const root = Option.flatMap(
-      Result.getSuccess(Result.try({ try: () => Yaml.parse(input), catch: () => "malformed" })),
-      decodeRoot,
-    );
+    const root = Option.flatMap(parseYamlDocument(input), decodeRoot);
     if (Option.isNone(root)) return [skipped("malformed")];
     const [entries, truncated] = capped(R.toEntries(root.value), config);
     return endOutcomes(

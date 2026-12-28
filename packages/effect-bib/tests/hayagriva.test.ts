@@ -331,6 +331,17 @@ describe("parseHayagriva on bad input", () => {
     },
   );
 
+  it("refuses a long digit run as malformed instead of decoding it in quadratic time", () => {
+    const lenient = { mode: "lenient" } as const;
+    expect(parseHayagriva(`doe99:\n  title: ${"1".repeat(5000)}x`, lenient)).toEqual([
+      skipped("malformed"),
+    ]);
+    const title = `${"1".repeat(256)}x`;
+    const [outcome] = parseHayagriva(`doe99:\n  title: ${title}`, lenient);
+    expect(outcome?.outcome).toBe("parsed");
+    expect(outcome?.outcome === "parsed" ? outcome.record.title : undefined).toBe(title);
+  });
+
   it("skips one bad entry, and applies the import policy to the rest", () => {
     const source = "a: 1\nb: { type: book }\nc: { type: nonsense, title: T }\n";
     const reasons = (mode: "import" | "lenient") =>
