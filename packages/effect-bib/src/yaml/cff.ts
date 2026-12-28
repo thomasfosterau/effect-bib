@@ -13,9 +13,7 @@ import * as Arr from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as R from "effect/Record";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Yaml from "effect/encoding/Yaml";
 import { decodeDoi } from "../Identifiers.ts";
 import {
   capped,
@@ -37,6 +35,7 @@ import {
 } from "../Record.ts";
 import { stripCslMarkup } from "../render/markup.ts";
 import { writeYamlMapping } from "../yaml-subset.ts";
+import { parseYamlDocument } from "./parse.ts";
 import { cleanText, entry, textEntry, underPolicy } from "./values.ts";
 
 /** A CFF work with every upstream member still untrusted. */
@@ -356,7 +355,10 @@ const workInput = (
  *
  * The reader is total and bounded by `ParseOptions`: malformed YAML or an
  * unsupported/missing `cff-version` is one `malformed` outcome, bad fields are
- * dropped individually, and the record cap adds one `truncated` outcome. In
+ * dropped individually, and the record cap adds one `truncated` outcome. A scalar
+ * with a run of more than 256 digits — no CFF value is a number that long — is
+ * refused before decoding, so a long digit run cannot make the YAML decoder's
+ * number check take quadratic time. In
  * the default `import` mode the usual title and ISBN/DOI policy applies; use
  * `mode: "lenient"` for software described only by a URL or repository.
  *
@@ -383,10 +385,7 @@ const workInput = (
  */
 export function parseCff(content: string, options: ParseOptions = {}): ParseOutcome[] {
   return withinInputCap(content, settings(options), (input, config) => {
-    const parsed = Result.getSuccess(
-      Result.try({ try: () => Yaml.parse(input), catch: () => "malformed" }),
-    );
-    const root = Option.flatMap(parsed, decodeRoot);
+    const root = Option.flatMap(parseYamlDocument(input), decodeRoot);
     if (Option.isNone(root)) return [skipped("malformed")];
     const version = cleanText(decodeText(root.value["cff-version"]), config.maxFieldLength);
     if (!Option.contains(version, "1.2.0")) {
