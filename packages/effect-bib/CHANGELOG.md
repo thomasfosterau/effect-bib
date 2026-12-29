@@ -1,5 +1,11 @@
 # @thomasfosterau/effect-bib
 
+## 0.7.1
+
+### Patch Changes
+
+- [#307](https://github.com/thomasfosterau/effect-bib/pull/307) [`3e664ec`](https://github.com/thomasfosterau/effect-bib/commit/3e664ec2e7b2cca9c0a20af7c9f3cd0dcf859e01) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - fix: `parseCff` and `parseHayagriva` refuse a YAML scalar with a run of more than 256 digits before decoding it, so a long digit run in a `CITATION.cff` no longer sends `effect/encoding/Yaml`'s number-shaped scalar check into quadratic time. Such an input is one `malformed` outcome; shorter digit runs parse as before.
+
 ## 0.7.0
 
 ### Minor Changes
