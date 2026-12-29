@@ -41,6 +41,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./CitationSyntax": "./src/CitationSyntax.ts",
+    "./Csl": "./src/Csl.ts",
     "./Dedup": "./src/Dedup.ts",
     "./Embedded": "./src/Embedded.ts",
     "./Highlights": "./src/Highlights.ts",
@@ -67,6 +68,10 @@
       "./CitationSyntax": {
         "types": "./dist/CitationSyntax.d.ts",
         "default": "./dist/CitationSyntax.js"
+      },
+      "./Csl": {
+        "types": "./dist/Csl.d.ts",
+        "default": "./dist/Csl.js"
       },
       "./Dedup": {
         "types": "./dist/Dedup.d.ts",

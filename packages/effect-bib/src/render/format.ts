@@ -411,6 +411,22 @@ export const plainField = (record: BiblioRecord, key: TextVariable): Option.Opti
   Option.map(Option.fromNullishOr(record[key]), stripCslMarkup);
 
 /**
+ * The default bibliography sort key — primary-author family, then zero-padded
+ * year, then title — for styles without their own sort.
+ *
+ * @since 0.8.0
+ */
+export function authorYearTitleSortKey(record: BiblioRecord): string {
+  const first = record.author?.[0];
+  const title = Option.getOrElse(plainField(record, "title"), () => "").toLowerCase();
+  const author = first !== undefined ? sortFamily(first) : title;
+  const year = Option.getOrElse(yearOf(record.issued), () => 0)
+    .toString()
+    .padStart(6, "0");
+  return `${author} ${year} ${title}`;
+}
+
+/**
  * The record's text-valued variables (`title`, `publisher`, …).
  *
  * @since 0.1.0

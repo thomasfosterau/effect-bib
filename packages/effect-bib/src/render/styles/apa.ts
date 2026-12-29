@@ -21,18 +21,17 @@
 
 import * as Option from "effect/Option";
 import * as Str from "effect/String";
-import { type BiblioRecord, yearOf } from "../../Record.ts";
+import { type BiblioRecord } from "../../Record.ts";
 import {
+  authorYearTitleSortKey,
   dispatchRich,
   formatNameList,
   issuedYearWithSuffix,
   type NameListOptions,
   pagesLabel,
-  plainField,
   preferredUrl,
   richField,
   type TextVariable,
-  sortFamily,
   terminate,
 } from "../format.ts";
 import {
@@ -190,13 +189,7 @@ const reference = dispatchRich(head, {
 
 /** Sort key: primary-author family, then zero-padded year, then title. */
 function sortKey(record: BiblioRecord): string {
-  const first = record.author?.[0];
-  const title = Option.getOrElse(plainField(record, "title"), () => "").toLowerCase();
-  const author = first !== undefined ? sortFamily(first) : title;
-  const year = Option.getOrElse(yearOf(record.issued), () => 0)
-    .toString()
-    .padStart(6, "0");
-  return `${author} ${year} ${title}`;
+  return authorYearTitleSortKey(record);
 }
 
 /**

@@ -1,10 +1,10 @@
 /**
  * Walks the real import graphs (source and built) to prove the entry-point
  * split: `.` reaches only `effect` and effect-parse, never `Sources.ts`,
- * `Xml.ts`, `Yaml.ts` or an `effect` platform module
+ * `Xml.ts`, `Yaml.ts`, `Csl.ts` or an `effect` platform module
  * (`fixtures/forbidden-effect-modules.mjs`); `./Record` and `./Identifiers`
- * reach only `effect`; `./Xml` adds only `effect/encoding/Xml`; `./Yaml` adds
- * only `effect/encoding/Yaml`.
+ * reach only `effect`; `./Xml` and `./Csl` add only `effect/encoding/Xml`;
+ * `./Yaml` adds only `effect/encoding/Yaml`.
  */
 
 import { spawnSync } from "node:child_process";
@@ -87,7 +87,7 @@ const MODULES = sorted(
 );
 
 /** Modules left out of the root entry, for what they import. */
-const OWN_ENTRY = HashSet.make("Sources", "Xml", "Yaml");
+const OWN_ENTRY = HashSet.make("Sources", "Xml", "Yaml", "Csl");
 
 /** Each published subpath and its file, less the extension; the last four are deprecated. */
 const ENTRIES: R.ReadonlyRecord<string, string> = {
@@ -187,10 +187,10 @@ describe("root entry point", () => {
     expect(nonEffect(graph)).toEqual([]);
   });
 
-  it("reaches no lookup, XML or YAML module", () => {
+  it("reaches no lookup, XML, YAML or CSL module", () => {
     expect(
       Arr.filter(root.modules, (module) =>
-        /^(?:sources\/|xml\/|yaml\/|Sources|Xml|Yaml)/.test(module),
+        /^(?:sources\/|xml\/|yaml\/|csl\/|Sources|Xml|Yaml|Csl)/.test(module),
       ),
     ).toEqual([]);
   });
@@ -365,6 +365,35 @@ describe("yaml entry point", () => {
       "parseHayagriva",
       "toCff",
       "toHayagriva",
+    ]);
+  });
+});
+
+describe("csl entry point", () => {
+  const csl = graphFrom(path.join(SRC, "Csl.ts"), SRC);
+
+  // The control for the root's guard on `effect/encoding/Xml`, and the reason
+  // this entry exists.
+  it("reaches effect/encoding/Xml and no other formerly-unstable surface", () => {
+    expect(sorted(Arr.map(unstable(csl), (line) => line.split(" ")[0] ?? ""))).toEqual([
+      "effect/encoding/Xml",
+    ]);
+  });
+
+  it("reaches no `sources/` module", () => {
+    expect(csl.modules.filter((module) => module.startsWith("sources/"))).toEqual([]);
+  });
+
+  it("exports the CSL style processor, the locale loader and the AST", async () => {
+    const entry = await import("@thomasfosterau/effect-bib/Csl");
+    expect(sorted(R.keys(entry))).toEqual([
+      "CslLocale",
+      "CslStyle",
+      "CslTextCase",
+      "CslXmlError",
+      "enCslLocale",
+      "styleAstOf",
+      "styleFromRoot",
     ]);
   });
 });

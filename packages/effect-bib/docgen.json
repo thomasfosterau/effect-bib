@@ -4,6 +4,7 @@
   "runExamples": true,
   "exclude": [
     "src/index.ts",
+    "src/Csl.ts",
     "src/record/index.ts",
     "src/sources/index.ts",
     "src/xml/index.ts",
