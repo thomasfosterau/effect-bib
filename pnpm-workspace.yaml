@@ -26,7 +26,7 @@ catalog:
   # oxlint and tsrs versions in the `components` table of
   # node_modules/@effect/tsgo/dist/effect-tsgo.cjs, and fails the install
   # otherwise: move it, `@typescript/native` and `vite-plus` together.
-  "@effect/tsgo": 0.73.4
+  "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.1.6
   "@enfect/oxlint": ^0.10.0
   # The dev pin; the published range is in `catalogs.peers`.
@@ -34,20 +34,20 @@ catalog:
   "@types/node": ^26.6.11
   # Must equal the `vitest` vite-plus pins, or `vp test --coverage` refuses
   # to start.
-  "@vitest/coverage-istanbul": 5.1.1
+  "@vitest/coverage-istanbul": 5.1.2
   effect: 4.1.6
   fallow: 3.48.0
   # TS7 (`tsc`, native) type-checks and emits `dist/`; the TS6 alias serves
   # the JS-API consumers (the language service, docgen). Exact pins: see the
   # @effect/tsgo note.
   typescript: "npm:@typescript/typescript6@6.0.2"
-  "@typescript/native": "npm:typescript@7.0.2"
+  "@typescript/native": "npm:typescript@7.1.2"
   # `vite`, `vitest` and `@vitest/coverage-istanbul` equal what vite-plus
   # itself depends on (`npm view vite-plus@<v> dependencies`); `vite` no longer
   # equals vite-plus.
-  vite-plus: 1.8.0
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vitest: 5.1.1
+  vite-plus: 1.12.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vitest: 5.1.2
 
 # Published peer ranges. `effect` stays `^4.0.0` unless a dependency needs
 # newer (name it here). Each floor is proved by running the gates with the
@@ -80,7 +80,7 @@ permissions:
   fallow:
     skills: [fallow]
 skills:
-  dirs: [.claude/skills]
+  dirs: [.claude/skills, .agents/skills]
 peerDependencyRules:
   allowedVersions:
     # docgen's `tsconfck` never calls the API that needs this optional peer.
