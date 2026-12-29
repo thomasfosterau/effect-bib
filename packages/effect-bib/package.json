@@ -54,6 +54,7 @@
     "./Write": "./src/Write.ts",
     "./Xml": "./src/Xml.ts",
     "./Yaml": "./src/Yaml.ts",
+    "./rdf": "./src/rdf/index.ts",
     "./record": "./src/record/index.ts",
     "./sources": "./src/sources/index.ts",
     "./xml": "./src/xml/index.ts",
@@ -121,6 +122,10 @@
         "types": "./dist/Yaml.d.ts",
         "default": "./dist/Yaml.js"
       },
+      "./rdf": {
+        "types": "./dist/rdf/index.d.ts",
+        "default": "./dist/rdf/index.js"
+      },
       "./record": {
         "types": "./dist/record/index.d.ts",
         "default": "./dist/record/index.js"
@@ -145,6 +150,8 @@
     "@effect/language-service": "catalog:",
     "@effect/vitest": "catalog:",
     "@thomasfosterau/effect-parse": "catalog:",
+    "@thomasfosterau/effect-rdf": "catalog:",
+    "@thomasfosterau/effect-xml": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-istanbul": "catalog:",
     "effect": "catalog:",
@@ -153,10 +160,18 @@
   },
   "peerDependencies": {
     "@thomasfosterau/effect-parse": "catalog:peers",
+    "@thomasfosterau/effect-rdf": "catalog:peers",
+    "@thomasfosterau/effect-xml": "catalog:peers",
     "effect": "catalog:peers"
   },
   "peerDependenciesMeta": {
     "@thomasfosterau/effect-parse": {
+      "optional": true
+    },
+    "@thomasfosterau/effect-rdf": {
+      "optional": true
+    },
+    "@thomasfosterau/effect-xml": {
       "optional": true
     }
   },

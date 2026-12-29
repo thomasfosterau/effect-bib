@@ -12,8 +12,9 @@
  */
 
 import * as Option from "effect/Option";
+import type { BiblioRecord } from "@thomasfosterau/effect-bib/Record";
 import type { ParseOutcome, SkippedEntry, SkipReason } from "@thomasfosterau/effect-bib/Parse";
-import { expect } from "vite-plus/test";
+import { assert, expect } from "vite-plus/test";
 
 /** The value inside a `Some`; fails the test when the Option is `None`. */
 export function expectSome<A>(option: Option.Option<A>, what = "a value"): A {
@@ -37,6 +38,14 @@ export const skipped = (reason: SkipReason): SkippedEntry => ({
   reason,
   position: Option.none(),
 });
+
+/** Narrows a {@link ParseOutcome} to its parsed record, failing the test otherwise. */
+export function expectParsed(outcome: ParseOutcome): BiblioRecord {
+  if (outcome.outcome !== "parsed") {
+    assert.fail(`expected a parsed outcome, got skipped (${outcome.reason})`);
+  }
+  return outcome.record;
+}
 
 /** The offset an outcome's entry starts at, 0 when it has no position. */
 export const offsetOf = (outcome: ParseOutcome): number =>
