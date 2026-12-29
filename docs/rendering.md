@@ -1,6 +1,6 @@
 # Rendering and citations
 
-Reference and bibliography rendering, rich text, CSL markup and the document citation pass. All from `@thomasfosterau/effect-bib/Render`, except the citation readers (`/CitationSyntax`).
+Reference and bibliography rendering, rich text, CSL markup and the document citation pass. All from `@thomasfosterau/effect-bib/Render`, except the citation readers (`/CitationSyntax`) and the CSL style processor (`/Csl`, below).
 
 Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and executes (`vp run -r docgen`); variables an example defines earlier (`record`, `outcomes`, `article`, …) are elided here. Per-export detail (signatures, defaults, bounds) is in the doc comments, which show on hover and ship in the package `.d.ts`.
 
@@ -9,6 +9,10 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 **`renderReference(record, { style, locale? }): string`** and **`renderBibliography(records, options): RenderedBibliography`** — author-date styles sort by the style's `sortKey` and carry no label; numeric styles keep citation order and number each entry (`label: Option<string>`). **`bibliographyToText(bibliography)`** flattens to one line per entry. `locale` defaults to `enLocale`.
 
 **`apaStyle`** (APA 7th, author-date), **`vancouverStyle`** (numeric) and **`chicagoNotesStyle`** (Chicago 17th notes and bibliography, a note style) are the built-ins; `builtInStyles` holds the three (`{ apa, vancouver, "chicago-notes" }`) and `getStyle(id)` looks a style up by any id (an `Option`, `Option.none()` when unknown). A `CitationStyle` is data — `{ id, title, category, renderReference, sortKey }`, optionally `reference` (rich output) and `citation` (in-text settings: et-al thresholds, affixes, delimiters, a note style's first and short forms) — so a consumer can supply its own without touching the engine, composing the `format.ts` primitives (`formatNameList`, `givenInitials`, `issuedYearText`, `pagesLabel`, `preferredUrl`, `dispatchRich`, …).
+
+## CSL styles and locales (`/Csl`)
+
+**`CslStyle.fromXml(xml)`** loads a [CSL 1.0.2 style](https://github.com/citation-style-language/styles) document at runtime and returns its typed AST plus a ready-to-use `CitationStyle` (`style.citationStyle`), so `renderReference` / `renderBibliography` work unchanged. **`CslLocale.fromXml(xml)`** loads a [CSL locale](https://github.com/citation-style-language/locales) — terms in long and short forms, date formats, month names, ordinals, punctuation-in-quote — and **`CslLocale.resolve(id, locales)`** applies the fallback chain (`de-AT` → `de-DE` → `en-US`), merging inherited terms. `enCslLocale` is the built-in US-English locale. The entry reads XML through the experimental `effect/encoding/Xml`, so like `./Xml` it is a subpath of its own and the browser-safe root never reaches it.
 
 ## Rich text
 

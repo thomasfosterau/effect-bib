@@ -30,7 +30,7 @@ assert.strictEqual(Render.renderReference(record, { style: Render.apaStyle }), "
 
 | Package | Entry points |
 | --- | --- |
-| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (a namespace per module: `Record`, `Identifiers`, `Parse`, `Streaming`, `Write`, `Render`, `CitationSyntax`, `Dedup`, `Embedded`, `Highlights`; browser-safe), each also a subpath such as `./Record`; `./Sources` (Crossref / OpenAlex / OpenLibrary / PubMed lookup over `HttpClient`), `./Xml` (EndNote XML and MODS), `./Yaml` (CITATION.cff and Hayagriva) |
+| [`@thomasfosterau/effect-bib`](packages/effect-bib/README.md) | `.` (a namespace per module: `Record`, `Identifiers`, `Parse`, `Streaming`, `Write`, `Render`, `CitationSyntax`, `Dedup`, `Embedded`, `Highlights`; browser-safe), each also a subpath such as `./Record`; `./Sources` (Crossref / OpenAlex / OpenLibrary / PubMed lookup over `HttpClient`), `./Xml` (EndNote XML and MODS), `./Yaml` (CITATION.cff and Hayagriva), `./Csl` (CSL 1.0.2 style processor and CSL locales) |
 
 ## Docs
 
