@@ -4,7 +4,7 @@
   "entry": [
     "packages/effect-bib/src/index.ts",
     "packages/effect-bib/src/[A-Z]*.ts",
-    "packages/effect-bib/src/{record,sources,xml,yaml}/index.ts",
+    "packages/effect-bib/src/{record,sources,xml,yaml,rdf}/index.ts",
     "packages/*/tests/**/*.test.ts",
     "packages/*/tests/**/*.types.ts",
     "tests/dist-consumer/src/*.ts",

@@ -93,6 +93,7 @@ const OWN_ENTRY = HashSet.make("Sources", "Xml", "Yaml", "Csl");
 const ENTRIES: R.ReadonlyRecord<string, string> = {
   ".": "index",
   ...R.fromEntries(Arr.map(MODULES, (name) => [`./${name}`, name] as const)),
+  "./rdf": "rdf/index",
   "./record": "record/index",
   "./sources": "sources/index",
   "./xml": "xml/index",
@@ -187,10 +188,10 @@ describe("root entry point", () => {
     expect(nonEffect(graph)).toEqual([]);
   });
 
-  it("reaches no lookup, XML, YAML or CSL module", () => {
+  it("reaches no lookup, XML, YAML, CSL or RDF module", () => {
     expect(
       Arr.filter(root.modules, (module) =>
-        /^(?:sources\/|xml\/|yaml\/|csl\/|Sources|Xml|Yaml|Csl)/.test(module),
+        /^(?:sources\/|xml\/|yaml\/|csl\/|rdf\/|Sources|Xml|Yaml|Csl)/.test(module),
       ),
     ).toEqual([]);
   });
@@ -394,6 +395,29 @@ describe("csl entry point", () => {
       "enCslLocale",
       "styleAstOf",
       "styleFromRoot",
+    ]);
+  });
+});
+
+describe("rdf entry point", () => {
+  const rdf = graphFrom(path.join(SRC, "rdf/index.ts"), SRC);
+
+  it("reaches effect-rdf and, through the DOI lookups, effect/http", () => {
+    expect(
+      Arr.some(nonEffect(rdf), (specifier) => specifier.startsWith("@thomasfosterau/effect-rdf")),
+    ).toBe(true);
+    expect(unstable(rdf).some((line) => line.startsWith("effect/http"))).toBe(true);
+  });
+
+  it("exports the six namespaces", async () => {
+    const entry = await import("@thomasfosterau/effect-bib/rdf");
+    expect(sorted(R.keys(entry))).toEqual([
+      "Dataset",
+      "Doi",
+      "Embedded",
+      "Shacl",
+      "Vocab",
+      "Zotero",
     ]);
   });
 });
