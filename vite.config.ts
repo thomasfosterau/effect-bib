@@ -218,7 +218,7 @@ export default defineConfig({
       },
       fallow: {
         command:
-          "vp exec fallow --summary --coverage packages/effect-bib/coverage/coverage-final.json",
+          "FALLOW_COVERAGE=packages/effect-bib/coverage/coverage-final.json vp exec fallow --summary",
         cache: false,
       },
       // The pre-commit gate: fails only on findings this change introduces.
