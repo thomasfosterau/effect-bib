@@ -217,13 +217,17 @@ export default defineConfig({
         cache: false,
       },
       fallow: {
-        command: "vp exec fallow --summary",
+        command:
+          "vp exec fallow --summary --coverage packages/effect-bib/coverage/coverage-final.json",
         cache: false,
       },
       // The pre-commit gate: fails only on findings this change introduces.
-      // Reads the coverage map `test:coverage` writes (.fallowrc.json).
+      // Reads the coverage map `test:coverage` writes; a flag rather than
+      // `.fallowrc.json`, because the audit's checkout of the base has no such
+      // directory and Fallow 4 then rejects the config.
       "fallow:audit": {
-        command: "vp exec fallow audit --base origin/trunk --quiet",
+        command:
+          "vp exec fallow audit --base origin/trunk --quiet --coverage packages/effect-bib/coverage/coverage-final.json",
         dependsOn: ["@thomasfosterau/effect-bib#test:coverage"],
         cache: false,
       },
