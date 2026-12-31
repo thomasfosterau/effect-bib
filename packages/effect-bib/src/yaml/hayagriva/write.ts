@@ -8,9 +8,9 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
 import { type BiblioRecord, type CslDate, type CslName, sanitiseText } from "../../Record.ts";
 import { stripCslMarkup } from "../../render/markup.ts";
@@ -55,23 +55,25 @@ const date = (key: string, value?: CslDate): Entries =>
 
 /** A list's one value alone, else the list; `None` when it is empty. */
 const oneOrMany = (list: readonly Schema.Json[]): Option.Option<Schema.Json> =>
-  list.length > 1 ? Option.some(list) : Arr.head(list);
+  list.length > 1 ? Option.some(list) : Array.head(list);
 
 /** A person, or a list of them. */
 const names = (key: string, value: readonly CslName[] = []): Entries =>
-  entry(key, oneOrMany(Arr.getSomes(Arr.map(value, writePerson))));
+  entry(key, oneOrMany(Array.getSomes(Array.map(value, writePerson))));
 
 /** A nested mapping, left out when empty. */
 const mapping = (key: string, entries: Entries): Entries =>
-  Arr.isReadonlyArrayEmpty(entries) ? [] : [[key, R.fromEntries(entries)]];
+  Array.isReadonlyArrayEmpty(entries) ? [] : [[key, Record.fromEntries(entries)]];
 
 /** A publisher: its name, or a mapping with its place too. */
 function publisher(name?: string, place?: string): Entries {
   const location = formatted("location", place);
-  if (Arr.isReadonlyArrayEmpty(location)) return formatted("publisher", name);
+  if (Array.isReadonlyArrayEmpty(location)) return formatted("publisher", name);
   const named = formatted("name", name);
   // A place alone is the entry's own `location`.
-  return Arr.isReadonlyArrayEmpty(named) ? location : mapping("publisher", [...named, ...location]);
+  return Array.isReadonlyArrayEmpty(named)
+    ? location
+    : mapping("publisher", [...named, ...location]);
 }
 
 /** An absolute URL, with the day it was visited. */
@@ -90,7 +92,7 @@ function url(record: BiblioRecord): Entries {
 
 /** A parent of type `type`, or none when it would say nothing. */
 const parent = (type: string, entries: Entries): readonly Schema.JsonObject[] =>
-  Arr.isReadonlyArrayEmpty(entries) ? [] : [R.fromEntries([["type", type], ...entries])];
+  Array.isReadonlyArrayEmpty(entries) ? [] : [Record.fromEntries([["type", type], ...entries])];
 
 /** One or many parents. */
 const parents = (list: readonly Schema.JsonObject[]): Entries => entry("parent", oneOrMany(list));
@@ -105,11 +107,11 @@ const collection = (record: BiblioRecord): readonly Schema.JsonObject[] =>
 
 /** The people whose role is neither author nor editor. */
 function affiliated(record: BiblioRecord): Entries {
-  const groups = Arr.flatMap(ROLES, ([role, variable]) => {
+  const groups = Array.flatMap(ROLES, ([role, variable]) => {
     const list = names("names", record[variable]);
-    return Arr.isReadonlyArrayEmpty(list) ? [] : [R.fromEntries([["role", role], ...list])];
+    return Array.isReadonlyArrayEmpty(list) ? [] : [Record.fromEntries([["role", role], ...list])];
   });
-  return Arr.isReadonlyArrayEmpty(groups) ? [] : [["affiliated", groups]];
+  return Array.isReadonlyArrayEmpty(groups) ? [] : [["affiliated", groups]];
 }
 
 /** The variables of a contained work that describe its container. */
@@ -158,7 +160,7 @@ function otherParents(record: BiblioRecord, type: string): readonly Schema.JsonO
   return [
     // A talk is told from an article by its conference.
     ...(record.type === "speech"
-      ? [R.fromEntries([["type", "conference"], ...event])]
+      ? [Record.fromEntries([["type", "conference"], ...event])]
       : parent("conference", event)),
     ...parent("repository", formatted("title", record.source)),
     ...parent("original", [
@@ -188,16 +190,16 @@ export function entryJson(record: BiblioRecord): Schema.JsonObject {
   // Only a whole work's parent reads as its collection.
   const isContained =
     Option.isSome(needed) ||
-    Arr.isReadonlyArrayNonEmpty(titled) ||
-    (Arr.isReadonlyArrayNonEmpty(series) && !isWhole(type));
-  const container = R.fromEntries([
+    Array.isReadonlyArrayNonEmpty(titled) ||
+    (Array.isReadonlyArrayNonEmpty(series) && !isWhole(type));
+  const container = Record.fromEntries([
     ["type", Option.getOrElse(needed, () => "misc")] as const,
     ...titled,
     ...containerFields(record),
     ...mapping("serial-number", containerSerials),
     ...parents(series),
   ]);
-  return R.fromEntries([
+  return Record.fromEntries([
     ["type", type] as const,
     ...formatted("title", record.title, record["title-short"]),
     ...names("author", record.author),

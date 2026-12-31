@@ -146,8 +146,8 @@ describe("toZoteroRdf", () => {
     };
     const quads = Zotero.recordToZoteroQuads(book);
     const types = quads
-      .filter((q) => q.predicate.value === "http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
-      .flatMap((q) => (Term.isNamedNode(q.object) ? [q.object.value] : []));
+      .filter((quad) => quad.predicate.value === "http://www.w3.org/1999/02/22-rdf-syntax-ns#type")
+      .flatMap((quad) => (Term.isNamedNode(quad.object) ? [quad.object.value] : []));
     expect(types).toContain("http://purl.org/net/biblio#Book");
   });
 });

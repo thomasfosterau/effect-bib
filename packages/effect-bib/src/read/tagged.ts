@@ -9,10 +9,10 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { LINE_BREAK } from "../lines.ts";
 import {
   at,
@@ -50,7 +50,7 @@ const BREAK = new RegExp(LINE_BREAK);
 
 /** A run of non-blank lines, each with its line break. */
 const PARAGRAPH = new RegExp(
-  String.raw`(?:^|(?<=[\r\n]))(?:[^\S\r\n]*\S[^\r\n]*(?:${LINE_BREAK}|$))+`,
+  globalThis.String.raw`(?:^|(?<=[\r\n]))(?:[^\S\r\n]*\S[^\r\n]*(?:${LINE_BREAK}|$))+`,
   "g",
 );
 
@@ -62,10 +62,10 @@ const PARAGRAPH = new RegExp(
  */
 function splitTaggedRecords(content: string, tagLine: TagLine, maxRecords: number): TaggedRecord[] {
   const records: TaggedRecord[] = [];
-  const paragraphs = Arr.fromIterable(content.matchAll(PARAGRAPH));
-  Arr.forEach(paragraphs.slice(0, maxRecords + 1), (paragraph) => {
+  const paragraphs = Array.fromIterable(content.matchAll(PARAGRAPH));
+  Array.forEach(paragraphs.slice(0, maxRecords + 1), (paragraph) => {
     const record: TaggedRecord = { tags: MutableHashMap.empty(), offset: paragraph.index };
-    const last = Arr.reduce(
+    const last = Array.reduce(
       paragraph[0].split(BREAK),
       Option.none<string>(),
       (previous, line): Option.Option<string> =>
@@ -100,7 +100,7 @@ export function addTagged(record: TaggedRecord, tag: string, value: string): voi
 /** Continues the last value of a record's tag with a wrapped line. */
 function continueTagged(record: TaggedRecord, tag: string, text: string): void {
   Option.map(MutableHashMap.get(record.tags, tag), (values) => {
-    if (Str.isNonEmpty(text)) values[values.length - 1] = `${values[values.length - 1]} ${text}`;
+    if (String.isNonEmpty(text)) values[values.length - 1] = `${values[values.length - 1]} ${text}`;
   });
 }
 
@@ -111,7 +111,7 @@ function continueTagged(record: TaggedRecord, tag: string, text: string): void {
  * @since 0.3.1
  */
 export function taggedFirst(record: TaggedRecord, tag: string): Option.Option<string> {
-  return Option.flatMap(MutableHashMap.get(record.tags, tag), Arr.head);
+  return Option.flatMap(MutableHashMap.get(record.tags, tag), Array.head);
 }
 
 /**
@@ -143,7 +143,7 @@ export function parseTagged(
       config,
     );
     return endOutcomes(
-      Arr.map(records, (record) => at(outcome(record, config), position(record.offset))),
+      Array.map(records, (record) => at(outcome(record, config), position(record.offset))),
       truncated,
     );
   });
@@ -158,4 +158,4 @@ export function parseTagged(
 export const tagLineOf =
   (pattern: RegExp): TagLine =>
   (line) =>
-    Option.map(Str.match(pattern)(line), (match) => [match[1] ?? "", match[2] ?? ""] as const);
+    Option.map(String.match(pattern)(line), (match) => [match[1] ?? "", match[2] ?? ""] as const);

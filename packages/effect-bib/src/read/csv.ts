@@ -8,12 +8,12 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Iterable from "effect/Iterable";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { rowBreak } from "../csv-rows.ts";
 import { type CslName, parsePersonName } from "../Record.ts";
 import {
@@ -97,7 +97,7 @@ export interface CsvRow {
  * @since 0.3.0
  */
 export function splitCsvRows(content: string, maxRows: number): CsvRow[] {
-  const rows = Arr.unfold({ offset: 0, count: 0 }, ({ offset, count }) => {
+  const rows = Array.unfold({ offset: 0, count: 0 }, ({ offset, count }) => {
     if (offset >= content.length || count > maxRows) return Option.none();
     const found = rowBreak(content, offset);
     const text = content.slice(
@@ -110,10 +110,10 @@ export function splitCsvRows(content: string, maxRows: number): CsvRow[] {
     });
     return Option.some([
       { text, offset },
-      { offset: next, count: count + (Str.isNonEmpty(text) ? 1 : 0) },
+      { offset: next, count: count + (String.isNonEmpty(text) ? 1 : 0) },
     ] as const);
   });
-  return rows.filter((row) => Str.isNonEmpty(row.text));
+  return rows.filter((row) => String.isNonEmpty(row.text));
 }
 
 /** Header aliases we accept for each logical column (lower-cased, trimmed). */
@@ -134,18 +134,21 @@ type CsvColumn = keyof typeof CSV_COLUMNS;
 /** Builds a logical-column → cell-index map from a header row. */
 function csvHeaderIndex(header: readonly string[]): Partial<Record<CsvColumn, number>> {
   const normalised = header.map((h) => h.replace(/\s+/g, " ").trim().toLowerCase());
-  return R.fromEntries(
-    Arr.filterMap(R.keys(CSV_COLUMNS), (key): Result.Result<readonly [CsvColumn, number], void> => {
-      const aliases: readonly string[] = CSV_COLUMNS[key];
-      const index = normalised.findIndex((h) => aliases.includes(h));
-      return index === -1 ? Result.failVoid : Result.succeed([key, index] as const);
-    }),
+  return Record.fromEntries(
+    Array.filterMap(
+      Record.keys(CSV_COLUMNS),
+      (key): Result.Result<readonly [CsvColumn, number], void> => {
+        const aliases: readonly string[] = CSV_COLUMNS[key];
+        const index = normalised.findIndex((h) => aliases.includes(h));
+        return index === -1 ? Result.failVoid : Result.succeed([key, index] as const);
+      },
+    ),
   );
 }
 
 /** Structures a list of display-form names, bounded and empties dropped. */
 function structuredNames(raw: readonly string[], maxAuthors: number): CslName[] {
-  return Arr.getSomes(Arr.map(raw, parsePersonName)).slice(0, maxAuthors);
+  return Array.getSomes(Array.map(raw, parsePersonName)).slice(0, maxAuthors);
 }
 
 /**
@@ -174,11 +177,11 @@ function csvOutcomes(content: string, config: Settings): ParseOutcome[] {
   if (index.title === undefined) return [skipped("malformed")];
 
   const cell = (cells: readonly string[], key: CsvColumn): Option.Option<string> =>
-    Option.flatMap(Option.fromUndefinedOr(index[key]), (column) => Arr.get(cells, column));
+    Option.flatMap(Option.fromUndefinedOr(index[key]), (column) => Array.get(cells, column));
   const position = locator(content);
   const [body, truncated] = capped(rows.slice(1), config);
 
-  const outcomes = Arr.map(body, (row) => {
+  const outcomes = Array.map(body, (row) => {
     const cells = parseCsvLine(row.text);
     const authorNames = Option.match(cell(cells, "author"), {
       onNone: (): string[] => [],
@@ -187,7 +190,7 @@ function csvOutcomes(content: string, config: Settings): ParseOutcome[] {
         authorCell
           .replace(/\s+/g, " ")
           .split(/ ?(?:;| and ) ?/i)
-          .filter((s) => Str.isNonEmpty(s.trim())),
+          .filter((part) => String.isNonEmpty(part.trim())),
     });
     const key = cell(cells, "key");
     const outcome = toOutcome(

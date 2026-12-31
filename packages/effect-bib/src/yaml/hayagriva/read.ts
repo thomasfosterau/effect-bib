@@ -6,13 +6,13 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import {
@@ -114,7 +114,7 @@ interface Entry {
 const many = ({ value }: Slot, max: number): readonly Slot[] =>
   value === undefined
     ? []
-    : Arr.map(Option.getOrElse(decodeArray(value), () => [value]).slice(0, max), (item) => ({
+    : Array.map(Option.getOrElse(decodeArray(value), () => [value]).slice(0, max), (item) => ({
         value: item,
       }));
 
@@ -129,9 +129,9 @@ const typed = (fields: Fields, fallback: EntryType): Entry => ({
 
 /** An entry's parents. */
 const parentsOf = (child: Entry): readonly Entry[] =>
-  Arr.map(
-    Arr.getSomes(
-      Arr.map(many({ value: child.fields.parent }, MAX_PARENTS), ({ value }) =>
+  Array.map(
+    Array.getSomes(
+      Array.map(many({ value: child.fields.parent }, MAX_PARENTS), ({ value }) =>
         decodeFields(value),
       ),
     ),
@@ -154,25 +154,25 @@ interface Family {
 function familyOf(self: Entry): Family {
   const parents = parentsOf(self);
   const ofType = (...types: readonly EntryType[]): Option.Option<Entry> =>
-    Arr.findFirst(parents, (parent) => types.includes(parent.type));
+    Array.findFirst(parents, (parent) => types.includes(parent.type));
   const event = ofType("conference", "exhibition");
   const source = ofType("repository");
   const original = ofType("original");
-  const named = Arr.getSomes([event, source, original]);
-  const free = Arr.filter(parents, (parent) => !named.includes(parent));
+  const named = Array.getSomes([event, source, original]);
+  const free = Array.filter(parents, (parent) => !named.includes(parent));
   // A whole work's parent is its collection, unless it is typed as nothing in particular.
   const isCollection = (parent: Entry): boolean => isWhole(self.type) && parent.type !== "misc";
-  const container = Arr.findFirst(free, (parent) => !isCollection(parent));
+  const container = Array.findFirst(free, (parent) => !isCollection(parent));
   const above = Option.match(container, { onNone: () => [], onSome: parentsOf });
-  const collection = Option.orElse(Arr.findFirst(free, isCollection), () => Arr.head(above));
-  const used = Arr.getSomes([event, source, original, container, collection]);
-  const beside = Arr.filter([...parents, ...above], (parent) => !used.includes(parent));
-  const beyond = Arr.flatMap(
-    Arr.filter(used, (parent) => !Option.contains(container, parent)),
+  const collection = Option.orElse(Array.findFirst(free, isCollection), () => Array.head(above));
+  const used = Array.getSomes([event, source, original, container, collection]);
+  const beside = Array.filter([...parents, ...above], (parent) => !used.includes(parent));
+  const beyond = Array.flatMap(
+    Array.filter(used, (parent) => !Option.contains(container, parent)),
     parentsOf,
   );
   return {
-    types: Arr.map(parents, (parent) => parent.type),
+    types: Array.map(parents, (parent) => parent.type),
     container,
     collection,
     event,
@@ -185,9 +185,9 @@ function familyOf(self: Entry): Family {
 /** Entries and their ancestors up to `levels` further, at most `MAX_PARENTS` of each level. */
 function withAncestors(entries: readonly Entry[], levels: number): readonly Entry[] {
   const level = entries.slice(0, MAX_PARENTS);
-  return levels === 0 || Arr.isReadonlyArrayEmpty(level)
+  return levels === 0 || Array.isReadonlyArrayEmpty(level)
     ? level
-    : [...level, ...withAncestors(Arr.flatMap(level, parentsOf), levels - 1)];
+    : [...level, ...withAncestors(Array.flatMap(level, parentsOf), levels - 1)];
 }
 
 /** A scalar as sanitised text. */
@@ -222,7 +222,7 @@ function person({ value }: Slot, config: Settings): Option.Option<CslName> {
   return Option.orElse(Option.flatMap(scalar({ value }, config), readPerson), () =>
     Option.flatMap(decodePerson(value), (parts) =>
       readCslName(
-        R.fromEntries([
+        Record.fromEntries([
           ...entry("family", scalar({ value: parts.name }, config)),
           ...entry("given", scalar({ value: parts["given-name"] }, config)),
           ...entry("non-dropping-particle", scalar({ value: parts.prefix }, config)),
@@ -235,11 +235,11 @@ function person({ value }: Slot, config: Settings): Option.Option<CslName> {
 
 /** Reads a person or a list of them. */
 const persons = (slot: Slot, config: Settings): readonly CslName[] =>
-  Arr.getSomes(Arr.map(many(slot, config.maxAuthors), (item) => person(item, config)));
+  Array.getSomes(Array.map(many(slot, config.maxAuthors), (item) => person(item, config)));
 
 /** A name list as JSON, or `None` when it is empty. */
 const namesJson = (names: readonly CslName[]): Option.Option<Schema.Json> =>
-  Arr.isReadonlyArrayNonEmpty(names) ? decodeJson(names) : Option.none();
+  Array.isReadonlyArrayNonEmpty(names) ? decodeJson(names) : Option.none();
 
 /** A date field as JSON. */
 const dateJson = ({ value }: Slot): Option.Option<Schema.Json> =>
@@ -253,8 +253,8 @@ interface Affiliation {
 
 /** An entry's `affiliated` groups. */
 const affiliations = (self: Entry, config: Settings): readonly Affiliation[] =>
-  Arr.getSomes(
-    Arr.map(many({ value: self.fields.affiliated }, MAX_ROLES), ({ value }) =>
+  Array.getSomes(
+    Array.map(many({ value: self.fields.affiliated }, MAX_ROLES), ({ value }) =>
       Option.flatMap(decodeAffiliated(value), (group) =>
         Option.map(scalar({ value: group.role }, config), (role) => ({
           role,
@@ -266,7 +266,7 @@ const affiliations = (self: Entry, config: Settings): readonly Affiliation[] =>
 
 /** The names of every group whose role fills `variable`. */
 const inRole = (groups: readonly Affiliation[], variable: RoleVariable): readonly CslName[] =>
-  Arr.flatMap(groups, ({ role, names }) =>
+  Array.flatMap(groups, ({ role, names }) =>
     Option.contains(roleVariable(role), variable) ? names : [],
   );
 
@@ -295,12 +295,15 @@ function serialsOf(self: Entry, config: Settings): HashMap.HashMap<string, strin
     onSome: (serial) => HashMap.make(["serial", serial]),
     onNone: () =>
       HashMap.fromIterable(
-        Arr.getSomes(
-          Arr.map(
-            R.toEntries(Option.getOrElse(decodeSerials(value), () => ({}))).slice(0, MAX_SERIALS),
+        Array.getSomes(
+          Array.map(
+            Record.toEntries(Option.getOrElse(decodeSerials(value), () => ({}))).slice(
+              0,
+              MAX_SERIALS,
+            ),
             ([scheme, serial]) =>
               Option.map(
-                scheme.toLowerCase() === "arxiv" && P.isNumber(serial)
+                scheme.toLowerCase() === "arxiv" && Predicate.isNumber(serial)
                   ? Option.some(arxivText(serial))
                   : scalar({ value: serial }, config),
                 (text) => [scheme.toLowerCase(), text] as const,
@@ -350,7 +353,7 @@ function sortSerials(
   container: HashMap.HashMap<string, string>,
 ): Serials {
   const arxiv = Option.flatMap(HashMap.get(own, "arxiv"), decodeArxiv);
-  const proven = Arr.map(SCHEMES, ([scheme, variable, isInherited, decode]) => {
+  const proven = Array.map(SCHEMES, ([scheme, variable, isInherited, decode]) => {
     const value = Option.flatMap(HashMap.get(own, scheme), decode);
     const above = isInherited
       ? Option.flatMap(HashMap.get(container, scheme), decode)
@@ -360,14 +363,14 @@ function sortSerials(
   const placed = HashSet.fromIterable([
     "serial",
     "version",
-    ...Arr.map(Option.toArray(arxiv), () => "arxiv"),
-    ...Arr.flatMap(proven, ({ scheme, value }) => (Option.isSome(value) ? [scheme] : [])),
+    ...Array.map(Option.toArray(arxiv), () => "arxiv"),
+    ...Array.flatMap(proven, ({ scheme, value }) => (Option.isSome(value) ? [scheme] : [])),
   ]);
   return {
     variables: [
       ...entry("number", HashMap.get(own, "serial")),
       ...entry("version", HashMap.get(own, "version")),
-      ...Arr.flatMap(proven, ({ variable, value, above }) =>
+      ...Array.flatMap(proven, ({ variable, value, above }) =>
         entry(
           variable,
           Option.orElse(value, () => above),
@@ -375,7 +378,7 @@ function sortSerials(
       ),
     ],
     arxiv,
-    rest: R.fromEntries(
+    rest: Record.fromEntries(
       HashMap.toEntries(HashMap.filter(own, (_, scheme) => !HashSet.has(placed, scheme))),
     ),
   };
@@ -384,7 +387,7 @@ function sortSerials(
 /** A parent that has no CSL variables, as the text of its own fields. */
 function parentJson(parent: Entry, config: Settings): Schema.JsonObject {
   const { fields } = parent;
-  return R.fromEntries([
+  return Record.fromEntries([
     ["type", parent.type] as const,
     ...entry("title", formatted({ value: fields.title }, config).text),
     ...entry("author", namesJson(persons({ value: fields.author }, config))),
@@ -427,25 +430,25 @@ function extraOf(
   serials: Schema.JsonObject,
   config: Settings,
 ): Schema.JsonObject {
-  const roles = Arr.filterMap(affiliations(self, config), ({ role, names }) =>
-    Option.isNone(roleVariable(role)) && Arr.isReadonlyArrayNonEmpty(names)
+  const roles = Array.filterMap(affiliations(self, config), ({ role, names }) =>
+    Option.isNone(roleVariable(role)) && Array.isReadonlyArrayNonEmpty(names)
       ? Result.succeed({ role, names })
       : Result.failVoid,
   );
-  const parents = Arr.map(family.others, (parent) => parentJson(parent, config));
-  return R.fromEntries([
+  const parents = Array.map(family.others, (parent) => parentJson(parent, config));
+  return Record.fromEntries([
     ...entry(
       "hayagriva.serial-number",
-      R.isEmptyRecord(serials) ? Option.none() : Option.some(serials),
+      Record.isEmptyRecord(serials) ? Option.none() : Option.some(serials),
     ),
     ...entry("hayagriva.time-range", scalar({ value: self.fields["time-range"] }, config)),
     ...entry(
       "hayagriva.affiliated",
-      Arr.isReadonlyArrayNonEmpty(roles) ? decodeJson(roles) : Option.none(),
+      Array.isReadonlyArrayNonEmpty(roles) ? decodeJson(roles) : Option.none(),
     ),
     ...entry(
       "hayagriva.parents",
-      Arr.isReadonlyArrayNonEmpty(parents) ? Option.some(parents) : Option.none(),
+      Array.isReadonlyArrayNonEmpty(parents) ? Option.some(parents) : Option.none(),
     ),
   ]);
 }
@@ -462,7 +465,7 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
   const first = <A>(
     from: readonly Entry[],
     read: (one: Entry) => Option.Option<A>,
-  ): Option.Option<A> => Option.firstSomeOf(Arr.map(from, read));
+  ): Option.Option<A> => Option.firstSomeOf(Array.map(from, read));
   /** A field of the entry, else of its container. */
   const inherited = (name: keyof Fields) =>
     first(lineage, (one) => scalar({ value: one.fields[name] }, config));
@@ -483,22 +486,22 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
   const containerTitle = Option.map(container, (one) =>
     formatted({ value: one.fields.title }, config),
   );
-  const publishers = Arr.map(lineage, (one) => publisherOf(one, config));
+  const publishers = Array.map(lineage, (one) => publisherOf(one, config));
   const originalPublisher = Option.map(original, (one) => publisherOf(one, config));
   const organization = textOf(own, "organization");
   const isInstitutional = type === "thesis" || type === "report";
   const publisher = Option.firstSomeOf([
-    ...Arr.map(publishers, ({ name }) => name),
+    ...Array.map(publishers, ({ name }) => name),
     Option.filter(organization, () => isInstitutional),
   ]);
   // An event's location is where it took place; otherwise a bare location is most often the publisher's.
   const isEvent = type === "event" || type === "performance";
   const location = inheritedText("location");
-  const urls = Arr.map([self, ...Option.toArray(container), ...Option.toArray(source)], (one) =>
+  const urls = Array.map([self, ...Option.toArray(container), ...Option.toArray(source)], (one) =>
     urlOf(one, config),
   );
-  const url = Arr.findFirst(urls, ({ value }) => Option.isSome(value));
-  const groups = Arr.map(lineage, (one) => affiliations(one, config));
+  const url = Array.findFirst(urls, ({ value }) => Option.isSome(value));
+  const groups = Array.map(lineage, (one) => affiliations(one, config));
   const serials = sortSerials(
     serialsOf(self, config),
     Option.match(container, {
@@ -507,7 +510,7 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
     }),
   );
 
-  const item = R.fromEntries([
+  const item = Record.fromEntries([
     ["type", type] as const,
     ["id", key] as const,
     ["citation-key", key] as const,
@@ -542,13 +545,13 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
     ...entry(
       "publisher-place",
       Option.firstSomeOf([
-        ...Arr.map(publishers, ({ place }) => place),
+        ...Array.map(publishers, ({ place }) => place),
         Option.filter(location, () => !isEvent),
       ]),
     ),
     ...entry(
       "authority",
-      Option.filter(organization, () => !Eq.equals(publisher, organization)),
+      Option.filter(organization, () => !Equal.equals(publisher, organization)),
     ),
     ...entry("abstract", textOf(own, "abstract")),
     ...entry("genre", inheritedText("genre")),
@@ -591,10 +594,10 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
     ...entry("container-author", namesOf(container, "author")),
     ...entry("collection-editor", namesOf(collection, "editor")),
     ...entry("original-author", namesOf(original, "author")),
-    ...Arr.flatMap(ROLES, ([, variable]) =>
+    ...Array.flatMap(ROLES, ([, variable]) =>
       entry(
         variable,
-        Option.firstSomeOf(Arr.map(groups, (group) => namesJson(inRole(group, variable)))),
+        Option.firstSomeOf(Array.map(groups, (group) => namesJson(inRole(group, variable)))),
       ),
     ),
   ]);
@@ -608,7 +611,7 @@ function readEntry(key: string, self: Entry, config: Settings): BiblioRecord {
     }),
     provenance: { source: "hayagriva" },
   };
-  return R.isEmptyRecord(extra) ? result : { ...result, extra: { ...record.extra, ...extra } };
+  return Record.isEmptyRecord(extra) ? result : { ...result, extra: { ...record.extra, ...extra } };
 }
 
 /**

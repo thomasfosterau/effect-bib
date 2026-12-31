@@ -12,7 +12,7 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
@@ -89,7 +89,7 @@ const negotiateRdf = (
             ),
             Effect.map((dataset) =>
               Option.map(
-                Arr.findFirst(
+                Array.findFirst(
                   recordsFromDataset(dataset, { source: "csl-json" }),
                   (outcome): outcome is ParsedEntry => outcome.outcome === "parsed",
                 ),
@@ -153,7 +153,7 @@ export const lookupDoiTurtle: (
     client,
     doi,
     "text/turtle",
-    (text) => Effect.map(Turtle.parse(text), (r) => r.dataset),
+    (text) => Effect.map(Turtle.parse(text), (parseResult) => parseResult.dataset),
     options,
   );
 
@@ -173,6 +173,6 @@ export const lookupDoiJsonLd: (
     client,
     doi,
     "application/ld+json",
-    (text) => Effect.map(JsonLd.parse(text), (r) => r.dataset),
+    (text) => Effect.map(JsonLd.parse(text), (parseResult) => parseResult.dataset),
     options,
   );

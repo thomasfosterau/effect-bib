@@ -6,7 +6,7 @@
  * @module tests/unit/biblio-tagged
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -130,7 +130,7 @@ describe("parseMedline", () => {
 
   it("reads book chapters and books, and positions each record", () => {
     const outcomes = parseMedline(MEDLINE, { mode: "lenient" });
-    expect(outcomes.map(lineOf)).toEqual(Arr.map([1, 21, 28, 34], Option.some));
+    expect(outcomes.map(lineOf)).toEqual(Array.map([1, 21, 28, 34], Option.some));
     expect(expectParsed(outcomes, 1)).toMatchObject({
       type: "chapter",
       title: "A Chapter",
@@ -211,7 +211,7 @@ describe("parseRefer", () => {
 
   it("infers a type without %0 and falls back for an unknown one", () => {
     const outcomes = parseRefer(REFER, { mode: "lenient" });
-    expect(outcomes.map(lineOf)).toEqual(Arr.map([1, 16, 23, 26, 29], Option.some));
+    expect(outcomes.map(lineOf)).toEqual(Array.map([1, 16, 23, 26, 29], Option.some));
     expect(expectParsed(outcomes, 2)).toMatchObject({
       type: "chapter",
       "container-title": "A Book",

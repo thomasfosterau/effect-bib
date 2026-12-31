@@ -7,7 +7,7 @@
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
 import * as Effect from "effect/Effect";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -206,7 +206,7 @@ describe("searchOpenAlexByTitle", () => {
           layer,
         );
         expect(results.length).toBeGreaterThan(0);
-        expect(results.every((r) => (r.title?.length ?? 0) > 0)).toBe(true);
+        expect(results.every((result) => (result.title?.length ?? 0) > 0)).toBe(true);
         expect(urls).toContain(path);
       }),
   );
@@ -270,7 +270,7 @@ describe("searchOpenAlexByTitle", () => {
       );
       const requested = expectSome(
         Option.fromNullishOr(
-          new URL(expectSome(Arr.head(urls), "a requested URL")).searchParams.get("search"),
+          new URL(expectSome(Array.head(urls), "a requested URL")).searchParams.get("search"),
         ),
         "a search parameter",
       );
@@ -288,7 +288,7 @@ describe("searchOpenAlexByTitle", () => {
         }),
         layer,
       );
-      const mailto = new URL(expectSome(Arr.head(urls), "a requested URL")).searchParams.get(
+      const mailto = new URL(expectSome(Array.head(urls), "a requested URL")).searchParams.get(
         "mailto",
       );
       expect(mailto).toBe(CONTACT.email);

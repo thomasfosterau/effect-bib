@@ -5,7 +5,7 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -76,8 +76,8 @@ export function detectYamlFormat(content: string): Option.Option<YamlImportForma
   if (/^cff-version\s*:/m.test(head)) return Option.some("cff");
   // CSL YAML is a `references` list, or a bare list, of items with the same field.
   if (/^(?:references\s*:|-\s)/m.test(head)) return Option.none();
-  const types = Arr.fromIterable(head.matchAll(TYPE_FIELD));
-  return Arr.some(types, ([, type = ""]) => Option.isSome(knownType(type)))
+  const types = Array.fromIterable(head.matchAll(TYPE_FIELD));
+  return Array.some(types, ([, type = ""]) => Option.isSome(knownType(type)))
     ? Option.some("hayagriva")
     : Option.none();
 }

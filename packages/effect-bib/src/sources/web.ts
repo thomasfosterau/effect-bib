@@ -11,7 +11,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -73,7 +73,7 @@ function readPage({
   if (response.status === 404) return Effect.succeedNone;
   if (response.status < 200 || response.status >= 300) return failWithStatus(response, "web");
   const type = mediaType(response);
-  if (!Arr.contains(HTML_TYPES, type))
+  if (!Array.contains(HTML_TYPES, type))
     return Effect.fail(
       new LookupFailed({
         source: "web",

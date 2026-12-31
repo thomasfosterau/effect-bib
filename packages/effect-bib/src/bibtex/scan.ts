@@ -16,14 +16,14 @@
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Iterable from "effect/Iterable";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { type Budget, spend } from "./budget.ts";
 
 /**
@@ -236,7 +236,7 @@ const fieldMap = Parser.fold(bibtexField, {
   f: (fields, [key, value]) => {
     const fits =
       MutableHashMap.size(fields) < MAX_FIELDS_PER_ENTRY || MutableHashMap.has(fields, key);
-    if (Str.isNonEmpty(key) && fits) MutableHashMap.set(fields, key, value);
+    if (String.isNonEmpty(key) && fits) MutableHashMap.set(fields, key, value);
     return fields;
   },
 });
@@ -334,7 +334,7 @@ function evaluateValue(raw: string, macros: Macros): string {
   const parsed = Parser.parse(valueGrammar, raw);
   if (Result.isFailure(parsed)) return unwrapRawValue(raw).slice(0, MAX_VALUE_LENGTH);
   const [first, rest] = parsed.success;
-  return Arr.reduce([first, ...rest], "", (value, part) =>
+  return Array.reduce([first, ...rest], "", (value, part) =>
     value.length >= MAX_VALUE_LENGTH
       ? value
       : (value + resolvePart(part, macros)).slice(0, MAX_VALUE_LENGTH),
@@ -387,8 +387,8 @@ function readEntry(block: BibtexBlock, macros: Macros): BibtexEntry {
   }
   const [key, raw] = scanned.success[1];
   const fields = HashMap.fromIterable(
-    Arr.map(
-      Arr.fromIterable(raw),
+    Array.map(
+      Array.fromIterable(raw),
       ([name, value]) => [name, evaluateValue(value, macros)] as const,
     ),
   );

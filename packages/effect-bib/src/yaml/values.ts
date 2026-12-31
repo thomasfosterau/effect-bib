@@ -5,7 +5,7 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { type ParseOutcome, type Settings, parsed, skipped } from "../read/shared.ts";
@@ -34,7 +34,7 @@ export function entry(
   key: string,
   value: Option.Option<Schema.Json>,
 ): Array<readonly [string, Schema.Json]> {
-  return Arr.fromOption(Option.map(value, (json) => [key, json] as const));
+  return Array.fromOption(Option.map(value, (json) => [key, json] as const));
 }
 
 /**

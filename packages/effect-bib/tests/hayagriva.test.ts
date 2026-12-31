@@ -7,10 +7,10 @@
 
 import { it } from "@effect/vitest";
 import * as Arbitrary from "effect/Arbitrary";
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect } from "vite-plus/test";
 import { detectFormat } from "@thomasfosterau/effect-bib/Parse";
@@ -27,7 +27,7 @@ import { skipped } from "./assert.ts";
 /** The one record of `source`. */
 function read(source: string, bibtexMarkup = false): BiblioRecord {
   const [outcome, ...rest] = parseHayagriva(source, { mode: "lenient", bibtexMarkup });
-  if (outcome?.outcome !== "parsed" || Arr.isReadonlyArrayNonEmpty(rest))
+  if (outcome?.outcome !== "parsed" || Array.isReadonlyArrayNonEmpty(rest))
     assert.fail("expected one record");
   return outcome.record;
 }
@@ -367,8 +367,8 @@ describe("parseHayagriva on bad input", () => {
   });
 
   it("bounds parents that aliases multiply at every level", () => {
-    const levels = Arr.makeBy(20, (level) => {
-      const parents = Arr.makeBy(20, () => `*p${level}`).join(", ");
+    const levels = Array.makeBy(20, (level) => {
+      const parents = Array.makeBy(20, () => `*p${level}`).join(", ");
       return `p${level + 1}: &p${level + 1} { title: T, parent: [${parents}] }`;
     });
     const outcomes = parseHayagriva(["p0: &p0 { title: T }", ...levels].join("\n"), {
@@ -539,7 +539,7 @@ const maybe = (key: string, value: Arbitrary.Arbitrary<Schema.Json>) =>
   );
 const name = Arbitrary.all([text, text, flag, flag]).pipe(
   Arbitrary.map(([family, given, hasGiven, hasPrefix]): Schema.Json =>
-    R.fromEntries([
+    Record.fromEntries([
       ["family", family] as const,
       ...(hasGiven ? [["given", given] as const] : []),
       ...(hasPrefix ? [["non-dropping-particle", "von"] as const] : []),
@@ -593,7 +593,7 @@ const records = Arbitrary.all([
 ]).pipe(
   Arbitrary.map(([type, title, optional]) =>
     fromCslJson(
-      R.fromEntries([
+      Record.fromEntries([
         ["id", "key"] as const,
         ["citation-key", "key"],
         ["type", type],
@@ -609,7 +609,7 @@ describe("round trip", () => {
   it.prop(
     "keeps the type, titles, names, dates, container, identifiers and key",
     [records],
-    ([record]) => Eq.equals(toCslJson(read(toHayagriva([record]))), toCslJson(record)),
+    ([record]) => Equal.equals(toCslJson(read(toHayagriva([record]))), toCslJson(record)),
     { arbitrary: { runs: 300, seed: 247001 } },
   );
 });

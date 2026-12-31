@@ -11,7 +11,7 @@
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import { constVoid } from "effect/Function";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
@@ -132,10 +132,10 @@ const MAX_GAP = 100;
 /** The in-text citation just before a bracket, when only a space or a line break is between them. */
 const leadOf = (state: State, frame: Frame): Option.Option<Draft> =>
   Option.filter(
-    Arr.get(state.drafts, frame.drafts - 1),
+    Array.get(state.drafts, frame.drafts - 1),
     (draft) =>
       Option.isSome(draft.lead) &&
-      Arr.isReadonlyArrayEmpty(draft.items) &&
+      Array.isReadonlyArrayEmpty(draft.items) &&
       frame.start - draft.end <= MAX_GAP &&
       /^[ \t]*(?:\r?\n[ \t]*)?$/.test(state.text.slice(draft.end, frame.start)),
   );
@@ -144,7 +144,7 @@ const leadOf = (state: State, frame: Frame): Option.Option<Draft> =>
 const closeBracket = (state: State, frame: Frame, end: number): void => {
   endItem(frame, end - 1);
   const [first, ...others] = frame.items;
-  if (first === undefined || !Arr.every(others, hasKey)) return;
+  if (first === undefined || !Array.every(others, hasKey)) return;
   if (hasKey(first)) {
     state.drafts.length = frame.drafts;
     state.drafts.push({ start: frame.start, end, lead: Option.none(), items: frame.items });
@@ -159,13 +159,13 @@ const closeBracket = (state: State, frame: Frame, end: number): void => {
 };
 
 const onKey = (state: State, found: Key): void => {
-  const frame = Arr.last(state.frames);
+  const frame = Array.last(state.frames);
   if (Option.isSome(frame) && Option.isNone(frame.value.key)) frame.value.key = Option.some(found);
   state.drafts.push({ start: found.start, end: found.end, lead: Option.some(found), items: [] });
 };
 
 const onMark = (state: State, { found, start }: Parser.Parser.Success<typeof mark>): void => {
-  const top = Arr.last(state.frames);
+  const top = Array.last(state.frames);
   if (found === "[" || found === "{") {
     if (found === "[") state.brackets += 1;
     state.frames.push({
@@ -183,9 +183,9 @@ const onMark = (state: State, { found, start }: Parser.Parser.Success<typeof mar
   } else if (state.brackets > 0) {
     state.brackets -= 1;
     // A brace left open inside the bracket is text.
-    const depth = Arr.findLastIndex(state.frames, (frame) => frame.open === "[");
+    const depth = Array.findLastIndex(state.frames, (frame) => frame.open === "[");
     Option.map(depth, (at) =>
-      Arr.forEach(Arr.take(state.frames.splice(at), 1), (frame) =>
+      Array.forEach(Array.take(state.frames.splice(at), 1), (frame) =>
         closeBracket(state, frame, start + 1),
       ),
     );
@@ -212,8 +212,8 @@ const changes = Compiler.closure(
 );
 
 const occurrenceOf = (text: string, draft: Draft): CitationOccurrence => {
-  const cites = Arr.flatMap(draft.items, (item) =>
-    Arr.map(Option.toArray(item.key), (found) =>
+  const cites = Array.flatMap(draft.items, (item) =>
+    Array.map(Option.toArray(item.key), (found) =>
       citeWith(
         found.id,
         found.suppressed ? "suppress-author" : "normal",
@@ -222,12 +222,12 @@ const occurrenceOf = (text: string, draft: Draft): CitationOccurrence => {
       ),
     ),
   );
-  const lead = Arr.map(Option.toArray(draft.lead), (found) =>
+  const lead = Array.map(Option.toArray(draft.lead), (found) =>
     citeWith(
       found.id,
       found.suppressed ? "suppress-author" : "author-in-text",
       "",
-      Option.match(Arr.head(draft.items), {
+      Option.match(Array.head(draft.items), {
         onNone: () => ({}),
         onSome: (item) => splitLocator(text.slice(item.start, item.end)),
       }),
@@ -248,6 +248,6 @@ export function readPandoc(text: string): ReadonlyArray<CitationOccurrence> {
   const state: State = { text, drafts: [], frames: [], brackets: 0 };
   // A `fold` with no minimum always succeeds.
   const found = Parser.parsePeek(changes, text);
-  Arr.forEach(Result.isSuccess(found) ? found.success[1] : [], (change) => change(state));
-  return Arr.map(state.drafts, (draft) => occurrenceOf(text, draft));
+  Array.forEach(Result.isSuccess(found) ? found.success[1] : [], (change) => change(state));
+  return Array.map(state.drafts, (draft) => occurrenceOf(text, draft));
 }

@@ -14,12 +14,12 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
@@ -116,14 +116,14 @@ const decodeCrossrefAuthor = Schema.decodeUnknownOption(CrossrefAuthor);
 
 /** One name member as a `[key, text]` entry when the upstream value is text, else nothing. */
 function nameEntry(key: string, value: Option.Option<string>): Array<readonly [string, string]> {
-  return Arr.fromOption(Option.map(value, (text) => [key, text] as const));
+  return Array.fromOption(Option.map(value, (text) => [key, text] as const));
 }
 
 /** Builds a structured {@link CslName} from a Crossref author `{ given, family, name, ORCID }` object. */
 function crossrefAuthorName(author: typeof CrossrefAuthor.Type): Option.Option<CslName> {
-  const hasStructured = P.isString(author.family) || P.isString(author.given);
+  const hasStructured = Predicate.isString(author.family) || Predicate.isString(author.given);
   return readCslName(
-    R.fromEntries([
+    Record.fromEntries([
       ...nameEntry("family", decodeString(author.family)),
       ...nameEntry("given", decodeString(author.given)),
       // Some entries (organisations) carry a single `name` instead of
@@ -147,24 +147,27 @@ const decodeCrossrefDate = Schema.decodeUnknownOption(CrossrefDate);
 
 /** Extracts a {@link CslDate} from a Crossref `date-parts` object, keeping month/day when present. */
 function crossrefDate(date: typeof CrossrefDate.Type): Option.Option<CslDate> {
-  const nums = Arr.filter(
+  const nums = Array.filter(
     date["date-parts"][0],
-    (n): n is number => P.isNumber(n) && Number.isFinite(n),
+    (node): node is number => Predicate.isNumber(node) && Number.isFinite(node),
   );
-  if (!Arr.isReadonlyArrayNonEmpty(nums)) return Option.none();
-  return Option.map(sanitiseYear(Arr.headNonEmpty(nums)), (year) => ({
-    "date-parts": [[year, ...Arr.tailNonEmpty(nums)]],
+  if (!Array.isReadonlyArrayNonEmpty(nums)) return Option.none();
+  return Option.map(sanitiseYear(Array.headNonEmpty(nums)), (year) => ({
+    "date-parts": [[year, ...Array.tailNonEmpty(nums)]],
   }));
 }
 
 /** The first checksum-valid ISSN from Crossref's `ISSN` array, or `None`. */
 function firstIssn(values: Option.Option<readonly unknown[]>): Option.Option<Issn> {
-  return Arr.head(
-    Arr.filterMap(Option.isNone(values) ? [] : values.value, (value): Result.Result<Issn, void> => {
-      if (!P.isString(value)) return Result.failVoid;
-      const decoded = decodeIssn(value);
-      return Option.isNone(decoded) ? Result.failVoid : Result.succeed(decoded.value);
-    }),
+  return Array.head(
+    Array.filterMap(
+      Option.isNone(values) ? [] : values.value,
+      (value): Result.Result<Issn, void> => {
+        if (!Predicate.isString(value)) return Result.failVoid;
+        const decoded = decodeIssn(value);
+        return Option.isNone(decoded) ? Result.failVoid : Result.succeed(decoded.value);
+      },
+    ),
   );
 }
 
@@ -173,7 +176,7 @@ type CrossrefMessage = NonNullable<CrossrefResponse["message"]>;
 
 /** Bounded, ordered author list from `message.author`. */
 function collectCrossrefAuthors(entries: Option.Option<readonly unknown[]>): CslName[] {
-  return Arr.filterMap(
+  return Array.filterMap(
     Option.isNone(entries) ? [] : entries.value,
     (entry): Result.Result<CslName, void> => {
       const name = Option.flatMap(decodeCrossrefAuthor(entry), crossrefAuthorName);
@@ -184,7 +187,7 @@ function collectCrossrefAuthors(entries: Option.Option<readonly unknown[]>): Csl
 
 /** The record's DOI: the upstream-echoed one when it re-validates, else the requested one. */
 function crossrefDoi(message: CrossrefMessage, requestedDoi: Doi): Doi {
-  const echoed = P.isString(message.DOI) ? decodeDoi(message.DOI) : Option.none<Doi>();
+  const echoed = Predicate.isString(message.DOI) ? decodeDoi(message.DOI) : Option.none<Doi>();
   return Option.getOrElse(echoed, () => requestedDoi);
 }
 
@@ -303,6 +306,7 @@ export const lookupCrossrefByDoi: (
     // Percent-encode the DOI: a valid DOI suffix may contain `/`, `(`, `)`
     // etc., which must not be read as path separators upstream.
     const response = yield* cr(`/works/${encodeURIComponent(doi)}`, CrossrefResponse);
+
     if (Option.isNone(response)) return Option.none();
     return normaliseCrossrefRecord(response.value, doi);
   },

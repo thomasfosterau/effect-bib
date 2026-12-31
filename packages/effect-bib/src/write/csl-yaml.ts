@@ -6,7 +6,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Schema from "effect/Schema";
 import { type BiblioRecord, toCslJson } from "../Record.ts";
 import { writeYamlMapping } from "../yaml-subset.ts";
@@ -62,11 +62,11 @@ const toJson = Schema.decodeUnknownOption(Schema.Json);
  * @since 0.1.0
  */
 export function toCslYaml(records: readonly BiblioRecord[]): string {
-  const lines = Arr.match(records, {
+  const lines = Array.match(records, {
     onEmpty: () => ["references: []"],
     onNonEmpty: (list) =>
       writeYamlMapping({
-        references: Arr.getSomes(list.map((record) => toJson(toCslJson(record)))),
+        references: Array.getSomes(list.map((record) => toJson(toCslJson(record)))),
       }),
   });
   return ["---", ...lines, "...", ""].join("\n");

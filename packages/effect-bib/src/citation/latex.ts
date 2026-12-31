@@ -8,11 +8,11 @@
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { decodeLatex } from "../bibtex/latex.ts";
 import { braced } from "../bibtex/scan.ts";
 import type { CitationOccurrence } from "../CitationSyntax.ts";
@@ -85,7 +85,7 @@ const note = Parser.terminated(
 
 const keys = Parser.map(
   Parser.delimited(Token.literal("{"), Token.takeTill("{}"), Token.literal("}")),
-  (text) => Arr.filter(Arr.map(text.split(","), Str.trim), Str.isNonEmpty),
+  (text) => Array.filter(Array.map(text.split(","), String.trim), String.isNonEmpty),
 );
 
 /** One citation as written: a single note comes after the cite, and two go around it. */
@@ -162,7 +162,7 @@ const occurrenceOf = (found: Written): CitationOccurrence => {
   const last = found.keys.length - 1;
   return {
     cluster: {
-      cites: Arr.map(found.keys, (id, index) =>
+      cites: Array.map(found.keys, (id, index) =>
         citeWith(
           id,
           found.mode,
@@ -184,12 +184,12 @@ const occurrenceOf = (found: Written): CitationOccurrence => {
 export function readLatex(text: string): Result.Result<ReadonlyArray<CitationOccurrence>, number> {
   // A `fold` with no minimum always succeeds.
   const found = Parser.parsePeek(reader, text);
-  const [all, offsets] = Arr.separate(Result.isSuccess(found) ? found.success[1] : []);
-  return Option.match(Arr.head(offsets), {
+  const [all, offsets] = Array.separate(Result.isSuccess(found) ? found.success[1] : []);
+  return Option.match(Array.head(offsets), {
     onNone: () =>
       Result.succeed(
-        Arr.map(
-          Arr.filter(all, (one) => Arr.isReadonlyArrayNonEmpty(one.keys)),
+        Array.map(
+          Array.filter(all, (one) => Array.isReadonlyArrayNonEmpty(one.keys)),
           occurrenceOf,
         ),
       ),

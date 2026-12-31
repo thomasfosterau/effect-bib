@@ -9,12 +9,12 @@
 
 // The experimental Xml module is the reason `./Csl` is its own entry point.
 // @effect-diagnostics experimentalApiUsage:off
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Stream from "effect/Stream";
 import * as Xml from "effect/encoding/Xml";
 import { MAX_INPUT_LENGTH } from "../Parse.ts";
@@ -127,13 +127,16 @@ export const readXmlRoot = (
  * @since 0.8.0
  */
 export const kids = (tree: XmlTree, name: string): ReadonlyArray<XmlTree> =>
-  Arr.filter(tree.children, (child): child is XmlTree => !P.isString(child) && child.name === name);
+  Array.filter(
+    tree.children,
+    (child): child is XmlTree => !Predicate.isString(child) && child.name === name,
+  );
 
 /** The first child element of `tree` named `name`.  *
  * @since 0.8.0
  */
 export const kid = (tree: XmlTree, name: string): Option.Option<XmlTree> =>
-  Arr.head(kids(tree, name));
+  Array.head(kids(tree, name));
 
 /**
  * An attribute's value with whitespace runs collapsed to one space (XML
@@ -146,7 +149,7 @@ export const attr = (tree: XmlTree, name: string): Option.Option<string> => {
   const raw = tree.attributes[name];
   if (raw === undefined) return Option.none();
   const value = raw.replace(/\s+/g, " ");
-  return Str.isNonEmpty(value) ? Option.some(value) : Option.none();
+  return String.isNonEmpty(value) ? Option.some(value) : Option.none();
 };
 
 /** An attribute's value trimmed, for the enumerated and boolean attributes.  *
@@ -159,14 +162,16 @@ export const attrTrimmed = (tree: XmlTree, name: string): Option.Option<string> 
  * @since 0.8.0
  */
 const rawText = (tree: XmlTree): string =>
-  Arr.map(tree.children, (child) => (P.isString(child) ? child : rawText(child))).join("");
+  Array.map(tree.children, (child) => (Predicate.isString(child) ? child : rawText(child))).join(
+    "",
+  );
 
 /** `tree`'s text, trimmed and whitespace-collapsed, when it has any.  *
  * @since 0.8.0
  */
 export const textOf = (tree: XmlTree): Option.Option<string> => {
   const text = rawText(tree).replace(/\s+/g, " ").trim();
-  return Str.isNonEmpty(text) ? Option.some(text) : Option.none();
+  return String.isNonEmpty(text) ? Option.some(text) : Option.none();
 };
 
 /**

@@ -12,16 +12,16 @@
 
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Match from "effect/Match";
 import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { type BiblioRecord, type CslName, cslNameDisplay, yearOf } from "../Record.ts";
 import { stripCslMarkup } from "../render/markup.ts";
 
@@ -161,18 +161,18 @@ const patternGrammar = Parser.allConsuming(Parser.repeat(Parser.alt(rawMarker, r
  */
 export function ownKey(record: BiblioRecord): Option.Option<string> {
   const candidate = Option.orElse(Option.fromUndefinedOr(record["citation-key"]), () =>
-    Option.filter(Option.fromUndefinedOr(record.id), P.isString),
+    Option.filter(Option.fromUndefinedOr(record.id), Predicate.isString),
   );
   return Option.filter(
     Option.map(candidate, (key) => key.replace(KEY_UNSAFE, "")),
-    Str.isNonEmpty,
+    String.isNonEmpty,
   );
 }
 
 /** The first contributor's surname (a literal name's first word), folded. */
 function authorPart(record: BiblioRecord): string {
   const names: readonly CslName[] = record.author ?? record.editor ?? [];
-  return Option.match(Arr.head(names), {
+  return Option.match(Array.head(names), {
     onNone: () => "",
     onSome: (name) => fold(name.family ?? name.literal?.split(" ")[0] ?? name.given ?? ""),
   });
@@ -180,16 +180,16 @@ function authorPart(record: BiblioRecord): string {
 
 /** The significant title words, with their original spelling. */
 function significantTitleWords(record: BiblioRecord): string[] {
-  return Arr.filter(Str.split(stripCslMarkup(record.title ?? ""), /\s+/), (word) => {
+  return Array.filter(String.split(stripCslMarkup(record.title ?? ""), /\s+/), (word) => {
     const folded = fold(word);
-    return Str.isNonEmpty(folded) && !HashSet.has(STOP_WORDS, folded);
+    return String.isNonEmpty(folded) && !HashSet.has(STOP_WORDS, folded);
   });
 }
 
 /** The first significant title word, folded. */
 function titleWord(record: BiblioRecord): string {
   return Option.getOrElse(
-    Arr.findFirst(Arr.map(significantTitleWords(record), fold), Str.isNonEmpty),
+    Array.findFirst(Array.map(significantTitleWords(record), fold), String.isNonEmpty),
     () => "",
   );
 }
@@ -202,9 +202,12 @@ function titleWord(record: BiblioRecord): string {
  * @since 0.1.0
  */
 function generatedKey(record: BiblioRecord): string {
-  const year = Option.match(yearOf(record.issued), { onNone: () => "", onSome: (y) => `${y}` });
+  const year = Option.match(yearOf(record.issued), {
+    onNone: () => "",
+    onSome: (yValue) => `${yValue}`,
+  });
   const key = `${authorPart(record)}${year}${titleWord(record)}`;
-  return Str.isEmpty(key) ? "ref" : key;
+  return String.isEmpty(key) ? "ref" : key;
 }
 
 /** Contributors used by author markers: authors, else editors. */
@@ -216,8 +219,8 @@ const surname = (name: CslName): string => name.family ?? name.literal ?? name.g
 
 /** Display names joined with `separator`. */
 function displayNames(names: Option.Option<readonly CslName[]>, separator: string): string {
-  return Arr.getSomes(
-    Arr.map(
+  return Array.getSomes(
+    Array.map(
       Option.getOrElse(names, () => []),
       cslNameDisplay,
     ),
@@ -237,17 +240,19 @@ function titleMarker(record: BiblioRecord, marker: string): string {
       : marker === "shorttitle"
         ? words.slice(0, 3)
         : words;
-  return Arr.map(selected, capitalise).join(" ");
+  return Array.map(selected, capitalise).join(" ");
 }
 
 /** The lowest page number in a CSL page field, as JabRef's `firstpage` reads it. */
 function firstPage(record: BiblioRecord): string {
-  const numbers = Arr.map(
-    Arr.fromIterable((record.page ?? record["page-first"] ?? "").matchAll(/\d+/g)),
+  const numbers = Array.map(
+    Array.fromIterable((record.page ?? record["page-first"] ?? "").matchAll(/\d+/g)),
     (match) => Number(match[0]),
   );
-  const lowest = Arr.reduce(numbers, Number.POSITIVE_INFINITY, (a, b) => Math.min(a, b));
-  return Number.isFinite(lowest) ? String(lowest) : "";
+  const lowest = Array.reduce(numbers, Number.POSITIVE_INFINITY, (total, second) =>
+    Math.min(total, second),
+  );
+  return Number.isFinite(lowest) ? globalThis.String(lowest) : "";
 }
 
 const MONTHS = [
@@ -335,7 +340,7 @@ const GENERIC_FIELDS = HashMap.fromIterable<string, GenericField>([
 function genericValue(record: BiblioRecord, field: GenericField): string {
   if (field[0] === "field") {
     const value = record[field[1]];
-    return P.isString(value) || P.isNumber(value) ? String(value) : "";
+    return Predicate.isString(value) || Predicate.isNumber(value) ? globalThis.String(value) : "";
   }
   if (field[0] === "identifier") return record.identifiers[field[1]] ?? "";
   if (field[0] === "names") {
@@ -345,10 +350,10 @@ function genericValue(record: BiblioRecord, field: GenericField): string {
   if (special === "title") return stripCslMarkup(record.title ?? "");
   if (special === "number") return record.issue ?? record.number ?? "";
   if (special === "date") return date(record);
-  if (special === "day") return String(record.issued?.["date-parts"]?.[0]?.[2] ?? "");
+  if (special === "day") return globalThis.String(record.issued?.["date-parts"]?.[0]?.[2] ?? "");
   if (special === "month") return month(record);
   if (special === "firstpage") return firstPage(record);
-  return Option.getOrElse(Option.map(yearOf(record.issued), String), () => "");
+  return Option.getOrElse(Option.map(yearOf(record.issued), globalThis.String), () => "");
 }
 
 /** Whether a marker is in the documented pattern subset. */
@@ -397,7 +402,7 @@ function compilePart(
         return invalid(pattern, raw.offset, raw.marker, "Unsupported key-pattern marker");
       }
       return Result.map(
-        Result.all(Arr.map(raw.modifiers, (modifier) => compileModifier(pattern, modifier))),
+        Result.all(Array.map(raw.modifiers, (modifier) => compileModifier(pattern, modifier))),
         (modifiers): CompiledPart => ({
           _tag: "marker",
           marker: raw.marker,
@@ -410,7 +415,7 @@ function compilePart(
 
 /** Parses and compiles a JabRef-style citation-key pattern. */
 function parsePattern(pattern: string): Result.Result<CitationKeyPattern, InvalidKeyPattern> {
-  if (Str.isEmpty(pattern)) return invalid(pattern, 0, "", "Empty citation-key pattern");
+  if (String.isEmpty(pattern)) return invalid(pattern, 0, "", "Empty citation-key pattern");
   if (pattern.length > MAX_PATTERN_LENGTH) {
     return invalid(pattern, MAX_PATTERN_LENGTH, "", "Citation-key pattern is too long");
   }
@@ -431,7 +436,7 @@ function parsePattern(pattern: string): Result.Result<CitationKeyPattern, Invali
       "Citation-key pattern has too many parts",
     );
   }
-  const compiled = Result.all(Arr.map(parsed.success, (part) => compilePart(pattern, part)));
+  const compiled = Result.all(Array.map(parsed.success, (part) => compilePart(pattern, part)));
   if (Result.isFailure(compiled)) return Result.fail(compiled.failure);
   const result: CitationKeyPattern = { _tag: "CitationKeyPattern", source: pattern };
   COMPILED.set(result, compiled.success);
@@ -489,17 +494,17 @@ export const CitationKeyPattern = {
 function authorMarker(record: BiblioRecord, marker: string): string {
   const names = contributors(record);
   if (marker === "auth") {
-    return Option.match(Arr.head(names), { onNone: () => "", onSome: surname });
+    return Option.match(Array.head(names), { onNone: () => "", onSome: surname });
   }
-  if (marker === "authors") return Arr.map(names, surname).join(" ");
+  if (marker === "authors") return Array.map(names, surname).join(" ");
   const counted = /^authors([1-9]\d*)$/.exec(marker);
   if (counted?.[1] !== undefined) {
     const count = Number(counted[1]);
     const selected = names.slice(0, count);
-    return `${Arr.map(selected, surname).join(" ")}${names.length > count ? " EtAl" : ""}`;
+    return `${Array.map(selected, surname).join(" ")}${names.length > count ? " EtAl" : ""}`;
   }
-  const first = Arr.head(names);
-  const second = Arr.get(names, 1);
+  const first = Array.head(names);
+  const second = Array.get(names, 1);
   if (Option.isNone(first)) return "";
   if (Option.isSome(second)) {
     return names.length === 2
@@ -529,13 +534,13 @@ function markerValue(record: BiblioRecord, marker: string): string {
 
 /** Applies modifiers from left to right. */
 function modified(value: string, modifiers: readonly Modifier[]): string {
-  return Arr.reduce(modifiers, value, (text, modifier) =>
+  return Array.reduce(modifiers, value, (text, modifier) =>
     Match.valueTags(modifier, {
       lower: () => text.toLowerCase(),
       upper: () => text.toUpperCase(),
       abbr: () =>
-        Arr.getSomes(
-          Arr.map(Str.split(text, /\s+/), (word) => Arr.head(Arr.fromIterable(word))),
+        Array.getSomes(
+          Array.map(String.split(text, /\s+/), (word) => Array.head(Array.fromIterable(word))),
         ).join(""),
       truncate: ({ length }) => text.slice(0, length).trimEnd(),
     }),
@@ -544,7 +549,7 @@ function modified(value: string, modifiers: readonly Modifier[]): string {
 
 /** Expands a compiled pattern and removes every character BibTeX keys cannot hold. */
 function patternedKey(record: BiblioRecord, parts: readonly CompiledPart[]): string {
-  const key = Arr.map(parts, (part) =>
+  const key = Array.map(parts, (part) =>
     Match.valueTags(part, {
       default: () => generatedKey(record),
       literal: ({ text }) => text,
@@ -552,7 +557,7 @@ function patternedKey(record: BiblioRecord, parts: readonly CompiledPart[]): str
     }),
   ).join("");
   const clean = key.replace(KEY_UNSAFE, "");
-  return Str.isEmpty(clean) ? "ref" : clean;
+  return String.isEmpty(clean) ? "ref" : clean;
 }
 
 /** The `index`th letter suffix: `a` … `z`, then `aa`, `ab`, …. */
@@ -586,7 +591,7 @@ export function citationKeys(
   const pattern = options.pattern ?? CitationKeyPattern.default;
   const parts = COMPILED.get(pattern) ?? DEFAULT_PARTS;
   const taken = MutableHashSet.empty<string>();
-  return Arr.map(records, (record) => {
+  return Array.map(records, (record) => {
     const generated = () => patternedKey(record, parts);
     const key = unused(
       taken,

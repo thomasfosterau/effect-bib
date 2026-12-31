@@ -9,11 +9,11 @@
 import * as Compiler from "@thomasfosterau/effect-parse/Compiler";
 import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Types from "effect/Types";
 import { braced } from "../bibtex/scan.ts";
 import type { Cite, CiteMode } from "../render/citations.ts";
@@ -27,7 +27,7 @@ import { LocatorLabel } from "../render/types.ts";
  * @since 0.5.0
  */
 export const wordChar = Token.codePoints("letter or digit", (code) =>
-  /[\p{L}\p{N}_]/u.test(String.fromCodePoint(code)),
+  /[\p{L}\p{N}_]/u.test(globalThis.String.fromCodePoint(code)),
 );
 
 /** The unabbreviated English terms, which the locale's abbreviations do not include. */
@@ -85,9 +85,9 @@ const LONG_TERMS: readonly (readonly [string, LocatorLabel])[] = [
 ];
 
 /** The locale's terms. `v.` is both a verse and a version there; the reversal lets the verse win. */
-const LOCALE_TERMS = Arr.flatMap(Arr.reverse(LocatorLabel.literals), (label) =>
-  Arr.map(
-    Arr.filter(enLocale.locators?.[label] ?? [], Str.isNonEmpty),
+const LOCALE_TERMS = Array.flatMap(Array.reverse(LocatorLabel.literals), (label) =>
+  Array.map(
+    Array.filter(enLocale.locators?.[label] ?? [], String.isNonEmpty),
     (term) => [term, label] as const,
   ),
 );
@@ -135,7 +135,9 @@ const ROMAN = /^m{0,4}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/i;
 /** True for a word with a digit, or one made only of roman numerals. */
 const isNumberLike = (text: string): boolean =>
   hasDigit(text) ||
-  Arr.every(Arr.filter(text.split(/[^\p{L}]+/u), Str.isNonEmpty), (word) => ROMAN.test(word));
+  Array.every(Array.filter(text.split(/[^\p{L}]+/u), String.isNonEmpty), (word) =>
+    ROMAN.test(word),
+  );
 
 const digits = Parser.filter(unit, hasDigit);
 
@@ -180,13 +182,13 @@ const forcedGroup = Compiler.closure(Parser.taken(braced));
 export type Pinpoint = Pick<Cite, "locator" | "label" | "suffix">;
 
 const withSuffix = (pinpoint: Pinpoint, rest: string): Pinpoint =>
-  Str.isEmpty(rest.trim()) ? pinpoint : { ...pinpoint, suffix: rest.trim() };
+  String.isEmpty(rest.trim()) ? pinpoint : { ...pinpoint, suffix: rest.trim() };
 
 /** Reads the text inside `{…}` as a locator whatever it says; empty braces hold none. */
 const forced = (text: string): Pinpoint => {
-  if (Str.isEmpty(text)) return {};
+  if (String.isEmpty(text)) return {};
   const found = Parser.parsePeek(forcedTerm, text);
-  return Result.isSuccess(found) && Str.isNonEmpty(found.success[0])
+  return Result.isSuccess(found) && String.isNonEmpty(found.success[0])
     ? { label: found.success[1], locator: found.success[0] }
     : { label: "page", locator: text };
 };
@@ -205,7 +207,7 @@ const splitForced = (text: string): Option.Option<Pinpoint> =>
 export function citeWith(id: string, mode: CiteMode, prefix: string, pinpoint: Pinpoint): Cite {
   const cite: Types.Mutable<Cite> = { id, ...pinpoint };
   if (mode !== "normal") cite.mode = mode;
-  if (Str.isNonEmpty(prefix.trim())) cite.prefix = prefix.trim();
+  if (String.isNonEmpty(prefix.trim())) cite.prefix = prefix.trim();
   return cite;
 }
 
@@ -218,7 +220,7 @@ export function citeWith(id: string, mode: CiteMode, prefix: string, pinpoint: P
  */
 export function splitLocator(source: string): Pinpoint {
   const text = source.trim();
-  if (Str.isEmpty(text)) return {};
+  if (String.isEmpty(text)) return {};
   const body = text.replace(/^,\s*/, "");
   return Option.getOrElse(splitForced(body), () => {
     const found = Parser.parsePeek(leading, body);

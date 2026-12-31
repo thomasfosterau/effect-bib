@@ -7,10 +7,10 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { decodeIsbn, decodeIssn } from "../Identifiers.ts";
 import { type CslItemType, type CslName, parsePersonName, readCslName } from "../Record.ts";
 import {
@@ -27,7 +27,7 @@ const medlineTag = tagLineOf(/^\uFEFF?([A-Z][A-Z0-9]{0,3}) *- ?(.*)$/);
 
 /** A MEDLINE `AID` / `LID` value of one kind (`10.1000/x [doi]`), without its bracket. */
 const medlineArticleId = (record: TaggedRecord, kind: string): Option.Option<string> =>
-  Arr.findFirst(
+  Array.findFirst(
     [...taggedValues(record, "LID"), ...taggedValues(record, "AID")],
     (value): Option.Option<string> => {
       const match = /^(.*)\[([a-z]+)\]$/.exec(value.trim());
@@ -51,7 +51,7 @@ function medlineType(record: TaggedRecord): CslItemType {
  * (`Doe JA`, `van der Berg A`). Anything else is read as a display name.
  */
 function medlineShortName(value: string): Option.Option<CslName> {
-  return Option.match(Str.match(/^(.+)\s([A-Z]{1,4})$/)(value.trim()), {
+  return Option.match(String.match(/^(.+)\s([A-Z]{1,4})$/)(value.trim()), {
     onNone: () => parsePersonName(value),
     onSome: (match) => readCslName({ family: (match[1] ?? "").trimEnd(), given: match[2] ?? "" }),
   });
@@ -65,11 +65,11 @@ function medlineNames(
   maxAuthors: number,
 ): CslName[] {
   const people = taggedValues(record, full);
-  const named = Arr.isReadonlyArrayNonEmpty(people)
-    ? Arr.filterMap(people, (value): Result.Result<CslName, void> =>
+  const named = Array.isReadonlyArrayNonEmpty(people)
+    ? Array.filterMap(people, (value): Result.Result<CslName, void> =>
         Result.fromOption(parsePersonName(value), () => undefined),
       )
-    : Arr.filterMap(taggedValues(record, short), (value): Result.Result<CslName, void> =>
+    : Array.filterMap(taggedValues(record, short), (value): Result.Result<CslName, void> =>
         Result.fromOption(medlineShortName(value), () => undefined),
       );
   return named.slice(0, maxAuthors);
@@ -109,7 +109,7 @@ function medlineOutcome(record: TaggedRecord, config: Settings): ParseOutcome {
       citationKey: Option.none(),
       names: [
         ...medlineNames(record, "FAU", "AU", config.maxAuthors),
-        ...Arr.filterMap(corporate, (name): Result.Result<CslName, void> =>
+        ...Array.filterMap(corporate, (name): Result.Result<CslName, void> =>
           Result.fromOption(readCslName({ literal: name }), () => undefined),
         ),
       ].slice(0, config.maxAuthors),

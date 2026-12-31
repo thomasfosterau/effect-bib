@@ -5,7 +5,7 @@
  * @module tests/unit/biblio-cff
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { type ParseOutcome } from "@thomasfosterau/effect-bib/Parse";
@@ -326,11 +326,11 @@ describe("CFF detection and malformed input", () => {
       " ",
       "é",
     ];
-    const sources = Arr.makeBy(100, () =>
-      Arr.makeBy(20, () => alphabet[Math.floor(random() * alphabet.length)]).join(""),
+    const sources = Array.makeBy(100, () =>
+      Array.makeBy(20, () => alphabet[Math.floor(random() * alphabet.length)]).join(""),
     );
-    const deep = `cff-version: 1.2.0\n${Arr.makeBy(100, (index) => `${"  ".repeat(index)}k: v`).join("\n")}`;
-    Arr.forEach(sources, (source) => {
+    const deep = `cff-version: 1.2.0\n${Array.makeBy(100, (index) => `${"  ".repeat(index)}k: v`).join("\n")}`;
+    Array.forEach(sources, (source) => {
       const outcomes = parseCff(source, {
         mode: "lenient",
         maxInputLength: 1024,
@@ -416,7 +416,7 @@ describe("toCff round trips and edge cases", () => {
       issued: { literal: "forthcoming" },
     });
     expect(toCff(literal)).not.toContain("date-released");
-    Arr.forEach([[[2021]], [[2021, 7]]], (parts) => {
+    Array.forEach([[[2021]], [[2021, 7]]], (parts) => {
       const partial = fromCslJson({
         type: "software",
         title: "T",
@@ -437,7 +437,7 @@ describe("toCff round trips and edge cases", () => {
 
   it("round-trips YAML-significant scalars", () => {
     const values = ['"', "'", "\\", ": ", "#", "---", "null", "true", "1.2.0", "😀", "[x]", "{x}"];
-    Arr.forEach(values, (value) => {
+    Array.forEach(values, (value) => {
       const input = fromCslJson({
         type: "software",
         title: value,

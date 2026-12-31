@@ -15,13 +15,13 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 
 /**
  * A YAML value as JSON: a scalar, a sequence or a mapping; YAML's null is
@@ -53,12 +53,12 @@ interface Reader {
 
 /** The index where a `#` comment starts on a line (outside quotes, after a blank), or its length. */
 function commentStart(text: string): number {
-  const chars = Arr.fromIterable(text);
-  const state = Arr.reduce(chars, { quote: "", at: -1, offset: 0 }, (acc, char, index) => {
+  const chars = Array.fromIterable(text);
+  const state = Array.reduce(chars, { quote: "", at: -1, offset: 0 }, (acc, char, index) => {
     const next = { ...acc, offset: acc.offset + char.length };
     const previous = chars[index - 1] ?? "";
     if (acc.at >= 0) return next;
-    if (Str.isNonEmpty(acc.quote)) {
+    if (String.isNonEmpty(acc.quote)) {
       return char === acc.quote ? { ...next, quote: "" } : next;
     }
     if ((char === '"' || char === "'") && (index === 0 || /[\s[{,:]/.test(previous))) {
@@ -88,7 +88,7 @@ function toLines(source: string): Line[] {
  * line a bounded number of times.
  */
 const linesFrom = (lines: readonly Line[], from: number, keep: (line: Line) => boolean): Line[] =>
-  Arr.unfold(from, (at) => {
+  Array.unfold(from, (at) => {
     const line = lines[at];
     return at < lines.length && line !== undefined && keep(line)
       ? Option.some([line, at + 1] as const)
@@ -97,7 +97,7 @@ const linesFrom = (lines: readonly Line[], from: number, keep: (line: Line) => b
 
 /** The next line with content, skipping blanks and comments; `None` at the end. */
 function peek(reader: Reader): Option.Option<Line> {
-  reader.pos += linesFrom(reader.lines, reader.pos, (line) => Str.isEmpty(line.text)).length;
+  reader.pos += linesFrom(reader.lines, reader.pos, (line) => String.isEmpty(line.text)).length;
   return Option.fromNullishOr(reader.lines[reader.pos]);
 }
 
@@ -107,7 +107,7 @@ const KEY_LINE =
 
 /** A line's key and rest when it is a `key: value` line. */
 function keyLine(text: string): Option.Option<readonly [string, string]> {
-  return Option.flatMap(Str.match(KEY_LINE)(text), (match) =>
+  return Option.flatMap(String.match(KEY_LINE)(text), (match) =>
     Option.flatMap(Option.fromUndefinedOr(match[1]), (key) =>
       Option.map(
         key.startsWith('"') || key.startsWith("'") ? quoted(key) : Option.some(key.trim()),
@@ -195,7 +195,7 @@ const unsupported = (text: string): boolean => /^[&*!%@`]/.test(text) || text.st
 function scalar(reader: Reader, text: string, inSequence: boolean): Yaml {
   if (text.startsWith("[") || text.startsWith("{")) {
     const flow = readFlow(text, 0, 0);
-    if (Option.isNone(flow) || Str.isNonEmpty(text.slice(flow.value[1]).trim())) {
+    if (Option.isNone(flow) || String.isNonEmpty(text.slice(flow.value[1]).trim())) {
       reader.failed = true;
       return null;
     }
@@ -288,7 +288,7 @@ function flowItems<A>(
   close: string,
   readItem: (at: number) => Option.Option<readonly [A, number]>,
 ): Option.Option<readonly [A[], number]> {
-  const steps = Arr.unfold(Option.some(start), (cursor) =>
+  const steps = Array.unfold(Option.some(start), (cursor) =>
     Option.map(
       Option.filter(cursor, (at) => text[at] !== close),
       (at) => {
@@ -302,7 +302,7 @@ function flowItems<A>(
   return Option.map(Option.all(steps), (read) => [
     read.map(([item]) => item),
     Option.getOrElse(
-      Option.map(Arr.last(read), ([, next]) => next),
+      Option.map(Array.last(read), ([, next]) => next),
       () => start,
     ),
   ]);
@@ -318,7 +318,7 @@ function readFlowCollection(
   return text[at] === "{"
     ? Option.map(
         flowItems(text, start, "}", (pos) => flowEntry(text, pos, depth + 1)),
-        ([entries, close]) => [R.fromEntries(entries), close + 1] as const,
+        ([entries, close]) => [Record.fromEntries(entries), close + 1] as const,
       )
     : Option.map(
         flowItems(text, start, "]", (pos) => readFlow(text, pos, depth + 1)),
@@ -335,12 +335,12 @@ function blockScalar(reader: Reader, header: string, parent: number): string {
   const body = linesFrom(
     reader.lines,
     reader.pos,
-    (line) => Str.isEmpty(line.raw.trim()) || line.indent > parent,
+    (line) => String.isEmpty(line.raw.trim()) || line.indent > parent,
   );
   reader.pos += body.length;
   const indent = Option.getOrElse(
     Option.map(
-      Arr.findFirst(body, (line) => Str.isNonEmpty(line.raw.trim())),
+      Array.findFirst(body, (line) => String.isNonEmpty(line.raw.trim())),
       (line) => line.indent,
     ),
     () => parent + 1,
@@ -360,13 +360,13 @@ function inlineValue(reader: Reader, text: string, parent: number, inSequence: b
   const run = linesFrom(
     reader.lines,
     reader.pos,
-    (line) => Str.isEmpty(line.text) || line.indent > parent,
+    (line) => String.isEmpty(line.text) || line.indent > parent,
   );
-  const continuation = run.filter((line) => Str.isNonEmpty(line.text));
+  const continuation = run.filter((line) => String.isNonEmpty(line.text));
   reader.pos += run.length;
   const whole = [text, ...continuation.map((line) => line.text.trim())].join(" ");
   if (
-    Arr.isArrayNonEmpty(continuation) &&
+    Array.isArrayNonEmpty(continuation) &&
     !/^["']/.test(text) &&
     /:\s|^- /.test(whole.slice(text.length))
   ) {
@@ -405,7 +405,7 @@ function nestedValue(reader: Reader, indent: number, depth: number, allowSequenc
  * at `indent`, or when the reader has failed.
  */
 function readMapping(reader: Reader, indent: number, depth: number): Yaml {
-  const entries = Arr.unfold(void 0, () => {
+  const entries = Array.unfold(void 0, () => {
     if (reader.failed) return Option.none();
     const line = peek(reader);
     const key = Option.flatMap(
@@ -417,17 +417,17 @@ function readMapping(reader: Reader, indent: number, depth: number): Yaml {
       return Option.none();
     }
     const [name, rest] = key.value;
-    const value = Str.isEmpty(rest)
+    const value = String.isEmpty(rest)
       ? nestedValue(reader, indent, depth, true)
       : inlineValue(reader, rest, indent, false);
     return Option.some([[name, value] as const, void 0] as const);
   });
-  return R.fromEntries(entries);
+  return Record.fromEntries(entries);
 }
 
 /** Reads a block sequence whose `-` markers sit at `indent` (stepped as {@link readMapping}). */
 function readSequence(reader: Reader, indent: number, depth: number): Yaml {
-  return Arr.unfold(void 0, () => {
+  return Array.unfold(void 0, () => {
     if (reader.failed) return Option.none();
     const line = Option.filter(
       peek(reader),
@@ -435,7 +435,7 @@ function readSequence(reader: Reader, indent: number, depth: number): Yaml {
     );
     return Option.map(line, (entry) => {
       const rest = entry.text.slice(1).trimStart();
-      if (Str.isEmpty(rest)) return [nestedValue(reader, indent, depth, false), void 0] as const;
+      if (String.isEmpty(rest)) return [nestedValue(reader, indent, depth, false), void 0] as const;
       if (isEntry(rest) || Option.isSome(keyLine(rest))) {
         // A compact entry (`- key: value`, `- - x`): the rest of the line is
         // the first line of a node indented to where its text starts.
@@ -458,7 +458,10 @@ function firstDocument(source: string): string {
   const lines = source.replace(/^﻿/, "").split(/\r\n?|\n/);
   const start = Option.getOrElse(
     Option.map(
-      Arr.findFirstIndex(lines, (line) => /^---\s*$/.test(line) || Str.isNonEmpty(line.trim())),
+      Array.findFirstIndex(
+        lines,
+        (line) => /^---\s*$/.test(line) || String.isNonEmpty(line.trim()),
+      ),
       (index) => {
         const line = lines[index];
         return line !== undefined && /^---\s*$/.test(line) ? index + 1 : index;
@@ -468,7 +471,7 @@ function firstDocument(source: string): string {
   );
   const rest = lines.slice(start);
   const end = Option.getOrElse(
-    Arr.findFirstIndex(rest, (line) => /^(?:---|\.\.\.)\s*$/.test(line)),
+    Array.findFirstIndex(rest, (line) => /^(?:---|\.\.\.)\s*$/.test(line)),
     () => rest.length,
   );
   return rest.slice(0, end).join("\n");
@@ -485,7 +488,7 @@ export function readYaml(source: string): Option.Option<Yaml> {
   const reader: Reader = { lines: toLines(firstDocument(source)), pos: 0, failed: false };
   if (
     reader.lines.some(
-      (line) => line.raw.slice(line.indent).startsWith("	") && Str.isNonEmpty(line.text),
+      (line) => line.raw.slice(line.indent).startsWith("	") && String.isNonEmpty(line.text),
     )
   ) {
     return Option.none();
@@ -505,7 +508,7 @@ const mustEscape = (code: number): boolean =>
 
 /** A string as a YAML double-quoted scalar (control characters and line separators escaped). */
 function quote(value: string): string {
-  const escaped = Arr.map(Arr.fromIterable(value), (char) => {
+  const escaped = Array.map(Array.fromIterable(value), (char) => {
     const code = char.charCodeAt(0);
     if (char === "\\") return "\\\\";
     if (char === '"') return '\\"';
@@ -519,16 +522,16 @@ function quote(value: string): string {
 const yamlKey = (key: string): string => (/^[A-Za-z_][A-Za-z0-9_-]*$/.test(key) ? key : quote(key));
 
 /** True for a JSON array. */
-const isList = (value: Yaml): value is Schema.JsonArray => Arr.isArray(value);
+const isList = (value: Yaml): value is Schema.JsonArray => Array.isArray(value);
 
 /** True for a JSON object. */
-const isObject = (value: Yaml): value is Schema.JsonObject => P.isObject(value);
+const isObject = (value: Yaml): value is Schema.JsonObject => Predicate.isObject(value);
 
 /** A scalar as YAML. */
 function yamlScalar(value: Yaml): string {
-  if (P.isString(value)) return quote(value);
-  if (P.isNumber(value)) return Number.isFinite(value) ? value.toString() : "null";
-  if (P.isBoolean(value)) return value ? "true" : "false";
+  if (Predicate.isString(value)) return quote(value);
+  if (Predicate.isNumber(value)) return Number.isFinite(value) ? value.toString() : "null";
+  if (Predicate.isBoolean(value)) return value ? "true" : "false";
   return "null";
 }
 
@@ -542,12 +545,12 @@ const flow = (value: Yaml): string =>
 
 /** A mapping's entries as YAML lines at `indent`. */
 function mappingLines(value: Schema.JsonObject, indent: string): string[] {
-  return R.toEntries(value).flatMap(([key, entry]) => {
+  return Record.toEntries(value).flatMap(([key, entry]) => {
     if (isFlow(entry)) return [`${indent}${yamlKey(key)}: ${flow(entry)}`];
     if (isList(entry))
-      return Arr.prepend(sequenceLines(entry, indent), `${indent}${yamlKey(key)}:`);
-    if (!isObject(entry) || R.isEmptyRecord(entry)) return [`${indent}${yamlKey(key)}: {}`];
-    return Arr.prepend(mappingLines(entry, `${indent}  `), `${indent}${yamlKey(key)}:`);
+      return Array.prepend(sequenceLines(entry, indent), `${indent}${yamlKey(key)}:`);
+    if (!isObject(entry) || Record.isEmptyRecord(entry)) return [`${indent}${yamlKey(key)}: {}`];
+    return Array.prepend(mappingLines(entry, `${indent}  `), `${indent}${yamlKey(key)}:`);
   });
 }
 
@@ -557,7 +560,7 @@ function sequenceLines(value: Schema.JsonArray, indent: string): string[] {
     if (isFlow(entry)) return [`${indent}- ${flow(entry)}`];
     if (isList(entry)) return [`${indent}-`, ...sequenceLines(entry, `${indent}  `)];
     const lines = isObject(entry) ? mappingLines(entry, `${indent}  `) : [];
-    return Arr.match(lines, {
+    return Array.match(lines, {
       onEmpty: () => [`${indent}- {}`],
       onNonEmpty: ([first, ...rest]) => [`${indent}- ${first.trimStart()}`, ...rest],
     });

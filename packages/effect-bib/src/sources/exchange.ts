@@ -8,7 +8,7 @@
  * @since 0.5.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -139,7 +139,7 @@ interface RateWindow {
 const waitFor =
   (starts: readonly number[], now: number) =>
   ({ requests, millis }: RateWindow): number =>
-    Option.match(Arr.get(starts, starts.length - requests), {
+    Option.match(Array.get(starts, starts.length - requests), {
       onNone: () => 0,
       // At most one window, even if the clock has been set back.
       onSome: (start) => Math.min(Math.max(start + millis - now, 0), millis),
@@ -179,18 +179,19 @@ const makeRate = Effect.fnUntraced(function* (rate: LookupRate) {
     millis: Duration.toMillis(Duration.fromInputUnsafe(rate.interval)),
   };
   const turnstile = yield* Semaphore.make(1);
-  const windows = yield* Ref.make<Arr.NonEmptyReadonlyArray<RateWindow>>([configured]);
+  const windows = yield* Ref.make<Array.NonEmptyReadonlyArray<RateWindow>>([configured]);
   // The latest starts, oldest first, no more than the windows look back at.
   const starts = yield* Ref.make<readonly number[]>([]);
+
   const takeTurn = turnstile.withPermit(
     Effect.gen(function* () {
       const limits = yield* Ref.get(windows);
       const recent = yield* Ref.get(starts);
       const now = yield* Clock.currentTimeMillis;
-      yield* Effect.sleep(Math.max(...Arr.map(limits, waitFor(recent, now))));
+      yield* Effect.sleep(Math.max(...Array.map(limits, waitFor(recent, now))));
       const started = yield* Clock.currentTimeMillis;
-      const kept = Math.max(...Arr.map(limits, ({ requests }) => requests));
-      yield* Ref.set(starts, Arr.takeRight(Arr.append(recent, started), kept));
+      const kept = Math.max(...Array.map(limits, ({ requests }) => requests));
+      yield* Ref.set(starts, Array.takeRight(Array.append(recent, started), kept));
     }),
   );
   const observe = (headers: Headers.Headers) =>
@@ -220,6 +221,7 @@ const makeLanes = Effect.fnUntraced(function* (limit: PublishedLimit) {
   const listRate = yield* Effect.transposeOption(
     Option.map(Option.fromUndefinedOr(limit.listRate), makeRate),
   );
+
   const laneOf = (own: typeof rate): Lane => ({
     pace: (self) => {
       const started = Option.isSome(own) ? Effect.andThen(own.value.takeTurn, self) : self;
@@ -257,6 +259,7 @@ export const exchangePolicyOf = Effect.fnUntraced(function* (options: {
       { concurrency: 1 },
     ),
   );
+
   const policy: ExchangePolicy = { lanes, retry: options.retry };
   return policy;
 });
@@ -304,10 +307,10 @@ const requestedWait = (error: LookupError): Option.Option<Duration.Duration> =>
 const isTransient = (error: LookupError): boolean =>
   Match.value(error).pipe(
     Match.when({ _tag: "LookupFailed", reason: { _tag: "Status" } }, ({ reason }) =>
-      Arr.contains(TRANSIENT_STATUSES, reason.status),
+      Array.contains(TRANSIENT_STATUSES, reason.status),
     ),
     Match.when({ _tag: "LookupFailed" }, ({ reason }) =>
-      Arr.contains(TRANSIENT_REASONS, reason._tag),
+      Array.contains(TRANSIENT_REASONS, reason._tag),
     ),
     Match.orElse(() => false),
   );

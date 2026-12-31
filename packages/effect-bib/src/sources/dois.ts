@@ -7,7 +7,7 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Match from "effect/Match";
@@ -42,23 +42,23 @@ const fitsFilter = (doi: Doi): boolean => !/[,|]/.test(doi);
 const splitByLength = (dois: readonly Doi[]): ReadonlyArray<readonly Doi[]> => {
   if (dois.length < 2 || encodeURIComponent(dois.join(",doi:")).length <= MAX_BATCH_LENGTH)
     return [dois];
-  const [left, right] = Arr.splitAt(dois, Math.ceil(dois.length / 2));
+  const [left, right] = Array.splitAt(dois, Math.ceil(dois.length / 2));
   return [...splitByLength(left), ...splitByLength(right)];
 };
 
 /** The requests to make for some DOIs, each a group to ask for together. */
 const groupsOf = (dois: readonly Doi[]): ReadonlyArray<readonly Doi[]> => [
-  ...Arr.map(
-    Arr.filter(dois, (doi) => !fitsFilter(doi)),
+  ...Array.map(
+    Array.filter(dois, (doi) => !fitsFilter(doi)),
     (doi) => [doi],
   ),
-  ...Arr.flatMap(Arr.chunksOf(Arr.filter(dois, fitsFilter), MAX_BATCH), splitByLength),
+  ...Array.flatMap(Array.chunksOf(Array.filter(dois, fitsFilter), MAX_BATCH), splitByLength),
 ];
 
 /** Records by the DOI each carries; the first wins, as the service ranks them. */
 const byOwnDoi = (records: readonly BiblioRecord[]): Found<Doi> =>
   HashMap.fromIterable(
-    Arr.flatMap(Arr.reverse(records), (record) =>
+    Array.flatMap(Array.reverse(records), (record) =>
       record.identifiers.doi === undefined ? [] : [[record.identifiers.doi, record] as const],
     ),
   );
@@ -86,10 +86,11 @@ export const openAlexDoiResolver = (
       });
       const get = jsonGet(client, OPENALEX_BASE, "openalex");
       const response = yield* get(`/works?${params.toString()}`, OpenAlexSearchResponse, "list");
+
       const items = Option.isSome(response) ? (response.value.results ?? []) : [];
       return byOwnDoi(
-        Arr.getSomes(
-          Arr.map(items, (item) =>
+        Array.getSomes(
+          Array.map(items, (item) =>
             Option.flatMap(decodeOpenAlexWork(item), normaliseOpenAlexRecord),
           ),
         ),
@@ -121,7 +122,7 @@ const recordOfOwnDoi = (response: CrossrefResponse): Option.Option<BiblioRecord>
 /** Whether a failure is about the list request itself, so that asking for each DOI may still work. */
 const isListFault = ({ reason }: LookupFailed): boolean =>
   Match.value(reason).pipe(
-    Match.tag("Status", ({ status }) => Arr.contains([400, 413, 414], status)),
+    Match.tag("Status", ({ status }) => Array.contains([400, 413, 414], status)),
     Match.tag("UnexpectedBody", "TooLarge", () => true),
     Match.orElse(() => false),
   );
@@ -140,16 +141,17 @@ export const crossrefDoiResolver = (client: HttpClient.HttpClient): RecordResolv
     many: Effect.fn("lookupCrossrefByDois")(
       function* (dois: readonly Doi[]) {
         const params = new URLSearchParams({
-          filter: Arr.map(dois, (doi) => `doi:${doi}`).join(","),
+          filter: Array.map(dois, (doi) => `doi:${doi}`).join(","),
           rows: String(MAX_BATCH),
           select: CROSSREF_FIELDS,
         });
         const get = jsonGet(client, CROSSREF_BASE, "crossref");
         const response = yield* get(`/works?${params.toString()}`, CrossrefList, "list");
+
         const items = Option.isSome(response) ? (response.value.message?.items ?? []) : [];
         return byOwnDoi(
-          Arr.getSomes(
-            Arr.map(items, (message) =>
+          Array.getSomes(
+            Array.map(items, (message) =>
               Option.flatMap(decodeCrossrefResponse({ message }), recordOfOwnDoi),
             ),
           ),

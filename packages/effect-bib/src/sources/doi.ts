@@ -129,6 +129,7 @@ export const lookupDoiCsl: (
       `${DOI_BASE}/${path}`,
       Option.fromUndefinedOr(options.resolveAddresses),
     );
+
     return Option.map(item, (body) => ({
       ...fromCslJson(body),
       provenance: {

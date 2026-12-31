@@ -11,13 +11,13 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import {
   type BiblioRecord,
   type CslDate,
@@ -71,7 +71,7 @@ const fieldsOf = (record: BiblioRecord): Option.Option<Readonly<Record<string, S
  */
 const textVariable = (record: BiblioRecord, name: string): Option.Option<string> =>
   Option.flatMap(fieldsOf(record), (fields) =>
-    Option.filter(Schema.decodeUnknownOption(Schema.String)(fields[name]), Str.isNonEmpty),
+    Option.filter(Schema.decodeUnknownOption(Schema.String)(fields[name]), String.isNonEmpty),
   );
 
 /** A name variable of the record, decoded total, when present. */
@@ -91,9 +91,9 @@ const variablePresent = (record: BiblioRecord, name: string): boolean => {
   const raw = Option.flatMap(fieldsOf(record), (fields) => Option.fromNullishOr(fields[name]));
   if (Option.isNone(raw)) return false;
   const asString = Schema.decodeUnknownOption(Schema.String)(raw.value);
-  if (Option.isSome(asString)) return Str.isNonEmpty(asString.value);
+  if (Option.isSome(asString)) return String.isNonEmpty(asString.value);
   const asArray = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown))(raw.value);
-  if (Option.isSome(asArray)) return Arr.isReadonlyArrayNonEmpty(asArray.value);
+  if (Option.isSome(asArray)) return Array.isReadonlyArrayNonEmpty(asArray.value);
   return true;
 };
 
@@ -141,33 +141,33 @@ const leadCaseText = (
  */
 const applyTextCase = (rich: RichText, textCase: CslTextCase): RichText => {
   if (textCase === "upper" || textCase === "lower") {
-    const f =
+    const transform =
       textCase === "upper"
         ? (value: string) => value.toUpperCase()
         : (value: string) => value.toLowerCase();
-    return Arr.map(rich, (node) => {
-      if (P.isTagged(node, "Text")) return { _tag: "Text", text: f(node.text) };
-      if (P.isTagged(node, "NoCase")) return node;
+    return Array.map(rich, (node) => {
+      if (Predicate.isTagged(node, "Text")) return { _tag: "Text", text: transform(node.text) };
+      if (Predicate.isTagged(node, "NoCase")) return node;
       return { ...node, children: applyTextCase(node.children, textCase) };
     });
   }
   if (textCase === "capitalize-all") {
-    return Arr.map(rich, (node) => {
-      if (P.isTagged(node, "Text")) return { _tag: "Text", text: titleCaseText(node.text) };
-      if (P.isTagged(node, "NoCase")) return node;
+    return Array.map(rich, (node) => {
+      if (Predicate.isTagged(node, "Text")) return { _tag: "Text", text: titleCaseText(node.text) };
+      if (Predicate.isTagged(node, "NoCase")) return node;
       return { ...node, children: applyTextCase(node.children, textCase) };
     });
   }
   const lowerRest = textCase === "sentence";
   const state = { seen: false };
   const walk = (nodes: RichText): RichText =>
-    Arr.map(nodes, (node) => {
-      if (P.isTagged(node, "Text")) {
+    Array.map(nodes, (node) => {
+      if (Predicate.isTagged(node, "Text")) {
         const [next, seen] = leadCaseText(node.text, state.seen, lowerRest);
         state.seen = seen;
         return { _tag: "Text" as const, text: next };
       }
-      if (P.isTagged(node, "NoCase")) {
+      if (Predicate.isTagged(node, "NoCase")) {
         state.seen = true;
         return node;
       }
@@ -182,8 +182,8 @@ const applyTextCase = (rich: RichText, textCase: CslTextCase): RichText => {
  * @since 0.8.0
  */
 const stripPeriodsRich = (rich: RichText): RichText =>
-  Arr.map(rich, (node) =>
-    P.isTagged(node, "Text")
+  Array.map(rich, (node) =>
+    Predicate.isTagged(node, "Text")
       ? { _tag: "Text", text: node.text.replace(/\./g, "") }
       : { ...node, children: stripPeriodsRich(node.children) },
   );
@@ -193,14 +193,14 @@ const TRAILING_PUNCTUATION = /([.,;:!?]+)(\s*)$/;
 
 /** Splits rich text into its body and its trailing punctuation run. */
 const splitTrailingPunctuation = (rich: RichText): readonly [RichText, string] => {
-  const last = Arr.last(rich);
+  const last = Array.last(rich);
   if (Option.isNone(last)) return [rich, ""];
-  if (P.isTagged(last.value, "Text")) {
+  if (Predicate.isTagged(last.value, "Text")) {
     const match = TRAILING_PUNCTUATION.exec(last.value.text);
     if (match === null) return [rich, ""];
     const punctuation = match[1] ?? "";
     const rest = last.value.text.slice(0, match.index) + (match[2] ?? "");
-    const body: RichText = Str.isNonEmpty(rest)
+    const body: RichText = String.isNonEmpty(rest)
       ? [...rich.slice(0, -1), { _tag: "Text", text: rest }]
       : rich.slice(0, -1);
     return [body, punctuation];
@@ -222,7 +222,8 @@ const wrapQuotes = (rich: RichText, locale: CslLocaleType): RichText => {
 // ── Affixes, delimiters, groups ───────────────────────────────────────────
 
 /** The affix attributes of a render node (a `choose` has none). */
-const affixesOf = (node: CslRenderNode): CslAffixes => (P.isTagged(node, "Choose") ? {} : node);
+const affixesOf = (node: CslRenderNode): CslAffixes =>
+  Predicate.isTagged(node, "Choose") ? {} : node;
 
 /** The delimiter a node asks its enclosing group to use before it. */
 const delimiterOf = (node: CslRenderNode): Option.Option<string> =>
@@ -244,15 +245,15 @@ const joinDelimited = (
   delimiter: Option.Option<string>,
   ctx: CslEvalContext,
 ): Option.Option<RichText> => {
-  const parts = Arr.getSomes(
-    Arr.map(children, (child) =>
+  const parts = Array.getSomes(
+    Array.map(children, (child) =>
       Option.map(renderNodeOpt(child, ctx), (rich) => ({ rich, delimiter: delimiterOf(child) })),
     ),
   );
-  const present = Arr.filter(parts, (part) => !isBlank(part.rich));
-  const first = Arr.head(present);
+  const present = Array.filter(parts, (part) => !isBlank(part.rich));
+  const first = Array.head(present);
   if (Option.isNone(first)) return Option.none();
-  const joined = Arr.reduce(present.slice(1), first.value.rich, (acc, part) =>
+  const joined = Array.reduce(present.slice(1), first.value.rich, (acc, part) =>
     concat(
       acc,
       text(Option.getOrElse(part.delimiter, () => Option.getOrElse(delimiter, () => ""))),
@@ -290,11 +291,11 @@ const renderTextSource = (node: CslTextNode, ctx: CslEvalContext): Option.Option
 
 /** A number variable formatted per the node's `form` (ordinals via the locale). */
 const formatNumber = (value: string, form: string, locale: CslLocaleType): string => {
-  const n = Number.parseInt(value, 10);
+  const int = Number.parseInt(value, 10);
   if (form === "ordinal" || form === "short-ordinal") {
-    if (Number.isSafeInteger(n) && n >= 1 && n <= 10) {
-      const suffix = CslLocale.term(locale, `ordinal-${String(n).padStart(2, "0")}`);
-      if (Option.isSome(suffix)) return `${n}${suffix.value}`;
+    if (Number.isSafeInteger(int) && int >= 1 && int <= 10) {
+      const suffix = CslLocale.term(locale, `ordinal-${globalThis.String(int).padStart(2, "0")}`);
+      if (Option.isSome(suffix)) return `${int}${suffix.value}`;
     }
     return Option.match(CslLocale.term(locale, "ordinal"), {
       onNone: () => value,
@@ -302,8 +303,11 @@ const formatNumber = (value: string, form: string, locale: CslLocaleType): strin
     });
   }
   if (form === "long-ordinal") {
-    if (Number.isSafeInteger(n) && n >= 1 && n <= 10) {
-      const word = CslLocale.term(locale, `long-ordinal-${String(n).padStart(2, "0")}`);
+    if (Number.isSafeInteger(int) && int >= 1 && int <= 10) {
+      const word = CslLocale.term(
+        locale,
+        `long-ordinal-${globalThis.String(int).padStart(2, "0")}`,
+      );
       if (Option.isSome(word)) return word.value;
     }
     return value;
@@ -324,8 +328,8 @@ const datePartText = (
   locale: CslLocaleType,
 ): Option.Option<string> => {
   if (name === "year") {
-    const year = Arr.head(values);
-    return Option.map(year, (value) => String(value));
+    const year = Array.head(values);
+    return Option.map(year, (value) => globalThis.String(value));
   }
   if (name === "month") {
     const month = values[1];
@@ -333,22 +337,30 @@ const datePartText = (
     const formValue = Option.getOrElse(form, () => "long");
     if (formValue === "long") {
       return Option.orElse(
-        CslLocale.term(locale, `month-${String(month).padStart(2, "0")}`, { form: "long" }),
-        () => Option.some(String(month)),
+        CslLocale.term(locale, `month-${globalThis.String(month).padStart(2, "0")}`, {
+          form: "long",
+        }),
+        () => Option.some(globalThis.String(month)),
       );
     }
     if (formValue === "short") {
       return Option.orElse(
-        CslLocale.term(locale, `month-${String(month).padStart(2, "0")}`, { form: "short" }),
-        () => Option.some(String(month)),
+        CslLocale.term(locale, `month-${globalThis.String(month).padStart(2, "0")}`, {
+          form: "short",
+        }),
+        () => Option.some(globalThis.String(month)),
       );
     }
-    return Option.some(String(month).padStart(2, "0"));
+    return Option.some(globalThis.String(month).padStart(2, "0"));
   }
   const day = values[2];
   if (day === undefined) return Option.none();
   const formValue = Option.getOrElse(form, () => "");
-  return Option.some(formValue.startsWith("numeric") ? String(day).padStart(2, "0") : String(day));
+  return Option.some(
+    formValue.startsWith("numeric")
+      ? globalThis.String(day).padStart(2, "0")
+      : globalThis.String(day),
+  );
 };
 
 const renderDate = (node: CslDateNode, ctx: CslEvalContext): Option.Option<RichText> => {
@@ -358,11 +370,11 @@ const renderDate = (node: CslDateNode, ctx: CslEvalContext): Option.Option<RichT
   const form = node.form ?? "long";
   if (form === "text") return Option.map(Option.fromNullishOr(value.literal), text);
   const dateParts = value["date-parts"] ?? [];
-  const first = Option.getOrElse(Arr.head(dateParts), () => [] as const);
-  if (Arr.isReadonlyArrayEmpty(dateParts))
+  const first = Option.getOrElse(Array.head(dateParts), () => [] as const);
+  if (Array.isReadonlyArrayEmpty(dateParts))
     return Option.map(Option.fromNullishOr(value.literal), text);
   const parts: ReadonlyArray<{ name: "year" | "month" | "day"; form?: string }> =
-    node.dateParts !== undefined && Arr.isReadonlyArrayNonEmpty(node.dateParts)
+    node.dateParts !== undefined && Array.isReadonlyArrayNonEmpty(node.dateParts)
       ? node.dateParts
       : form === "numeric"
         ? [
@@ -374,8 +386,8 @@ const renderDate = (node: CslDateNode, ctx: CslEvalContext): Option.Option<RichT
           ? [{ name: "month", form: "short" }, { name: "day" }, { name: "year" }]
           : [{ name: "month", form: "long" }, { name: "day" }, { name: "year" }];
   const numeric = form === "numeric";
-  const rendered = Arr.getSomes(
-    Arr.map(parts, (part) =>
+  const rendered = Array.getSomes(
+    Array.map(parts, (part) =>
       Option.map(
         datePartText(part.name, Option.fromNullishOr(part.form), first, ctx.locale),
         (partText) => ({
@@ -385,12 +397,12 @@ const renderDate = (node: CslDateNode, ctx: CslEvalContext): Option.Option<RichT
       ),
     ),
   );
-  if (Arr.isReadonlyArrayEmpty(rendered)) return Option.none();
+  if (Array.isReadonlyArrayEmpty(rendered)) return Option.none();
   const circa =
     value.circa !== undefined && value.circa !== false && value.circa !== "false"
       ? Option.map(CslLocale.term(ctx.locale, "circa", { form: "short" }), (term) => `${term} `)
       : Option.none();
-  const body = Arr.reduce(
+  const body = Array.reduce(
     rendered,
     Option.getOrElse(circa, () => ""),
     (acc, part, index) => {
@@ -422,7 +434,7 @@ const joinNameParts = (
   familyFirst: boolean,
   separator: string,
 ): string => {
-  if (Str.isNonEmpty(given)) {
+  if (String.isNonEmpty(given)) {
     return familyFirst ? `${family}${separator}${given}` : `${given} ${family}`;
   }
   return family;
@@ -485,7 +497,7 @@ const formatNames = (
   locale: CslLocaleType,
 ): RichText => {
   const options = node.name;
-  if ((options.form ?? "long") === "count") return text(String(names.length));
+  if ((options.form ?? "long") === "count") return text(globalThis.String(names.length));
   const delimiter = options.delimiter ?? ", ";
   if (options.etAlMin !== undefined && names.length >= options.etAlMin) {
     return elidedNames(
@@ -498,7 +510,7 @@ const formatNames = (
   }
   const rendered = names.map((name, index) => formatOneName(name, options, index === 0));
   const head = rendered.slice(0, -1);
-  if (Arr.isReadonlyArrayEmpty(head)) return text(rendered[0] ?? "");
+  if (Array.isReadonlyArrayEmpty(head)) return text(rendered[0] ?? "");
   return text(
     `${head.join(delimiter)}${lastJoinerOf(options, delimiter, locale)}${rendered[rendered.length - 1] ?? ""}`,
   );
@@ -506,7 +518,7 @@ const formatNames = (
 
 const renderNames = (node: CslNamesNode, ctx: CslEvalContext): Option.Option<RichText> => {
   const names = Option.flatMap(namesVariable(ctx.record, node.variable), (value) =>
-    Arr.isReadonlyArrayNonEmpty(value) ? Option.some(value) : Option.none(),
+    Array.isReadonlyArrayNonEmpty(value) ? Option.some(value) : Option.none(),
   );
   if (Option.isNone(names)) {
     return node.substitute !== undefined
@@ -544,15 +556,15 @@ const conditionMatches = (condition: CslCondition, record: BiblioRecord): boolea
   const tests: boolean[] = [];
   if (condition.types !== undefined) tests.push(condition.types.includes(record.type));
   if (condition.variables !== undefined) {
-    tests.push(Arr.some(condition.variables, (variable) => variablePresent(record, variable)));
+    tests.push(Array.some(condition.variables, (variable) => variablePresent(record, variable)));
   }
   if (condition.isNumeric !== undefined) {
-    tests.push(Arr.every(condition.isNumeric, (variable) => isNumericVariable(record, variable)));
+    tests.push(Array.every(condition.isNumeric, (variable) => isNumericVariable(record, variable)));
   }
-  if (Arr.isReadonlyArrayEmpty(tests)) return false;
-  if (condition.match === "any") return Arr.some(tests, (test) => test);
-  if (condition.match === "none") return !Arr.some(tests, (test) => test);
-  return Arr.every(tests, (test) => test);
+  if (Array.isReadonlyArrayEmpty(tests)) return false;
+  if (condition.match === "any") return Array.some(tests, (test) => test);
+  if (condition.match === "none") return !Array.some(tests, (test) => test);
+  return Array.every(tests, (test) => test);
 };
 
 const contentOf = (node: CslRenderNode, ctx: CslEvalContext): Option.Option<RichText> =>
@@ -566,7 +578,7 @@ const contentOf = (node: CslRenderNode, ctx: CslEvalContext): Option.Option<Rich
       joinDelimited(groupNode.children, Option.fromNullishOr(groupNode.delimiter), ctx),
     ),
     Match.when({ _tag: "Choose" }, (chooseNode) => {
-      const found = Arr.findFirst(chooseNode.branches, (candidate) =>
+      const found = Array.findFirst(chooseNode.branches, (candidate) =>
         conditionMatches(candidate.condition, ctx.record),
       );
       const nodes = Option.getOrElse(
@@ -585,8 +597,8 @@ const contentOf = (node: CslRenderNode, ctx: CslEvalContext): Option.Option<Rich
  * @since 0.8.0
  */
 const renderNodes = (nodes: readonly CslRenderNode[], ctx: CslEvalContext): RichText =>
-  Arr.flatten(
-    Arr.map(nodes, (node) => Option.getOrElse(renderNodeOpt(node, ctx), () => [] as const)),
+  Array.flatten(
+    Array.map(nodes, (node) => Option.getOrElse(renderNodeOpt(node, ctx), () => [] as const)),
   );
 
 /**
@@ -617,8 +629,8 @@ export const sortVariableText = (record: BiblioRecord, variable: string): string
   const names = Option.flatMap(raw, (value) =>
     Schema.decodeUnknownOption(Schema.Array(CslNameSchema))(value),
   );
-  if (Option.isSome(names) && Arr.isReadonlyArrayNonEmpty(names.value)) {
-    return Arr.map(names.value, sortFamily).join(" ").toLowerCase();
+  if (Option.isSome(names) && Array.isReadonlyArrayNonEmpty(names.value)) {
+    return Array.map(names.value, sortFamily).join(" ").toLowerCase();
   }
   const date = Option.flatMap(raw, (value) => Schema.decodeUnknownOption(CslDateSchema)(value));
   if (Option.isSome(date)) {

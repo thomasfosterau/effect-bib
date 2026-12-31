@@ -24,10 +24,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { type BiblioRecord, cslNameDisplay } from "./Record.ts";
 import { stripCslMarkup } from "./render/markup.ts";
 
@@ -65,9 +65,9 @@ export function normaliseForMatch(value: string): string {
  * @since 0.1.0
  */
 export function titleTokens(title: string): HashSet.HashSet<string> {
-  const tokens = Arr.filter(
-    Str.split(normaliseForMatch(title), " "),
-    (token) => Str.isNonEmpty(token) && !HashSet.has(TITLE_STOPWORDS, token),
+  const tokens = Array.filter(
+    String.split(normaliseForMatch(title), " "),
+    (token) => String.isNonEmpty(token) && !HashSet.has(TITLE_STOPWORDS, token),
   );
   return HashSet.fromIterable(tokens);
 }
@@ -88,14 +88,14 @@ export function authorSurname(name: string): string {
   // otherwise the family name is the last token of "Given Surname".
   const commaIndex = name.indexOf(",");
   const familySource = commaIndex >= 0 ? name.slice(0, commaIndex) : name;
-  const parts = Arr.filter(Str.split(normaliseForMatch(familySource), " "), Str.isNonEmpty);
-  const family = Arr.last(parts);
+  const parts = Array.filter(String.split(normaliseForMatch(familySource), " "), String.isNonEmpty);
+  const family = Array.last(parts);
   return Option.isNone(family) ? "" : family.value;
 }
 
 /** Size of the intersection of two token sets, `|A ∩ B|`. */
-function intersectionSize(a: HashSet.HashSet<string>, b: HashSet.HashSet<string>): number {
-  return Arr.reduce(a, 0, (count, token) => (HashSet.has(b, token) ? count + 1 : count));
+function intersectionSize(left: HashSet.HashSet<string>, right: HashSet.HashSet<string>): number {
+  return Array.reduce(left, 0, (count, token) => (HashSet.has(right, token) ? count + 1 : count));
 }
 
 /**
@@ -103,10 +103,10 @@ function intersectionSize(a: HashSet.HashSet<string>, b: HashSet.HashSet<string>
  * either side yields `0`: absence of tokens is treated as no evidence of a
  * match, never as a (vacuous) perfect one.
  */
-function jaccard(a: HashSet.HashSet<string>, b: HashSet.HashSet<string>): number {
-  if (HashSet.isEmpty(a) || HashSet.isEmpty(b)) return 0;
-  const intersection = intersectionSize(a, b);
-  return intersection / (HashSet.size(a) + HashSet.size(b) - intersection);
+function jaccard(left: HashSet.HashSet<string>, right: HashSet.HashSet<string>): number {
+  if (HashSet.isEmpty(left) || HashSet.isEmpty(right)) return 0;
+  const intersection = intersectionSize(left, right);
+  return intersection / (HashSet.size(left) + HashSet.size(right) - intersection);
 }
 
 /**
@@ -130,7 +130,7 @@ export interface MatchInput {
  * @since 0.1.0
  */
 export function recordMatchInput(record: BiblioRecord): MatchInput {
-  const authors = Arr.getSomes(Arr.map(record.author ?? [], cslNameDisplay));
+  const authors = Array.getSomes(Array.map(record.author ?? [], cslNameDisplay));
   return { title: stripCslMarkup(record.title ?? ""), authors };
 }
 
@@ -212,10 +212,10 @@ export function scoreMatch(incoming: MatchInput, candidate: MatchInput): MatchSc
   const sharedTitleTokens = intersectionSize(incomingTitleTokens, candidateTitleTokens);
 
   const incomingSurnames = HashSet.fromIterable(
-    Arr.filter(Arr.map(incoming.authors, authorSurname), Str.isNonEmpty),
+    Array.filter(Array.map(incoming.authors, authorSurname), String.isNonEmpty),
   );
   const candidateSurnames = HashSet.fromIterable(
-    Arr.filter(Arr.map(candidate.authors, authorSurname), Str.isNonEmpty),
+    Array.filter(Array.map(candidate.authors, authorSurname), String.isNonEmpty),
   );
   const author =
     HashSet.isEmpty(incomingSurnames) || HashSet.isEmpty(candidateSurnames)
@@ -288,7 +288,7 @@ export function bestConfidentMatch<T extends MatchInput>(
   candidates: readonly T[],
 ): Option.Option<T> {
   type Best = Option.Option<{ readonly candidate: T; readonly confidence: number }>;
-  const best = Arr.reduce<T, Best>(candidates, Option.none(), (acc, candidate) => {
+  const best = Array.reduce<T, Best>(candidates, Option.none(), (acc, candidate) => {
     const score = scoreMatch(incoming, candidate);
     if (!isConfidentMatch(score)) return acc;
     const confidence = matchConfidence(score);

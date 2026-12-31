@@ -5,7 +5,7 @@
 
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -43,7 +43,7 @@ const openAlex = (pages: Readonly<Record<string, Schema.Json>>) => {
 const page = (titles: readonly string[], next?: string) => ({
   // OpenAlex sends `null` after the last page.
   meta: { next_cursor: next ?? null },
-  results: Arr.map(titles, (title) => ({ title, type: "article" })),
+  results: Array.map(titles, (title) => ({ title, type: "article" })),
 });
 
 /** Runs `use` over the titles a search streams. */
@@ -72,11 +72,11 @@ describe("byTitleStream", () => {
       });
       expect(yield* run(layer, Stream.runCollect)).toEqual(["one", "two", "three"]);
       expect(cursors).toEqual(["*", "a+/=", "b"]);
-      expect(Arr.map(requests, ({ url }) => url.searchParams.get("search"))).toEqual(
-        Arr.replicate("a work", 3),
+      expect(Array.map(requests, ({ url }) => url.searchParams.get("search"))).toEqual(
+        Array.replicate("a work", 3),
       );
-      expect(Arr.map(requests, ({ key }) => key)).toEqual(
-        Arr.replicate(Option.some("Bearer key"), 3),
+      expect(Array.map(requests, ({ key }) => key)).toEqual(
+        Array.replicate(Option.some("Bearer key"), 3),
       );
     }),
   );

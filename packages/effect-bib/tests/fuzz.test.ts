@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { describe, expect } from "vite-plus/test";
 import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib/Embedded";
@@ -10,7 +10,7 @@ import { parseCff } from "../src/yaml/cff.ts";
 import { parseHayagriva, toHayagriva } from "../src/yaml/hayagriva.ts";
 import { failingSeeds } from "./fuzz.ts";
 
-type Samples = Arr.NonEmptyReadonlyArray<string>;
+type Samples = Array.NonEmptyReadonlyArray<string>;
 
 const FILES: ReadonlyArray<readonly [ImportFormat, Samples]> = [
   [
@@ -63,7 +63,7 @@ const PAGES: Samples = [
 /** Reads every entry and renders each record it gave. */
 const readAndRender = (format: ImportFormat) => (text: string) =>
   Effect.sync(() => {
-    Arr.forEach(parseBibliographicFile(text, format, { mode: "lenient" }), (entry) => {
+    Array.forEach(parseBibliographicFile(text, format, { mode: "lenient" }), (entry) => {
       if (entry.outcome === "parsed") renderReference(entry.record, { style: apaStyle });
     });
     return true;
@@ -88,7 +88,7 @@ describe("mutated files", () => {
     Effect.gen(function* () {
       expect(
         yield* failingSeeds(CFF, (text: string) =>
-          Effect.sync(() => Array.isArray(parseCff(text))),
+          Effect.sync(() => globalThis.Array.isArray(parseCff(text))),
         ),
       ).toEqual([]);
     }),

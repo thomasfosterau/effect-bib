@@ -8,9 +8,9 @@
 
 // The experimental Yaml module is this entry point's reason to exist; CI pins a tested effect minor.
 // @effect-diagnostics experimentalApiUsage:off
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import {
   capped,
@@ -74,9 +74,9 @@ export function parseHayagriva(content: string, options: ParseOptions = {}): Par
   return withinInputCap(content, settings(options), (input, config) => {
     const root = Option.flatMap(parseYamlDocument(input), decodeRoot);
     if (Option.isNone(root)) return [skipped("malformed")];
-    const [entries, truncated] = capped(R.toEntries(root.value), config);
+    const [entries, truncated] = capped(Record.toEntries(root.value), config);
     return endOutcomes(
-      Arr.map(entries, ([key, value]) => entryOutcome(key, { value }, config)),
+      Array.map(entries, ([key, value]) => entryOutcome(key, { value }, config)),
       truncated,
     );
   });
@@ -131,8 +131,8 @@ export function parseHayagriva(content: string, options: ParseOptions = {}): Par
  */
 export function toHayagriva(records: readonly BiblioRecord[]): string {
   // One mapping per entry: a single object would move keys that look like integers to the front.
-  return Arr.map(
-    Arr.zip(citationKeys(records), records),
+  return Array.map(
+    Array.zip(citationKeys(records), records),
     ([key, record]) => `${writeYamlMapping({ [key]: entryJson(record) }).join("\n")}\n`,
   ).join("");
 }

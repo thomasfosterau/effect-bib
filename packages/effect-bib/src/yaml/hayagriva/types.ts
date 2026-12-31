@@ -7,7 +7,7 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
@@ -90,7 +90,7 @@ const READINGS = {
 export type EntryType = keyof typeof READINGS;
 
 const ENTRY_TYPES = HashMap.fromIterable<string, EntryType>(
-  Arr.map(Struct.keys(READINGS), (type) => [type, type] as const),
+  Array.map(Struct.keys(READINGS), (type) => [type, type] as const),
 );
 
 /** The type of a parent that names none, by its child's type. */
@@ -154,7 +154,7 @@ export const defaultParent = (child: EntryType): EntryType =>
 export function cslType(type: EntryType, parents: readonly EntryType[]): CslItemType {
   const reading: Reading = READINGS[type];
   return Option.match(
-    Arr.findFirst(reading.within, ([parent]) => parents.some((one) => one === parent)),
+    Array.findFirst(reading.within, ([parent]) => parents.some((one) => one === parent)),
     { onNone: () => reading.alone, onSome: Tuple.get(1) },
   );
 }
@@ -272,7 +272,7 @@ export const ROLES: ReadonlyArray<readonly [string, RoleVariable & keyof BiblioR
 ];
 
 const ROLE_VARIABLES = HashMap.fromIterable(
-  Arr.map(ROLES, ([role, variable]) => [keyword(role), variable] as const),
+  Array.map(ROLES, ([role, variable]) => [keyword(role), variable] as const),
 );
 
 /**

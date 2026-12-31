@@ -3,7 +3,7 @@
  * a merely similar different work does not.
  */
 
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import { describe, expect, it } from "vite-plus/test";
 import {
@@ -37,7 +37,7 @@ describe("titleTokens", () => {
   it("is order- and repetition-insensitive (a set)", () => {
     // `HashSet` equality is structural, so this compares membership rather
     // than the (insertion-order-dependent) internal trie layout.
-    expect(Eq.equals(titleTokens("Lord of the Rings"), titleTokens("Rings of the Lord"))).toBe(
+    expect(Equal.equals(titleTokens("Lord of the Rings"), titleTokens("Rings of the Lord"))).toBe(
       true,
     );
   });
