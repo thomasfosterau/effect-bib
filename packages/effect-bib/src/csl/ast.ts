@@ -1,110 +1,66 @@
 /**
- * The typed AST of a CSL 1.0.2 style: `info`, `macro`, the `citation` and
- * `bibliography` sections with their layouts and sort keys, and the render
- * nodes a layout is built from (`text`, `names` with `name` / `et-al` /
- * `substitute`, `date` with `date-part`, `number`, `label`, `group`, and
- * `choose` / `if`). Built from an {@link XmlTree} by total functions — an
- * unknown element is skipped, a missing attribute takes its default — so
- * any `<style>` document parses to a thinner AST, never throws.
+ * The typed AST of a CSL 1.0.2 style: `info`, the style's options, its
+ * `macro`s and `locale` overrides, the `citation` and `bibliography`
+ * sections, and the render nodes a layout is built from. Built from an
+ * {@link XmlTree} by total functions: an unknown element is skipped, a missing
+ * attribute takes its default, so any `<style>` document parses to a thinner
+ * AST and never throws.
  *
  * @module effect-bib/csl/ast
  * @since 0.8.0
  */
 
+import { constant } from "effect/Function";
 import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
+import * as Schema from "effect/Schema";
 import * as String from "effect/String";
-import { attr, attrTrimmed, kid, kids, prop, textOf, type XmlTree } from "./xml.ts";
+import { type CslDatePart, type CslLocalePart, datePartsOf, localePartOf } from "./locale.ts";
+import {
+  affixesOf,
+  boolAttr,
+  type CslAffixes,
+  type CslFormatting,
+  CslTextCase,
+  enumAttr,
+  formattingOf,
+} from "./shared.ts";
+import { attr, attrTrimmed, kid, kids, prop, rawAttr, textOf, type XmlTree } from "./xml.ts";
 
 /**
- * A CSL `text-case` value.
+ * The attributes every inline render node takes: affixes, formatting, and a
+ * bibliography's `display` block.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
-export const CslTextCase = [
-  "capitalize-first",
-  "capitalize-all",
-  "sentence",
-  "upper",
-  "lower",
-] as const;
-
-/**
- * A CSL `text-case` value.
- *
- * @since 0.8.0
- */
-export type CslTextCase = (typeof CslTextCase)[number];
-
-/**
- * A CSL `cs:name` `form` value.
- *
- * @since 0.8.0
- */
-export type CslNameForm = "long" | "short" | "count";
-
-/**
- * A CSL `cs:number` `form` value.
- *
- * @since 0.8.0
- */
-export type CslNumberForm = "numeric" | "ordinal" | "long-ordinal" | "short-ordinal";
-
-/**
- * A CSL `cs:date` `form` value.
- *
- * @since 0.8.0
- */
-export type CslDateForm = "long" | "short" | "numeric" | "text";
-
-/**
- * A CSL `cs:label` `form` value.
- *
- * @since 0.8.0
- */
-export type CslLabelForm = "long" | "short";
-
-/**
- * A CSL `match` value on `if` / `else-if`.
- *
- * @since 0.8.0
- */
-export type CslMatch = "all" | "any" | "none";
-
-/**
- * A CSL sort direction.
- *
- * @since 0.8.0
- */
-export type CslSortDirection = "ascending" | "descending";
-
-/** Where a `cs:text` node's content comes from.  *
- * @since 0.8.0
- */
-export type CslTextSource =
-  | { readonly _tag: "Variable"; readonly variable: string }
-  | { readonly _tag: "Macro"; readonly name: string }
-  | { readonly _tag: "Value"; readonly value: string }
-  | { readonly _tag: "Term"; readonly term: string };
-
-/** The shared affix / delimiter attributes of the inline render nodes.  *
- * @since 0.8.0
- */
-export interface CslAffixes {
-  readonly prefix?: string;
-  readonly suffix?: string;
-  readonly delimiter?: string;
+export interface CslInline extends CslAffixes, CslFormatting {
+  readonly display?: "block" | "left-margin" | "right-inline" | "indent";
 }
 
 /**
- * A `cs:text` node: a variable, a macro, a literal value, or a locale term,
- * with optional case transform, period stripping, quotation and affixes.
+ * Where a `cs:text` node's content comes from.
  *
  * @since 0.8.0
  */
-export interface CslTextNode extends CslAffixes {
+export type CslTextSource =
+  | { readonly _tag: "Variable"; readonly variable: string; readonly form?: string }
+  | { readonly _tag: "Macro"; readonly name: string }
+  | { readonly _tag: "Value"; readonly value: string }
+  | {
+      readonly _tag: "Term";
+      readonly term: string;
+      readonly form?: string;
+      readonly plural?: boolean;
+    };
+
+/**
+ * A `cs:text` node: a variable, a macro, a literal value, or a locale term.
+ *
+ * @since 0.8.0
+ */
+export interface CslTextNode extends CslInline {
   readonly _tag: "Text";
   readonly source: CslTextSource;
   readonly textCase?: CslTextCase;
@@ -113,108 +69,169 @@ export interface CslTextNode extends CslAffixes {
 }
 
 /**
+ * How a `cs:number` writes its number.
+ *
+ * @since 0.8.0
+ */
+export type CslNumberForm = "numeric" | "ordinal" | "long-ordinal" | "roman";
+
+/**
  * A `cs:number` node.
  *
  * @since 0.8.0
  */
-export interface CslNumberNode extends CslAffixes {
+export interface CslNumberNode extends CslInline {
   readonly _tag: "Number";
   readonly variable: string;
   readonly form?: CslNumberForm;
+  readonly textCase?: CslTextCase;
 }
 
 /**
- * One `cs:date-part` of a `cs:date` node.
+ * A `cs:date` node: with a `form`, the locale's format of that form, which
+ * its own date parts adjust; without one, its date parts as they are.
  *
  * @since 0.8.0
  */
-export interface CslDatePartNode {
-  readonly name: "year" | "month" | "day";
-  readonly form?: string;
-  readonly range?: string;
-}
-
-/**
- * A `cs:date` node, with an optional `date-parts` override.
- *
- * @since 0.8.0
- */
-export interface CslDateNode extends CslAffixes {
+export interface CslDateNode extends CslInline {
   readonly _tag: "Date";
   readonly variable: string;
-  readonly form?: CslDateForm;
-  readonly dateParts?: readonly CslDatePartNode[];
+  readonly form?: "text" | "numeric";
+  /** Which parts a localised date shows; all of them by default. */
+  readonly show?: "year-month-day" | "year-month" | "year";
+  readonly dateParts: readonly CslDatePart[];
+  readonly delimiter?: string;
+  readonly textCase?: CslTextCase;
 }
 
 /**
- * A `cs:name` child of `cs:names`: the per-name formatting options.
+ * A `cs:name-part`: how the family or the given names are written.
+ *
+ * @since 0.9.0
+ */
+export interface CslNamePart extends CslAffixes, CslFormatting {
+  readonly textCase?: CslTextCase;
+}
+
+/**
+ * The options of a name list. They are inherited: a `cs:name` leaves out
+ * what the citation or bibliography, or the style, sets for all of its names.
  *
  * @since 0.8.0
  */
 export interface CslNameOptions {
-  /** `"text"` (the locale's "and"), `"symbol"` (`&`), or a literal joiner. */
-  readonly and?: string;
+  readonly and?: "text" | "symbol";
   readonly delimiter?: string;
-  readonly delimiterPrecedesLast?: "always" | "contextual" | "never";
+  readonly delimiterPrecedesLast?: CslPrecedes;
+  readonly delimiterPrecedesEtAl?: CslPrecedes;
   readonly etAlMin?: number;
-  readonly useFirst?: number;
-  readonly form?: CslNameForm;
+  readonly etAlUseFirst?: number;
+  readonly etAlSubsequentMin?: number;
+  readonly etAlSubsequentUseFirst?: number;
+  readonly etAlUseLast?: boolean;
+  readonly form?: "long" | "short" | "count";
+  readonly initialize?: boolean;
   readonly initializeWith?: string;
   readonly nameAsSortOrder?: "all" | "first";
   readonly sortSeparator?: string;
 }
 
 /**
- * A `cs:names` node: a name variable, with `name` options, an `et-al` term
- * override, and `substitute` nodes rendered when the variable is empty.
+ * When a delimiter comes before the last name or "et al.".
+ *
+ * @since 0.9.0
+ */
+export type CslPrecedes = "always" | "contextual" | "never" | "after-inverted-name";
+
+/**
+ * A `cs:names` node: one or more name variables, and what to render when all
+ * of them are empty.
  *
  * @since 0.8.0
  */
-export interface CslNamesNode extends CslAffixes {
+export interface CslNamesNode extends CslInline {
   readonly _tag: "Names";
-  readonly variable: string;
-  readonly name: CslNameOptions;
-  readonly etAlTerm?: string;
-  readonly substitute?: readonly CslRenderNode[];
+  readonly variables: readonly string[];
+  /** Between the lists of two variables. */
+  readonly delimiter?: string;
+  readonly name?: CslNameNode;
+  readonly etAl?: CslFormatting & { readonly term?: string };
+  readonly label?: CslLabelOptions;
+  /** Whether the label comes before the names. */
+  readonly labelFirst: boolean;
+  readonly substitute: readonly CslRenderNode[];
 }
 
 /**
- * A `cs:label` node.
+ * A `cs:name`: its options, and how it and its parts are formatted.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
-export interface CslLabelNode extends CslAffixes {
-  readonly _tag: "Label";
-  readonly variable: string;
-  readonly form?: CslLabelForm;
+export interface CslNameNode extends CslAffixes, CslFormatting {
+  readonly options: CslNameOptions;
+  readonly family?: CslNamePart;
+  readonly given?: CslNamePart;
+}
+
+/**
+ * What a label looks like, whichever variable it is for.
+ *
+ * @since 0.9.0
+ */
+export interface CslLabelOptions extends CslInline {
+  readonly form?: string;
   readonly plural?: "always" | "contextual" | "never";
   readonly textCase?: CslTextCase;
   readonly stripPeriods?: boolean;
 }
 
 /**
- * A `cs:group` node: its children joined by the delimiter (a child's own
- * `delimiter` overrides it), suppressed whole — affixes included — when
- * every child renders empty.
+ * A `cs:label` node: the term for a variable, if the record has the variable.
  *
  * @since 0.8.0
  */
-export interface CslGroupNode extends CslAffixes {
+export interface CslLabelNode extends CslLabelOptions {
+  readonly _tag: "Label";
+  readonly variable: string;
+}
+
+/**
+ * A `cs:group` node: its children joined by the delimiter. Nothing at all,
+ * affixes included, when it reads variables and every one is empty.
+ *
+ * @since 0.8.0
+ */
+export interface CslGroupNode extends CslInline {
   readonly _tag: "Group";
+  readonly delimiter?: string;
   readonly children: readonly CslRenderNode[];
 }
 
 /**
- * One `cs:if` / `cs:else-if` test: the item `type`s, variables and numeric
- * variables it checks, combined per `match` (`all` by default).
+ * One test of a `cs:if`: each value of each of its attributes is one.
+ *
+ * @since 0.9.0
+ */
+export interface CslTest {
+  readonly kind:
+    | "type"
+    | "variable"
+    | "is-numeric"
+    | "is-uncertain-date"
+    | "locator"
+    | "position"
+    | "disambiguate";
+  readonly value: string;
+}
+
+/**
+ * The tests of a `cs:if` or `cs:else-if`, and how many of them must hold.
  *
  * @since 0.8.0
  */
 export interface CslCondition {
-  readonly types?: readonly string[];
-  readonly variables?: readonly string[];
-  readonly isNumeric?: readonly string[];
-  readonly match: CslMatch;
+  readonly tests: readonly CslTest[];
+  readonly match: "all" | "any" | "none";
 }
 
 /**
@@ -228,7 +245,7 @@ export interface CslChooseNode {
     readonly condition: CslCondition;
     readonly nodes: readonly CslRenderNode[];
   }>;
-  readonly elseNodes?: readonly CslRenderNode[];
+  readonly elseNodes: readonly CslRenderNode[];
 }
 
 /**
@@ -246,22 +263,12 @@ export type CslRenderNode =
   | CslChooseNode;
 
 /**
- * A `cs:macro`.
+ * A `cs:layout`. A citation's `delimiter` goes between its cites.
  *
  * @since 0.8.0
  */
-export interface CslMacro {
-  readonly name: string;
-  readonly nodes: readonly CslRenderNode[];
-}
-
-/**
- * A `cs:layout`: the render nodes of a citation or bibliography, joined by
- * the delimiter, with affixes.
- *
- * @since 0.8.0
- */
-export interface CslLayout extends CslAffixes {
+export interface CslLayout extends CslAffixes, CslFormatting {
+  readonly delimiter?: string;
   readonly nodes: readonly CslRenderNode[];
 }
 
@@ -273,23 +280,79 @@ export interface CslLayout extends CslAffixes {
 export interface CslSortKey {
   readonly variable?: string;
   readonly macro?: string;
-  readonly direction: CslSortDirection;
+  readonly direction: "ascending" | "descending";
+  /** Name-list limits in place of the names' own, for this key. */
+  readonly names: Pick<CslNameOptions, "etAlMin" | "etAlUseFirst" | "etAlUseLast">;
 }
 
 /**
- * A `cs:citation` or `cs:bibliography` section: its optional `cs:sort` and
- * its `cs:layout`.
+ * What a `cs:citation` and a `cs:bibliography` share.
  *
  * @since 0.8.0
  */
 export interface CslSection {
-  readonly sort?: readonly CslSortKey[];
-  readonly layout?: CslLayout;
+  readonly sort: readonly CslSortKey[];
+  readonly layout: CslLayout;
+  readonly names: CslNameOptions;
+  readonly namesDelimiter?: string;
 }
 
 /**
- * The `<info>` of a style: its id, title and category, plus the
- * `independent-parent` link of a dependent style.
+ * How far given names are added to tell cites apart.
+ *
+ * @since 0.9.0
+ */
+export const CslGivenNameRule = Schema.Literals([
+  "all-names",
+  "all-names-with-initials",
+  "primary-name",
+  "primary-name-with-initials",
+  "by-cite",
+]);
+
+/**
+ * How far given names are added to tell cites apart.
+ *
+ * @since 0.9.0
+ */
+export type CslGivenNameRule = typeof CslGivenNameRule.Type;
+
+/**
+ * A `cs:citation`: how cites are told apart, grouped and collapsed.
+ *
+ * @since 0.9.0
+ */
+export interface CslCitation extends CslSection {
+  readonly addNames: boolean;
+  readonly addGivenName: boolean;
+  readonly givenNameRule: CslGivenNameRule;
+  readonly addYearSuffix: boolean;
+  readonly collapse?: "citation-number" | "year" | "year-suffix" | "year-suffix-ranged";
+  readonly citeGroupDelimiter?: string;
+  readonly yearSuffixDelimiter?: string;
+  readonly afterCollapseDelimiter?: string;
+  readonly nearNoteDistance: number;
+}
+
+/**
+ * A `cs:bibliography`.
+ *
+ * @since 0.9.0
+ */
+export interface CslBibliography extends CslSection {
+  readonly secondFieldAlign?: "flush" | "margin";
+  readonly subsequentAuthorSubstitute?: string;
+  readonly subsequentAuthorSubstituteRule:
+    | "complete-all"
+    | "complete-each"
+    | "partial-each"
+    | "partial-first";
+}
+
+/**
+ * The `<info>` of a style: its id, title and citation format, plus the
+ * `independent-parent` link of a dependent style, whose formatting is all in
+ * that parent.
  *
  * @since 0.8.0
  */
@@ -303,355 +366,381 @@ export interface CslInfo {
 }
 
 /**
+ * How a style formats page ranges.
+ *
+ * @since 0.9.0
+ */
+export const CslPageRangeFormat = Schema.Literals([
+  "chicago",
+  "chicago-15",
+  "chicago-16",
+  "expanded",
+  "minimal",
+  "minimal-two",
+]);
+
+/**
+ * How a style formats page ranges.
+ *
+ * @since 0.9.0
+ */
+export type CslPageRangeFormat = typeof CslPageRangeFormat.Type;
+
+/**
  * The parsed AST of a CSL 1.0.2 `<style>` document.
  *
  * @since 0.8.0
  */
 export interface CslStyleAst {
   readonly info: CslInfo;
-  readonly macros: HashMap.HashMap<string, CslMacro>;
-  readonly citation: CslSection;
-  readonly bibliography: CslSection;
+  readonly class: "in-text" | "note";
+  readonly defaultLocale?: string;
+  readonly pageRangeFormat?: CslPageRangeFormat;
+  /** Whether a hyphen between given names stays in their initials. */
+  readonly initializeWithHyphen: boolean;
+  readonly demoteNonDroppingParticle: "never" | "sort-only" | "display-and-sort";
+  readonly names: CslNameOptions;
+  readonly namesDelimiter?: string;
+  readonly macros: HashMap.HashMap<string, readonly CslRenderNode[]>;
+  /** The style's own terms and dates, in place of the locale's. */
+  readonly locales: readonly CslLocalePart[];
+  readonly citation: CslCitation;
+  /** None for a style that has no bibliography, as some note styles don't. */
+  readonly bibliography: Option.Option<CslBibliography>;
 }
 
 // ── Attribute readers ─────────────────────────────────────────────────
 
-/** A whitespace- or comma-separated attribute as a list. */
-const attrList = (tree: XmlTree, name: string): Option.Option<readonly string[]> =>
-  Option.map(attrTrimmed(tree, name), (value) =>
-    Array.filter(value.split(/[\s,]+/), String.isNonEmpty),
-  );
-
-/** An integer attribute. */
-const intAttr = (tree: XmlTree, name: string): Option.Option<number> =>
-  Option.flatMap(attrTrimmed(tree, name), (value) => {
-    const parsed = Number.parseInt(value, 10);
-    return Number.isSafeInteger(parsed) ? Option.some(parsed) : Option.none();
+const attrList = (tree: XmlTree, name: string): readonly string[] =>
+  Option.match(attrTrimmed(tree, name), {
+    onNone: constant([]),
+    onSome: (value) => Array.filter(value.split(/\s+/), String.isNonEmpty),
   });
 
-/** A boolean attribute (`"true"`). */
-const boolAttr = (tree: XmlTree, name: string): Option.Option<boolean> =>
-  Option.map(attrTrimmed(tree, name), (value) => value === "true");
-
-/** An attribute narrowed to one of `values`, else `None`. */
-const enumAttr = <A extends string>(
-  tree: XmlTree,
-  name: string,
-  values: readonly A[],
-): Option.Option<A> =>
-  Option.flatMap(attrTrimmed(tree, name), (value) =>
-    Array.findFirst(values, (candidate) => candidate === value),
+const intAttr = (tree: XmlTree, name: string): Option.Option<number> =>
+  Option.filter(
+    Option.map(attrTrimmed(tree, name), (value) => Number.parseInt(value, 10)),
+    Number.isSafeInteger,
   );
 
-/** The affix / delimiter attributes shared by the inline render nodes. */
-const affixesOf = (tree: XmlTree): CslAffixes => {
-  const prefix = attr(tree, "prefix");
-  const suffix = attr(tree, "suffix");
-  const delimiter = attr(tree, "delimiter");
-  return {
-    ...prop("prefix", prefix),
-    ...prop("suffix", suffix),
-    ...prop("delimiter", delimiter),
-  };
-};
+const inlineOf = (tree: XmlTree): CslInline => ({
+  ...affixesOf(tree),
+  ...formattingOf(tree),
+  ...prop("display", enumAttr(tree, "display", ["block", "left-margin", "right-inline", "indent"])),
+});
+
+const textCaseOf = (tree: XmlTree) =>
+  prop("textCase", enumAttr(tree, "text-case", CslTextCase.literals));
+
+const PRECEDES = ["always", "contextual", "never", "after-inverted-name"] as const;
+
+/** Name options, which a `cs:name` spells without the `name-` its ancestors need. */
+const nameOptionsOf = (tree: XmlTree, inherited: boolean): CslNameOptions => ({
+  ...prop("and", enumAttr(tree, "and", ["text", "symbol"])),
+  ...prop("delimiter", rawAttr(tree, inherited ? "name-delimiter" : "delimiter")),
+  ...prop("delimiterPrecedesLast", enumAttr(tree, "delimiter-precedes-last", PRECEDES)),
+  ...prop("delimiterPrecedesEtAl", enumAttr(tree, "delimiter-precedes-et-al", PRECEDES)),
+  ...prop("etAlMin", intAttr(tree, "et-al-min")),
+  ...prop("etAlUseFirst", intAttr(tree, "et-al-use-first")),
+  ...prop("etAlSubsequentMin", intAttr(tree, "et-al-subsequent-min")),
+  ...prop("etAlSubsequentUseFirst", intAttr(tree, "et-al-subsequent-use-first")),
+  ...prop("etAlUseLast", boolAttr(tree, "et-al-use-last")),
+  ...prop("form", enumAttr(tree, inherited ? "name-form" : "form", ["long", "short", "count"])),
+  ...prop("initialize", boolAttr(tree, "initialize")),
+  ...prop("initializeWith", rawAttr(tree, "initialize-with")),
+  ...prop("nameAsSortOrder", enumAttr(tree, "name-as-sort-order", ["all", "first"])),
+  ...prop("sortSeparator", rawAttr(tree, "sort-separator")),
+});
 
 // ── Render-node builders ────────────────────────────────────────────────
 
 const textSourceOf = (tree: XmlTree): Option.Option<CslTextSource> =>
   Option.firstSomeOf([
-    Option.map(attr(tree, "variable"), (variable): CslTextSource => ({
+    Option.map(attrTrimmed(tree, "variable"), (variable): CslTextSource => ({
       _tag: "Variable",
       variable,
+      ...prop("form", attrTrimmed(tree, "form")),
     })),
     Option.map(attr(tree, "macro"), (name): CslTextSource => ({ _tag: "Macro", name })),
-    Option.map(attr(tree, "term"), (term): CslTextSource => ({ _tag: "Term", term })),
-    Option.map(attr(tree, "value"), (value): CslTextSource => ({ _tag: "Value", value })),
+    Option.map(attr(tree, "term"), (term): CslTextSource => ({
+      _tag: "Term",
+      term,
+      ...prop("form", attrTrimmed(tree, "form")),
+      ...prop("plural", boolAttr(tree, "plural")),
+    })),
+    Option.map(rawAttr(tree, "value"), (value): CslTextSource => ({ _tag: "Value", value })),
   ]);
 
-const textNodeOf = (tree: XmlTree): Option.Option<CslTextNode> =>
-  Option.map(textSourceOf(tree), (source): CslTextNode => {
-    const textCase = enumAttr(tree, "text-case", CslTextCase);
-    const stripPeriods = boolAttr(tree, "strip-periods");
-    const quotes = boolAttr(tree, "quotes");
-    return {
-      _tag: "Text",
-      source,
-      ...affixesOf(tree),
-      ...prop("textCase", textCase),
-      ...prop("stripPeriods", stripPeriods),
-      ...prop("quotes", quotes),
-    };
-  });
+const textNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> =>
+  Option.map(textSourceOf(tree), (source): CslTextNode => ({
+    _tag: "Text",
+    source,
+    ...inlineOf(tree),
+    ...textCaseOf(tree),
+    ...prop("stripPeriods", boolAttr(tree, "strip-periods")),
+    ...prop("quotes", boolAttr(tree, "quotes")),
+  }));
 
-const numberNodeOf = (tree: XmlTree): Option.Option<CslNumberNode> =>
-  Option.map(attr(tree, "variable"), (variable): CslNumberNode => {
-    const form = enumAttr(tree, "form", [
-      "numeric",
-      "ordinal",
-      "long-ordinal",
-      "short-ordinal",
-    ] as const);
-    return {
-      _tag: "Number",
-      variable,
-      ...affixesOf(tree),
-      ...prop("form", form),
-    };
-  });
+const numberNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> =>
+  Option.map(attrTrimmed(tree, "variable"), (variable): CslNumberNode => ({
+    _tag: "Number",
+    variable,
+    ...inlineOf(tree),
+    ...textCaseOf(tree),
+    ...prop("form", enumAttr(tree, "form", ["numeric", "ordinal", "long-ordinal", "roman"])),
+  }));
 
-const datePartNodeOf = (tree: XmlTree): Option.Option<CslDatePartNode> => {
-  const name = enumAttr(tree, "name", ["year", "month", "day"] as const);
-  if (Option.isNone(name)) return Option.none();
-  const form = attr(tree, "form");
-  const range = attr(tree, "range");
-  return Option.some({
-    name: name.value,
-    ...prop("form", form),
-    ...prop("range", range),
-  });
-};
+const dateNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> =>
+  Option.map(attrTrimmed(tree, "variable"), (variable): CslDateNode => ({
+    _tag: "Date",
+    variable,
+    ...inlineOf(tree),
+    ...textCaseOf(tree),
+    ...prop("delimiter", rawAttr(tree, "delimiter")),
+    ...prop("form", enumAttr(tree, "form", ["text", "numeric"])),
+    ...prop("show", enumAttr(tree, "date-parts", ["year-month-day", "year-month", "year"])),
+    dateParts: datePartsOf(tree),
+  }));
 
-const dateNodeOf = (tree: XmlTree): Option.Option<CslDateNode> =>
-  Option.map(attr(tree, "variable"), (variable): CslDateNode => {
-    const form = enumAttr(tree, "form", ["long", "short", "numeric", "text"] as const);
-    const dateParts = Array.getSomes(Array.map(kids(tree, "date-part"), datePartNodeOf));
-    return {
-      _tag: "Date",
-      variable,
-      ...affixesOf(tree),
-      ...prop("form", form),
-      ...prop<"dateParts", readonly CslDatePartNode[]>(
-        "dateParts",
-        Array.isReadonlyArrayNonEmpty(dateParts) ? Option.some(dateParts) : Option.none(),
-      ),
-    };
-  });
+const labelOptionsOf = (tree: XmlTree): CslLabelOptions => ({
+  ...inlineOf(tree),
+  ...textCaseOf(tree),
+  ...prop("form", attrTrimmed(tree, "form")),
+  ...prop("plural", enumAttr(tree, "plural", ["always", "contextual", "never"])),
+  ...prop("stripPeriods", boolAttr(tree, "strip-periods")),
+});
 
-const nameOptionsOf = (tree: XmlTree): CslNameOptions => {
-  const and = attr(tree, "and");
-  const delimiter = attr(tree, "delimiter");
-  const delimiterPrecedesLast = enumAttr(tree, "delimiter-precedes-last", [
-    "always",
-    "contextual",
-    "never",
-  ] as const);
-  const etAlMin = intAttr(tree, "et-al-min");
-  const useFirst = intAttr(tree, "use-first");
-  const form = enumAttr(tree, "form", ["long", "short", "count"] as const);
-  const initializeWith = attr(tree, "initialize-with");
-  const nameAsSortOrder = enumAttr(tree, "name-as-sort-order", ["all", "first"] as const);
-  const sortSeparator = attr(tree, "sort-separator");
-  return {
-    ...prop("and", and),
-    ...prop("delimiter", delimiter),
-    ...prop("delimiterPrecedesLast", delimiterPrecedesLast),
-    ...prop("etAlMin", etAlMin),
-    ...prop("useFirst", useFirst),
-    ...prop("form", form),
-    ...prop("initializeWith", initializeWith),
-    ...prop("nameAsSortOrder", nameAsSortOrder),
-    ...prop("sortSeparator", sortSeparator),
-  };
-};
+const labelNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> =>
+  Option.map(attrTrimmed(tree, "variable"), (variable): CslLabelNode => ({
+    _tag: "Label",
+    variable,
+    ...labelOptionsOf(tree),
+  }));
 
-const namesNodeOf = (tree: XmlTree): Option.Option<CslNamesNode> =>
-  Option.map(attr(tree, "variable"), (variable): CslNamesNode => {
-    const name = Option.getOrElse(Option.map(kid(tree, "name"), nameOptionsOf), () => ({}));
-    const etAlTerm = Option.flatMap(kid(tree, "et-al"), (etAl) => attr(etAl, "term"));
-    const substitute = renderNodesOf(
-      Array.flatMap(kids(tree, "substitute"), (sub) => sub.children),
-    );
-    return {
-      _tag: "Names",
-      variable,
-      name,
-      ...affixesOf(tree),
-      ...prop("etAlTerm", etAlTerm),
-      ...prop<"substitute", readonly CslRenderNode[]>(
-        "substitute",
-        Array.isReadonlyArrayNonEmpty(substitute) ? Option.some(substitute) : Option.none(),
-      ),
-    };
-  });
-
-const labelNodeOf = (tree: XmlTree): Option.Option<CslLabelNode> =>
-  Option.map(attr(tree, "variable"), (variable): CslLabelNode => {
-    const form = enumAttr(tree, "form", ["long", "short"] as const);
-    const plural = enumAttr(tree, "plural", ["always", "contextual", "never"] as const);
-    const textCase = enumAttr(tree, "text-case", CslTextCase);
-    const stripPeriods = boolAttr(tree, "strip-periods");
-    return {
-      _tag: "Label",
-      variable,
-      ...affixesOf(tree),
-      ...prop("form", form),
-      ...prop("plural", plural),
-      ...prop("textCase", textCase),
-      ...prop("stripPeriods", stripPeriods),
-    };
-  });
-
-const conditionOf = (tree: XmlTree): CslCondition => {
-  const types = attrList(tree, "type");
-  const variables = attrList(tree, "variable");
-  const isNumeric = attrList(tree, "is-numeric");
-  const match = enumAttr(tree, "match", ["all", "any", "none"] as const);
-  return {
-    ...prop("types", types),
-    ...prop("variables", variables),
-    ...prop("isNumeric", isNumeric),
-    match: Option.getOrElse(match, () => "all" as const),
-  };
-};
-
-const chooseNodeOf = (tree: XmlTree): CslChooseNode => {
-  const branches = Array.getSomes(
-    Array.map(tree.children, (child) => {
-      if (Predicate.isString(child) || (child.name !== "if" && child.name !== "else-if")) {
-        return Option.none();
-      }
-      return Option.some({
-        condition: conditionOf(child),
-        nodes: renderNodesOf(child.children),
-      });
-    }),
-  );
-  const elseNodes = renderNodesOf(
-    Array.flatMap(kids(tree, "else"), (elseElement) => elseElement.children),
-  );
-  return {
-    _tag: "Choose",
-    branches,
-    ...prop<"elseNodes", readonly CslRenderNode[]>(
-      "elseNodes",
-      Array.isReadonlyArrayNonEmpty(elseNodes) ? Option.some(elseNodes) : Option.none(),
+const namePartOf = (tree: XmlTree, name: string): Option.Option<CslNamePart> =>
+  Option.map(
+    Array.findFirst(kids(tree, "name-part"), (part) =>
+      Option.contains(attrTrimmed(part, "name"), name),
     ),
-  };
+    (part) => ({ ...affixesOf(part), ...formattingOf(part), ...textCaseOf(part) }),
+  );
+
+const nameNodeOf = (tree: XmlTree): CslNameNode => ({
+  ...affixesOf(tree),
+  ...formattingOf(tree),
+  options: nameOptionsOf(tree, false),
+  ...prop("family", namePartOf(tree, "family")),
+  ...prop("given", namePartOf(tree, "given")),
+});
+
+const childIndex = (tree: XmlTree, name: string): number =>
+  tree.children.findIndex((child) => !Predicate.isString(child) && child.name === name);
+
+const namesNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> => {
+  const labelAt = childIndex(tree, "label");
+  const nameAt = childIndex(tree, "name");
+  return Option.some<CslNamesNode>({
+    _tag: "Names",
+    variables: attrList(tree, "variable"),
+    ...inlineOf(tree),
+    ...prop("delimiter", rawAttr(tree, "delimiter")),
+    ...prop("name", Option.map(kid(tree, "name"), nameNodeOf)),
+    ...prop(
+      "etAl",
+      Option.map(kid(tree, "et-al"), (etAl) => ({
+        ...formattingOf(etAl),
+        ...prop("term", attr(etAl, "term")),
+      })),
+    ),
+    ...prop("label", Option.map(kid(tree, "label"), labelOptionsOf)),
+    labelFirst: labelAt >= 0 && nameAt >= 0 && labelAt < nameAt,
+    substitute: Array.flatMap(kids(tree, "substitute"), (sub) => renderNodesOf(sub.children)),
+  });
 };
+
+const TESTS = [
+  "type",
+  "variable",
+  "is-numeric",
+  "is-uncertain-date",
+  "locator",
+  "position",
+  "disambiguate",
+] as const;
+
+const conditionOf = (tree: XmlTree): CslCondition => ({
+  tests: Array.flatMap(TESTS, (kind) =>
+    Array.map(attrList(tree, kind), (value): CslTest => ({ kind, value })),
+  ),
+  match: Option.getOrElse(enumAttr(tree, "match", ["all", "any", "none"]), () => "all" as const),
+});
+
+const chooseNodeOf = (tree: XmlTree): CslChooseNode => ({
+  _tag: "Choose",
+  branches: Array.map(
+    Array.filter(elementsOf(tree), ({ name }) => name === "if" || name === "else-if"),
+    (branch) => ({ condition: conditionOf(branch), nodes: renderNodesOf(branch.children) }),
+  ),
+  elseNodes: Array.flatMap(kids(tree, "else"), (branch) => renderNodesOf(branch.children)),
+});
 
 const groupNodeOf = (tree: XmlTree): CslGroupNode => ({
   _tag: "Group",
+  ...inlineOf(tree),
+  ...prop("delimiter", rawAttr(tree, "delimiter")),
   children: renderNodesOf(tree.children),
-  ...affixesOf(tree),
 });
 
-/** One child element of `children` as a render node, when it is one. */
-const renderNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> =>
-  Option.firstSomeOf([
-    tree.name === "text" ? textNodeOf(tree) : Option.none(),
-    tree.name === "number" ? numberNodeOf(tree) : Option.none(),
-    tree.name === "date" ? dateNodeOf(tree) : Option.none(),
-    tree.name === "names" ? namesNodeOf(tree) : Option.none(),
-    tree.name === "label" ? labelNodeOf(tree) : Option.none(),
-    tree.name === "group" ? Option.some(groupNodeOf(tree)) : Option.none(),
-    tree.name === "choose" ? Option.some(chooseNodeOf(tree)) : Option.none(),
-  ]);
+const elementsOf = (tree: XmlTree): readonly XmlTree[] =>
+  Array.filter(tree.children, (child): child is XmlTree => !Predicate.isString(child));
+
+const BUILDERS = HashMap.fromIterable<string, (tree: XmlTree) => Option.Option<CslRenderNode>>([
+  ["text", textNodeOf],
+  ["number", numberNodeOf],
+  ["date", dateNodeOf],
+  ["names", namesNodeOf],
+  ["label", labelNodeOf],
+  ["group", (tree) => Option.some(groupNodeOf(tree))],
+  ["choose", (tree) => Option.some(chooseNodeOf(tree))],
+]);
 
 /** The render nodes among `children`, in order; anything else is skipped. */
 const renderNodesOf = (children: ReadonlyArray<XmlTree | string>): readonly CslRenderNode[] =>
   Array.getSomes(
-    Array.map(
-      Array.filter(children, (child): child is XmlTree => !Predicate.isString(child)),
-      renderNodeOf,
+    Array.map(children, (child) =>
+      Predicate.isString(child)
+        ? Option.none()
+        : Option.flatMap(HashMap.get(BUILDERS, child.name), (build) => build(child)),
     ),
   );
 
 // ── Section builders ──────────────────────────────────────────────────────
 
-const sortKeyOf = (tree: XmlTree): Option.Option<CslSortKey> => {
-  const direction = enumAttr(tree, "sort", ["ascending", "descending"] as const);
-  const variable = attr(tree, "variable");
-  const macro = attr(tree, "macro");
-  if (Option.isNone(variable) && Option.isNone(macro)) return Option.none();
-  return Option.some({
-    ...prop("variable", variable),
-    ...prop("macro", macro),
-    direction: Option.getOrElse(direction, () => "ascending" as const),
-  });
-};
-
-const layoutOf = (tree: XmlTree): CslLayout => ({
-  nodes: renderNodesOf(tree.children),
-  ...affixesOf(tree),
+const sortKeyOf = (tree: XmlTree): CslSortKey => ({
+  ...prop("variable", attrTrimmed(tree, "variable")),
+  ...prop("macro", attr(tree, "macro")),
+  direction: Option.getOrElse(
+    enumAttr(tree, "sort", ["ascending", "descending"]),
+    () => "ascending" as const,
+  ),
+  names: {
+    ...prop("etAlMin", intAttr(tree, "names-min")),
+    ...prop("etAlUseFirst", intAttr(tree, "names-use-first")),
+    ...prop("etAlUseLast", boolAttr(tree, "names-use-last")),
+  },
 });
 
-const sectionOf = (tree: XmlTree): CslSection => {
-  const sort = Array.getSomes(
-    Array.map(
-      Array.flatMap(kids(tree, "sort"), (sortElement) => kids(sortElement, "key")),
-      sortKeyOf,
-    ),
-  );
-  const layout = Option.map(kid(tree, "layout"), layoutOf);
-  return {
-    ...prop<"sort", readonly CslSortKey[]>(
-      "sort",
-      Array.isReadonlyArrayNonEmpty(sort) ? Option.some(sort) : Option.none(),
-    ),
-    ...prop("layout", layout),
-  };
-};
+const sectionOf = (tree: XmlTree): CslSection => ({
+  sort: Array.map(
+    Array.flatMap(kids(tree, "sort"), (sort) => kids(sort, "key")),
+    sortKeyOf,
+  ),
+  layout: Option.match(kid(tree, "layout"), {
+    onNone: (): CslLayout => ({ nodes: [] }),
+    onSome: (layout) => ({
+      ...affixesOf(layout),
+      ...formattingOf(layout),
+      ...prop("delimiter", rawAttr(layout, "delimiter")),
+      nodes: renderNodesOf(layout.children),
+    }),
+  }),
+  names: nameOptionsOf(tree, true),
+  ...prop("namesDelimiter", rawAttr(tree, "names-delimiter")),
+});
+
+const isTrue = (tree: XmlTree, name: string): boolean =>
+  Option.contains(boolAttr(tree, name), true);
+
+const citationOf = (tree: XmlTree): CslCitation => ({
+  ...sectionOf(tree),
+  addNames: isTrue(tree, "disambiguate-add-names"),
+  addGivenName: isTrue(tree, "disambiguate-add-givenname"),
+  givenNameRule: Option.getOrElse(
+    enumAttr(tree, "givenname-disambiguation-rule", CslGivenNameRule.literals),
+    () => "by-cite" as const,
+  ),
+  addYearSuffix: isTrue(tree, "disambiguate-add-year-suffix"),
+  ...prop(
+    "collapse",
+    enumAttr(tree, "collapse", ["citation-number", "year", "year-suffix", "year-suffix-ranged"]),
+  ),
+  ...prop("citeGroupDelimiter", rawAttr(tree, "cite-group-delimiter")),
+  ...prop("yearSuffixDelimiter", rawAttr(tree, "year-suffix-delimiter")),
+  ...prop("afterCollapseDelimiter", rawAttr(tree, "after-collapse-delimiter")),
+  nearNoteDistance: Option.getOrElse(intAttr(tree, "near-note-distance"), () => 5),
+});
+
+const bibliographyOf = (tree: XmlTree): CslBibliography => ({
+  ...sectionOf(tree),
+  ...prop("secondFieldAlign", enumAttr(tree, "second-field-align", ["flush", "margin"])),
+  ...prop("subsequentAuthorSubstitute", rawAttr(tree, "subsequent-author-substitute")),
+  subsequentAuthorSubstituteRule: Option.getOrElse(
+    enumAttr(tree, "subsequent-author-substitute-rule", [
+      "complete-all",
+      "complete-each",
+      "partial-each",
+      "partial-first",
+    ]),
+    () => "complete-all" as const,
+  ),
+});
 
 const infoOf = (tree: XmlTree): CslInfo => {
-  const id = Option.getOrElse(attr(tree, "id"), () => "");
-  const title = Option.getOrElse(Option.flatMap(kid(tree, "title"), textOf), () => id);
-  const category = Option.getOrElse(
-    Option.flatMap(kid(tree, "category"), (categoryElement) =>
-      attr(categoryElement, "citation-format"),
-    ),
-    () => "author-date",
-  );
-  const updated = attr(tree, "updated");
-  const summary = Option.flatMap(kid(tree, "summary"), textOf);
-  const independentParent = Option.flatMap(
-    Array.findFirst(kids(tree, "link"), (link) =>
-      Option.contains(attr(link, "rel"), "independent-parent"),
-    ),
-    (link) => attr(link, "href"),
-  );
+  const childText = (name: string) => Option.flatMap(kid(tree, name), textOf);
+  const id = Option.getOrElse(childText("id"), constant(""));
   return {
     id,
-    title,
-    category,
-    ...prop("updated", updated),
-    ...prop("summary", summary),
-    ...prop("independentParent", independentParent),
+    title: Option.getOrElse(childText("title"), constant(id)),
+    category: Option.getOrElse(
+      Option.firstSomeOf(
+        Array.map(kids(tree, "category"), (category) => attrTrimmed(category, "citation-format")),
+      ),
+      constant(""),
+    ),
+    ...prop("updated", childText("updated")),
+    ...prop("summary", childText("summary")),
+    ...prop(
+      "independentParent",
+      Option.flatMap(
+        Array.findFirst(kids(tree, "link"), (link) =>
+          Option.contains(attrTrimmed(link, "rel"), "independent-parent"),
+        ),
+        (link) => attrTrimmed(link, "href"),
+      ),
+    ),
   };
 };
 
+/** An element with nothing in it, for a section a style leaves out. */
+const EMPTY: XmlTree = { name: "", attributes: {}, children: [] };
+
 /**
- * Parses a decoded `<style>` element tree into a {@link CslStyleAst}, or
- * `Option.none()` when the root is not a `<style>` element. Total: unknown
- * elements are skipped and missing attributes take their defaults.
+ * Parses a decoded `<style>` root element tree into a {@link CslStyleAst}.
+ * Total: unknown elements are skipped and missing attributes take their
+ * defaults.
  *
  * @since 0.8.0
  */
-export const styleAstOf = (root: XmlTree): Option.Option<CslStyleAst> =>
-  root.name !== "style" ? Option.none() : Option.some(styleFromRoot(root));
-
-/** Parses a decoded `<style>` root element tree into a {@link CslStyleAst} (total: the root is checked by the caller).  *
- * @since 0.8.0
- */
-export const styleFromRoot = (root: XmlTree): CslStyleAst => {
-  const info = Option.getOrElse(Option.map(kid(root, "info"), infoOf), () => ({
-    id: "",
-    title: "",
-    category: "author-date",
-  }));
-  const macros = HashMap.fromIterable(
+export const styleFromRoot = (root: XmlTree): CslStyleAst => ({
+  info: infoOf(Option.getOrElse(kid(root, "info"), () => EMPTY)),
+  class: Option.getOrElse(enumAttr(root, "class", ["in-text", "note"]), () => "in-text" as const),
+  ...prop("defaultLocale", attrTrimmed(root, "default-locale")),
+  ...prop("pageRangeFormat", enumAttr(root, "page-range-format", CslPageRangeFormat.literals)),
+  initializeWithHyphen: Option.getOrElse(boolAttr(root, "initialize-with-hyphen"), () => true),
+  demoteNonDroppingParticle: Option.getOrElse(
+    enumAttr(root, "demote-non-dropping-particle", ["never", "sort-only", "display-and-sort"]),
+    () => "display-and-sort" as const,
+  ),
+  names: nameOptionsOf(root, true),
+  ...prop("namesDelimiter", rawAttr(root, "names-delimiter")),
+  macros: HashMap.fromIterable(
     Array.getSomes(
-      Array.map(kids(root, "macro"), (macro): Option.Option<readonly [string, CslMacro]> =>
-        Option.map(
-          attr(macro, "name"),
-          (name) => [name, { name, nodes: renderNodesOf(macro.children) }] as const,
-        ),
+      Array.map(kids(root, "macro"), (macro) =>
+        Option.map(attr(macro, "name"), (name) => [name, renderNodesOf(macro.children)] as const),
       ),
     ),
-  );
-  return {
-    info,
-    macros,
-    citation: Option.getOrElse(Option.map(kid(root, "citation"), sectionOf), () => ({})),
-    bibliography: Option.getOrElse(Option.map(kid(root, "bibliography"), sectionOf), () => ({})),
-  };
-};
+  ),
+  locales: Array.map(kids(root, "locale"), localePartOf),
+  citation: citationOf(Option.getOrElse(kid(root, "citation"), () => EMPTY)),
+  bibliography: Option.map(kid(root, "bibliography"), bibliographyOf),
+});

@@ -25,7 +25,7 @@ import type { Inline, RichText, Styled } from "./rich.ts";
 import { toPlainText } from "./rich.ts";
 
 /** A tag CSL's markup admits: element name, optional `/`, attributes. */
-const TAG = /<(\/?)(i|b|sup|sub|span)((?:\s[^<>]*)?)>/g;
+const TAG = /<(\/?)(i|b|sup|sub|sc|span)((?:\s[^<>]*)?)>/g;
 
 /** The styled span each attribute-free open tag starts. */
 const PLAIN_TAGS = HashMap.fromIterable<string, Styled["_tag"]>([
@@ -33,6 +33,7 @@ const PLAIN_TAGS = HashMap.fromIterable<string, Styled["_tag"]>([
   ["b", "Bold"],
   ["sup", "Superscript"],
   ["sub", "Subscript"],
+  ["sc", "SmallCaps"],
 ]);
 
 /** The deepest nesting read; a deeper open tag is literal text. */

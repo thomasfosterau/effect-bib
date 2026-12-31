@@ -21,7 +21,8 @@ import { MAX_INPUT_LENGTH } from "../Parse.ts";
 
 /**
  * Why CSL XML text did not read: over the shared input cap, not well-formed
- * XML, or a well-formed document whose root is not the expected element. The
+ * XML, a well-formed document whose root is not the expected element, or a
+ * dependent style, which has no formatting of its own. The
  * one-based `line` / `column` are those of the XML decoder's fault, when it
  * has one; no input text is ever included.
  *
@@ -31,9 +32,11 @@ export class CslXmlError extends Schema.TaggedError<
   CslXmlError,
   { readonly brand: unique symbol }
 >()("CslXmlError", {
-  reason: Schema.Literals(["too-large", "not-well-formed", "wrong-root"]),
+  reason: Schema.Literals(["too-large", "not-well-formed", "wrong-root", "dependent-style"]),
   line: Schema.optional(Schema.Int),
   column: Schema.optional(Schema.Int),
+  /** The style that a `dependent-style` takes its formatting from, by its link. */
+  parent: Schema.optional(Schema.String),
 }) {}
 
 /**
@@ -139,6 +142,15 @@ export const kid = (tree: XmlTree, name: string): Option.Option<XmlTree> =>
   Array.head(kids(tree, name));
 
 /**
+ * An attribute's value as written, empty or not: `initialize-with=""` is not
+ * the same as leaving it out.
+ *
+ * @since 0.9.0
+ */
+export const rawAttr = (tree: XmlTree, name: string): Option.Option<string> =>
+  Option.fromNullishOr(tree.attributes[name]);
+
+/**
  * An attribute's value with whitespace runs collapsed to one space (XML
  * already folds newlines), when present and non-blank. Not trimmed: CSL's
  * `delimiter=" "`, `prefix="("` and friends carry meaningful edge spaces.
@@ -161,7 +173,7 @@ export const attrTrimmed = (tree: XmlTree, name: string): Option.Option<string> 
 /** All the character data under `tree`, whitespace collapsed.  *
  * @since 0.8.0
  */
-const rawText = (tree: XmlTree): string =>
+export const rawText = (tree: XmlTree): string =>
   Array.map(tree.children, (child) => (Predicate.isString(child) ? child : rawText(child))).join(
     "",
   );

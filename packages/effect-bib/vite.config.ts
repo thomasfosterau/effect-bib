@@ -1,7 +1,7 @@
 import { defineConfig } from "vite-plus";
 
 // Auto tracking minus node_modules churn (pnpm rewrites `.modules.yaml` on
-// every install) and the fetched oracle corpus (restored by `oracles:fetch`'s
+// every install) and the fetched oracle corpora (restored by `oracles:fetch`'s
 // own cache), with the lockfile back so an upgrade still invalidates.
 const cacheInputs = [
   { auto: true },
@@ -11,9 +11,14 @@ const cacheInputs = [
   { pattern: "pnpm-lock.yaml", base: "workspace" as const },
 ];
 
-// The test tasks read the vendored oracle corpus, so they name it explicitly
+// The test tasks read the fetched oracle corpora, so they name it explicitly
 // rather than relying on automatic tracking of the whole directory.
-const testCacheInputs = [...cacheInputs, ".oracles/pandoc/test/command/**"];
+const testCacheInputs = [
+  ...cacheInputs,
+  ".oracles/pandoc/test/command/**",
+  ".oracles/csl/test-suite/processor-tests/humans/**",
+  ".oracles/csl/locales/*.xml",
+];
 
 const workerCap = process.env.VITEST_MAX_WORKERS;
 const testConfig = {
@@ -51,14 +56,13 @@ export default defineConfig({
         command: 'PATH="$(cd ../../scripts/bin && pwd):$PATH" docgen',
         cache: { input: cacheInputs, output: ["docs/**"] },
       },
-      // Pandoc's BibLaTeX test cases (GPL, so never vendored) for
-      // tests/bibtex-oracle.test.ts. Network on a cold cache; the pinned
-      // commit SHA in the command is the cache key, so a warm cache makes no
-      // request to github.com. The test fails under CI without the corpus.
+      // Test cases that may not be vendored: Pandoc's BibLaTeX (GPL) and the
+      // CSL project's suite and locales. Network on a cold cache; the script
+      // pins the commits and is the cache key, so a warm cache makes no
+      // request to github.com. The tests fail under CI without the corpora.
       "oracles:fetch": {
-        command:
-          'sh -c \'rm -rf .oracles/pandoc && git clone -q --filter=blob:none --no-checkout https://github.com/jgm/pandoc.git .oracles/pandoc && cd .oracles/pandoc && git sparse-checkout set --no-cone "/test/command/biblatex-*.md" "/test/command/bibtex-*.md" && git checkout -q 66fcaff9258133aa5d2e918abb7b7d5e5c4a39fd\'',
-        cache: { input: [], output: [".oracles/**"] },
+        command: "sh scripts/fetch-oracles.sh",
+        cache: { input: ["scripts/fetch-oracles.sh"], output: [".oracles/**"] },
       },
       bench: {
         command: "vpx tests/hot-paths-benchmark.ts",

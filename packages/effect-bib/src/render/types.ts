@@ -176,6 +176,18 @@ export interface CitationStyle {
    * family, then year, then title). Ignored for `numeric` styles.
    */
   readonly sortKey: (record: BiblioRecord) => string;
+  /**
+   * Renders a whole document, in place of the engine: a CSL style has its own
+   * rules for order, positions, disambiguation and collapsing. With it,
+   * `renderCitations` and `renderBibliography` use nothing else of the style.
+   *
+   * @since 0.9.0
+   */
+  readonly process?: (
+    clusters: readonly CitationCluster[],
+    records: ReadonlyArray<readonly [string, BiblioRecord]>,
+    options: Pick<RenderCitationsOptions, "nocite">,
+  ) => RenderedCitations;
 }
 
 /**
@@ -223,4 +235,119 @@ export interface RenderedBibliography {
   readonly style: string;
   /** The rendered entries, in display order. */
   readonly entries: readonly RenderedEntry[];
+}
+
+// ── Citations ──────────────────────────────────────────────────────
+
+/**
+ * The runtime schema for {@link CiteMode}.
+ *
+ * @since 0.4.0
+ */
+export const CiteMode = Schema.Literals([
+  "normal",
+  "suppress-author",
+  "author-only",
+  "author-in-text",
+]);
+
+/**
+ * How a cite shows its source: `normal` (`(Ray, 2004)`), `suppress-author`
+ * (`(2004)`, when the text already names the author), `author-only` (`Ray`),
+ * or `author-in-text` (`Ray (2004)`, a narrative citation).
+ *
+ * @since 0.1.0
+ */
+export type CiteMode = typeof CiteMode.Type;
+
+/**
+ * One cite in a citation cluster: the id of the record it cites, and an
+ * optional locator, prefix, suffix and mode.
+ *
+ * @since 0.1.0
+ */
+export interface Cite {
+  /** The id the record is keyed by in the records passed to `renderCitations`. */
+  readonly id: string;
+  /** The pinpoint, e.g. `"23"` or `"23-25"`. */
+  readonly locator?: string;
+  /** What the locator counts (default `"page"`). */
+  readonly label?: LocatorLabel;
+  /** Text before the cite, e.g. `"see"`. */
+  readonly prefix?: string;
+  /** Text after the cite, e.g. `"for a review"`. */
+  readonly suffix?: string;
+  /** Default `"normal"`. */
+  readonly mode?: CiteMode;
+}
+
+/**
+ * A citation cluster: the cites of one in-text citation (or one note), in
+ * the order written.
+ *
+ * @since 0.1.0
+ */
+export interface CitationCluster {
+  readonly cites: readonly Cite[];
+  /**
+   * The number of the note it is in, for a note style. Without it, each
+   * cluster is a note of its own.
+   *
+   * @since 0.9.0
+   */
+  readonly note?: number;
+}
+
+/**
+ * The runtime schema for {@link CitePosition}.
+ *
+ * @since 0.4.0
+ */
+export const CitePosition = Schema.Literals(["first", "subsequent", "ibid", "ibid-with-locator"]);
+
+/**
+ * Where a cite falls relative to earlier cites of the same source: its
+ * `first` citation, a `subsequent` one, or `ibid` (the same source as the
+ * cite just before, `ibid-with-locator` when only the locator differs).
+ *
+ * @since 0.1.0
+ */
+export type CitePosition = typeof CitePosition.Type;
+
+/**
+ * One rendered cluster.
+ *
+ * @since 0.1.0
+ */
+export interface RenderedCitation {
+  /** The citation as rich text. */
+  readonly rich: RichText;
+  /** The citation as plain text. */
+  readonly text: string;
+  /** Each cite's position, in the cluster's order. */
+  readonly positions: readonly CitePosition[];
+}
+
+/**
+ * Options for `renderCitations`: the style and locale, and the records
+ * to list in the bibliography without citing them.
+ *
+ * @since 0.1.0
+ */
+export interface RenderCitationsOptions extends RenderOptions {
+  /** Ids to add to the bibliography uncited, or `"*"` for every record. */
+  readonly nocite?: readonly string[] | "*";
+}
+
+/**
+ * The output of a citation pass: one rendering per cluster, the
+ * bibliography of everything cited (and `nocite`d), and the cited ids that
+ * matched no record.
+ *
+ * @since 0.1.0
+ */
+export interface RenderedCitations {
+  readonly citations: readonly RenderedCitation[];
+  readonly bibliography: RenderedBibliography;
+  readonly missing: readonly string[];
 }

@@ -16,7 +16,7 @@ import * as Result from "effect/Result";
 import * as String from "effect/String";
 import type * as Types from "effect/Types";
 import { braced } from "../bibtex/scan.ts";
-import type { Cite, CiteMode } from "../render/citations.ts";
+import type { Cite, CiteMode } from "../render/types.ts";
 import { enLocale } from "../render/locale.ts";
 import { LocatorLabel } from "../render/types.ts";
 

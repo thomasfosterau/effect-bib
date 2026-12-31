@@ -40,6 +40,7 @@ import {
   joinParts,
   type Locale,
   type NameListOptions,
+  parseCslMarkup,
   pagesLabel,
   preferredUrl,
   referenceClass,
@@ -597,6 +598,12 @@ describe("CSL markup in text variables", () => {
   it("keeps the markup in rich output", () => {
     expect(toHtml(renderReferenceRich(marked, { style: apaStyle }))).toBe(
       'Doe, J. (2001–2003). <i>On <span style="font-style:normal;">Homo sapiens</span> and CO<sub>2</sub></i>. Harper.',
+    );
+  });
+
+  it("reads `<sc>` as small caps", () => {
+    expect(toHtml(parseCslMarkup("The <sc>nasa</sc> years"))).toBe(
+      'The <span style="font-variant:small-caps;">nasa</span> years',
     );
   });
 

@@ -1,40 +1,30 @@
 /**
- * Unit tests for the `./Csl` entry: CSL 1.0.2 style parsing
- * (`CslStyle.fromXml`), CSL locale loading (`CslLocale.fromXml`) with the
- * fallback chain, and the evaluator wired to the `CitationStyle` contract.
+ * The `./Csl` entry: loading styles and locales, and rendering with them. The
+ * CSL project's own suite (`csl-suite.test.ts`) checks the rules at large;
+ * these need no fetch, and pin what it has no test for.
  *
- * The style / locale XML fixtures are original minimal examples written for
- * these tests: the upstream CSL styles and locales repositories are CC BY-SA
- * 3.0, so nothing is vendored from them.
- *
- * @module tests/unit/csl
+ * The styles and locales here are written for these tests: the CSL project's
+ * are CC BY-SA, so none is vendored.
  */
 
 import { it } from "@effect/vitest";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
+import * as Order from "effect/Order";
+import * as Record from "effect/Record";
+import type * as Schema from "effect/Schema";
 import { assert, describe } from "vite-plus/test";
-import type { BiblioRecord } from "@thomasfosterau/effect-bib/Record";
+import { CslLocale, CslStyle, CslXmlError, enCslLocale } from "@thomasfosterau/effect-bib/Csl";
 import { fromCslJson } from "@thomasfosterau/effect-bib/Record";
 import {
-  bibliographyToText,
+  type CitationCluster,
   renderBibliography,
+  renderCitations,
   renderReference,
-  renderReferenceRich,
   toHtml,
 } from "@thomasfosterau/effect-bib/Render";
-import {
-  CslLocale,
-  CslStyle,
-  CslTextCase,
-  CslXmlError,
-  enCslLocale,
-  styleAstOf,
-} from "@thomasfosterau/effect-bib/Csl";
-import { readXmlRoot } from "../src/csl/xml.ts";
-
-// ── Fixtures (original, minimal; upstream CSL repos are CC BY-SA 3.0) ─────
 
 const DE_AT_LOCALE = `<locale xmlns="http://purl.org/net/xbiblio/csl" version="1.0" xml:lang="de-AT" punctuation-in-quote="false">
   <terms>
@@ -56,109 +46,75 @@ const DE_DE_LOCALE = `<locale xmlns="http://purl.org/net/xbiblio/csl" version="1
   </terms>
 </locale>`;
 
-/** A representative author-date style exercising the Phase-1 node set. */
-const DEMO_STYLE = `<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" class="in-text" default-locale="en-US">
-  <info id="demo" updated="2024-01-01">
-    <title>Demo Style</title>
-    <summary>Original test fixture</summary>
-    <category citation-format="author-date"/>
-    <link href="https://example.org/parent" rel="independent-parent"/>
-  </info>
-  <macro name="author">
-    <names variable="author">
-      <name name-as-sort-order="first" initialize-with=". " and="symbol" delimiter-precedes-last="contextual" sort-separator=", "/>
-      <et-al term="et-al"/>
-    </names>
-  </macro>
-  <citation>
-    <sort><key variable="author"/><key variable="issued" sort="descending"/></sort>
-    <layout delimiter="; " prefix="(" suffix=")">
-      <group delimiter=" ">
-        <text macro="author"/>
-        <date variable="issued"/>
-      </group>
-    </layout>
-  </citation>
-  <bibliography>
-    <sort>
-      <key macro="author"/>
-      <key variable="issued"/>
-      <key variable="title"/>
-    </sort>
-    <layout delimiter=". ">
-      <group delimiter=" ">
-        <text macro="author"/>
-        <date variable="issued" prefix="(" suffix=")"/>
-      </group>
-      <choose>
-        <if type="article-journal">
-          <group delimiter=". ">
-            <text variable="title" text-case="sentence"/>
-            <group delimiter=", ">
-              <text variable="container-title"/>
-              <text variable="volume"/>
-              <label variable="page" form="short"/>
-            </group>
-          </group>
-        </if>
-        <else>
-          <group delimiter=". ">
-            <text variable="title"/>
-            <text variable="publisher"/>
-          </group>
-        </else>
-      </choose>
-    </layout>
-  </bibliography>
+/** A style with these sections. */
+const style = (
+  { citation = "", bibliography = "", rest = "" },
+  attributes = 'class="in-text"',
+) => `<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0" ${attributes}>
+  <info><id>demo</id><title>Demo</title><category citation-format="author-date"/></info>
+  ${rest}
+  <citation>${citation}</citation>
+  <bibliography>${bibliography}</bibliography>
 </style>`;
 
-/** Wraps `inner` in a minimal bibliography layout. */
-const styleWithLayout = (inner: string, extra = "") =>
-  `<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-    <info id="t" title="T"><category citation-format="author-date"/></info>
-    ${extra}
-    <bibliography><layout delimiter="|">${inner}</layout></bibliography>
-  </style>`;
+const YEAR = `<date variable="issued"><date-part name="year"/></date>`;
 
-/** A `<names>` style over `variable` with the given `name` attributes. */
-const namesStyleXml = (nameAttrs = "", extra = "", variable = "author") =>
-  styleWithLayout(`<names variable="${variable}"><name ${nameAttrs}/>${extra}</names>`);
+const RECORDS = {
+  article: fromCslJson({
+    type: "article-journal",
+    title: "A Study of <i>Things</i>",
+    author: [{ family: "Ray", given: "Oakley" }],
+    "container-title": "Nature",
+    volume: "431",
+    page: "231-232",
+    issued: { "date-parts": [[2004, 3, 9]] },
+  }),
+  book: fromCslJson({
+    type: "book",
+    title: "Sapiens",
+    author: [{ family: "Harari", given: "Yuval Noah" }],
+    edition: "2",
+    publisher: "Harper",
+    issued: { "date-parts": [[2015]] },
+  }),
+  sequel: fromCslJson({
+    type: "book",
+    title: "Homo Deus",
+    author: [{ family: "Harari", given: "Yuval Noah" }],
+    issued: { "date-parts": [[2015]] },
+  }),
+  team: fromCslJson({
+    type: "book",
+    title: "Teamwork",
+    author: [
+      { family: "Ray", given: "Oakley" },
+      { family: "Smith", given: "Ann B." },
+      { family: "Doe", given: "John" },
+    ],
+  }),
+};
 
-// ── Helpers ───────────────────────────────────────────────────────────────
+/** One record rendered by a bibliography layout. */
+const reference = (layout: string, id: keyof typeof RECORDS) =>
+  Effect.map(
+    CslStyle.fromXml(style({ bibliography: `<layout>${layout}</layout>` })),
+    ({ citationStyle }) => renderReference(RECORDS[id], { style: citationStyle }),
+  );
 
-const ref = (style: CslStyle, record: BiblioRecord) =>
-  renderReference(record, { style: style.citationStyle });
+/** The authors of a book of three, by a name element with these attributes. */
+const names = (attributes: string) =>
+  reference(`<names variable="author"><name ${attributes}/></names>`, "team");
 
-const ARTICLE = fromCslJson({
-  type: "article-journal",
-  title: "A study of things",
-  author: [{ family: "Ray", given: "Oakley" }],
-  "container-title": "Nature",
-  volume: "431",
-  page: "231-232",
-  issued: { "date-parts": [[2004]] },
-});
-
-const BOOK = fromCslJson({
-  type: "book",
-  title: "Sapiens",
-  author: [{ family: "Harari", given: "Yuval Noah" }],
-  publisher: "Harper",
-  issued: { "date-parts": [[2015]] },
-});
-
-const FOUR_AUTHORS = fromCslJson({
-  type: "book",
-  title: "T",
-  author: [
-    { family: "Ray", given: "Oakley" },
-    { family: "Smith", given: "Ann B." },
-    { family: "Doe", given: "John" },
-    { family: "Roe", given: "Richard" },
-  ],
-});
-
-// ── Locale parsing ────────────────────────────────────────────────────────
+const cited = (xml: string, clusters: readonly CitationCluster[]) =>
+  Effect.map(CslStyle.fromXml(xml), ({ citationStyle }) => {
+    const { citations, bibliography } = renderCitations(clusters, Record.toEntries(RECORDS), {
+      style: citationStyle,
+    });
+    return {
+      citations: Array.map(citations, ({ text }) => text),
+      entries: Array.map(bibliography.entries, ({ text }) => text),
+    };
+  });
 
 describe("CslLocale.fromXml", () => {
   it.effect("parses id, punctuation-in-quote, terms and date formats", () =>
@@ -171,20 +127,21 @@ describe("CslLocale.fromXml", () => {
         "Hg.",
       );
       assert.strictEqual(
-        Option.getOrNull(CslLocale.term(locale, "editor", { form: "short", plural: "multiple" })),
+        Option.getOrNull(CslLocale.term(locale, "editor", { form: "short", plural: true })),
         "Hgg.",
       );
       assert.ok(Option.isNone(CslLocale.term(locale, "no-such-term")));
-      // A missing form falls back to the other one.
+      // A form falls back to the long one, which has nothing to fall back to.
+      assert.ok(Option.isNone(CslLocale.term(locale, "editor")));
       assert.strictEqual(
-        Option.getOrNull(CslLocale.term(locale, "editor", { form: "long" })),
-        "Hg.",
+        Option.getOrNull(CslLocale.term(locale, "et-al", { form: "symbol" })),
+        "u. a.",
       );
-      assert.strictEqual(locale.dateFormats.length, 1);
-      assert.strictEqual(locale.dateFormats[0]?.form, "numeric");
       assert.deepStrictEqual(
-        locale.dateFormats[0]?.dateParts.map((part) => part.name),
-        ["year", "month", "day"],
+        Option.map(HashMap.get(locale.dateFormats, "numeric"), ({ dateParts }) =>
+          Array.map(dateParts, ({ name }) => name),
+        ),
+        Option.some(["year", "month", "day"]),
       );
     }),
   );
@@ -192,7 +149,7 @@ describe("CslLocale.fromXml", () => {
   it("reads the built-in en-US terms", () => {
     assert.strictEqual(Option.getOrNull(CslLocale.term(enCslLocale, "et-al")), "et al.");
     assert.strictEqual(
-      Option.getOrNull(CslLocale.term(enCslLocale, "page", { form: "short", plural: "multiple" })),
+      Option.getOrNull(CslLocale.term(enCslLocale, "page", { form: "short", plural: true })),
       "pp.",
     );
     assert.strictEqual(
@@ -201,7 +158,7 @@ describe("CslLocale.fromXml", () => {
     );
     assert.strictEqual(
       Option.getOrNull(CslLocale.term(enCslLocale, "month-03", { form: "short" })),
-      "Mar",
+      "Mar.",
     );
     assert.strictEqual(enCslLocale.punctuationInQuote, true);
   });
@@ -276,762 +233,335 @@ describe("CslLocale fallback chain", () => {
   );
 });
 
-// ── Style parsing ───────────────────────────────────────────────────────
-
-describe("CslStyle.fromXml parsing", () => {
-  it.effect("parses info, macros, citation and bibliography sections into the AST", () =>
-    Effect.map(CslStyle.fromXml(DEMO_STYLE), (style) => {
-      assert.strictEqual(style.info.id, "demo");
-      assert.strictEqual(style.info.title, "Demo Style");
-      assert.strictEqual(style.info.category, "author-date");
-      assert.strictEqual(style.info.updated, "2024-01-01");
-      assert.strictEqual(style.info.summary, "Original test fixture");
-      assert.strictEqual(style.info.independentParent, "https://example.org/parent");
-      assert.ok(HashMap.has(style.ast.macros, "author"));
-      const citationKeys = style.ast.citation.sort?.map((key) => [key.variable, key.direction]);
-      assert.deepStrictEqual(citationKeys, [
-        ["author", "ascending"],
-        ["issued", "descending"],
-      ]);
-      assert.strictEqual(style.ast.bibliography.sort?.length, 3);
-      assert.strictEqual(style.ast.bibliography.sort?.[0]?.macro, "author");
-      const layout = style.ast.bibliography.layout;
-      assert.ok(layout !== undefined);
-      assert.deepStrictEqual(
-        layout.nodes.map((node) => node._tag),
-        ["Group", "Choose"],
-      );
-      const choose = layout.nodes[1];
-      assert.ok(choose?._tag === "Choose");
-      if (choose?._tag === "Choose") {
-        assert.strictEqual(choose.branches.length, 1);
-        assert.deepStrictEqual(choose.branches[0]?.condition.types, ["article-journal"]);
-        assert.strictEqual(choose.branches[0]?.condition.match, "all");
-        assert.ok(Array.isArray(choose.elseNodes));
-      }
-      assert.strictEqual(style.citationStyle.id, "demo");
-      assert.strictEqual(style.citationStyle.category, "author-date");
-    }),
-  );
-
-  it.effect("skips unknown elements and defaults missing info", () =>
-    Effect.map(
-      CslStyle.fromXml(
-        `<style><info id="x"/><bibliography><layout><bogus/><text variable="title"/></layout></bibliography></style>`,
-      ),
-      (style) => {
-        assert.strictEqual(style.info.category, "author-date");
-        assert.strictEqual(style.info.title, "x");
-        assert.strictEqual(style.ast.bibliography.layout?.nodes.length, 1);
-      },
-    ),
-  );
-
-  it.effect("exposes the CslTextCase literal list and styleAstOf rejects a non-style root", () =>
-    Effect.map(readXmlRoot("<foo/>", "foo"), (tree) => {
-      assert.ok(CslTextCase.includes("sentence"));
-      assert.ok(Option.isNone(styleAstOf(tree)));
-    }),
-  );
-});
-
-// ── Reference rendering through the CitationStyle contract ─────────────────
-
-describe("CslStyle rendering", () => {
-  it.effect("renders an author-date bibliography entry with macro names, date, choose", () =>
-    Effect.map(CslStyle.fromXml(DEMO_STYLE), (style) => {
-      assert.strictEqual(ref(style, BOOK), "Harari, Y. N. (2015). Sapiens. Harper");
-      assert.strictEqual(
-        ref(style, ARTICLE),
-        "Ray, O. (2004). A study of things, Nature, 431, pp. 231-232",
-      );
-    }),
-  );
-
-  it.effect("renders rich output, keeping the record's CSL markup", () =>
-    Effect.map(CslStyle.fromXml(DEMO_STYLE), (style) => {
-      const record = fromCslJson({
-        type: "book",
-        title: "The <i>Beagle</i> voyage",
-        author: [{ family: "Darwin", given: "Charles" }],
-        issued: { "date-parts": [[1839]] },
-      });
-      const html = toHtml(renderReferenceRich(record, { style: style.citationStyle }));
-      assert.strictEqual(html, "Darwin, C. (1839). The <i>Beagle</i> voyage");
-    }),
-  );
-
-  it.effect("sorts the bibliography by the style's sort keys", () =>
-    Effect.map(CslStyle.fromXml(DEMO_STYLE), (style) => {
-      const bib = renderBibliography([BOOK, ARTICLE], { style: style.citationStyle });
-      assert.strictEqual(
-        bibliographyToText(bib),
-        [
-          "Harari, Y. N. (2015). Sapiens. Harper",
-          "Ray, O. (2004). A study of things, Nature, 431, pp. 231-232",
-        ].join("\n"),
-      );
-    }),
-  );
-
-  it.effect("honours a descending sort key", () =>
-    Effect.map(
-      CslStyle.fromXml(`
-      <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-        <info id="t" title="T"><category citation-format="author-date"/></info>
-        <bibliography>
-          <sort><key variable="issued" sort="descending"/></sort>
-          <layout><text variable="title"/></layout>
-        </bibliography>
-      </style>`),
-      (style) => {
-        const firstCslJson = fromCslJson({
-          type: "book",
-          title: "Old",
-          issued: { "date-parts": [[2001]] },
-        });
-        const secondCslJson = fromCslJson({
-          type: "book",
-          title: "New",
-          issued: { "date-parts": [[2010]] },
-        });
-        const bib = renderBibliography([firstCslJson, secondCslJson], {
-          style: style.citationStyle,
-        });
-        assert.deepStrictEqual(
-          bib.entries.map((entry) => entry.text),
-          ["New", "Old"],
-        );
-      },
-    ),
-  );
-
-  it.effect("falls back to author / year / title when the style has no sort", () =>
-    Effect.map(CslStyle.fromXml(styleWithLayout('<text variable="title"/>')), (style) => {
-      const firstCslJson = fromCslJson({
-        type: "book",
-        title: "B",
-        author: [{ family: "Zed" }],
-        issued: { "date-parts": [[2001]] },
-      });
-      const secondCslJson = fromCslJson({
-        type: "book",
-        title: "A",
-        author: [{ family: "Ann" }],
-        issued: { "date-parts": [[2010]] },
-      });
-      const bib = renderBibliography([firstCslJson, secondCslJson], { style: style.citationStyle });
-      assert.deepStrictEqual(
-        bib.entries.map((entry) => entry.text),
-        ["A", "B"],
-      );
-    }),
-  );
-
-  it.effect("maps numeric and note categories to the engine's", () =>
+describe("CslStyle.fromXml", () => {
+  it.effect("reads the style's info and category", () =>
     Effect.gen(function* () {
-      const numeric = yield* CslStyle.fromXml(`
-      <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-        <info id="n" title="N"><category citation-format="numeric"/></info>
-        <bibliography><layout><text variable="title"/></layout></bibliography>
-      </style>`);
-      assert.strictEqual(numeric.citationStyle.category, "numeric");
-      const bib = renderBibliography([BOOK, ARTICLE], { style: numeric.citationStyle });
-      assert.deepStrictEqual(
-        bib.entries.map((entry) => Option.getOrNull(entry.label)),
-        ["1.", "2."],
-      );
-      const note = yield* CslStyle.fromXml(`
-      <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-        <info id="note" title="Note"><category citation-format="note"/></info>
-        <bibliography><layout><text variable="title"/></layout></bibliography>
-      </style>`);
+      const { info, citationStyle } = yield* CslStyle.fromXml(style({}));
+      assert.strictEqual(info.title, "Demo");
+      assert.strictEqual(citationStyle.id, "demo");
+      assert.strictEqual(citationStyle.category, "author-date");
+      const note = yield* CslStyle.fromXml(style({}, 'class="note"'));
       assert.strictEqual(note.citationStyle.category, "note");
     }),
   );
-});
 
-// ── Name formatting ───────────────────────────────────────────────────────
-
-describe("names", () => {
-  it.effect("initialises given names and joins the last two with the and-term / symbol", () =>
+  it.effect("skips what it doesn't know, and needs no info or bibliography", () =>
     Effect.gen(function* () {
-      const style = yield* CslStyle.fromXml(
-        namesStyleXml(
-          'initialize-with=". " name-as-sort-order="all" sort-separator=", " and="symbol"',
-        ),
+      const { citationStyle } = yield* CslStyle.fromXml(
+        `<style><citation><layout><bogus/><text variable="title"/></layout></citation></style>`,
       );
-      assert.strictEqual(ref(style, FOUR_AUTHORS), "Ray, O., Smith, A. B., Doe, J., & Roe, R.");
-      const two = fromCslJson({
-        type: "book",
-        title: "T",
-        author: [
-          { family: "Ray", given: "Oakley" },
-          { family: "Smith", given: "Ann" },
-        ],
+      assert.strictEqual(citationStyle.id, "csl-style");
+      const rendered = renderCitations([{ cites: [{ id: "book" }] }], Record.toEntries(RECORDS), {
+        style: citationStyle,
       });
-      const textAnd = yield* CslStyle.fromXml(namesStyleXml('initialize-with=". " and="text"'));
-      assert.strictEqual(ref(textAnd, two), "O. Ray, and A. Smith");
+      assert.deepStrictEqual(
+        Array.map(rendered.citations, ({ text }) => text),
+        ["Sapiens"],
+      );
+      assert.deepStrictEqual(rendered.bibliography.entries, []);
     }),
   );
 
-  it.effect("elides with et-al-min / use-first and the et-al term", () =>
-    Effect.gen(function* () {
-      const one = yield* CslStyle.fromXml(
-        namesStyleXml(
-          'et-al-min="3" use-first="1" initialize-with=". " name-as-sort-order="first" sort-separator=", "',
-          "<et-al/>",
-        ),
-      );
-      assert.strictEqual(ref(one, FOUR_AUTHORS), "Ray, O., et al.");
-      const two = yield* CslStyle.fromXml(
-        namesStyleXml(
-          'et-al-min="3" use-first="2" initialize-with=". " name-as-sort-order="first" sort-separator=", "',
-          '<et-al term="et-al"/>',
-        ),
-      );
-      assert.strictEqual(ref(two, FOUR_AUTHORS), "Ray, O., A. B. Smith, et al.");
-    }),
-  );
-
-  it.effect("supports form=count, form=short, literal names and name-as-sort-order=first", () =>
-    Effect.gen(function* () {
-      const count = yield* CslStyle.fromXml(namesStyleXml('form="count"'));
-      assert.strictEqual(ref(count, FOUR_AUTHORS), "4");
-      const short = yield* CslStyle.fromXml(
-        namesStyleXml('form="short" name-as-sort-order="first" sort-separator=", "'),
-      );
-      assert.strictEqual(ref(short, FOUR_AUTHORS), "Ray, Smith, Doe, Roe");
-      const literal = fromCslJson({ type: "book", title: "T", author: [{ literal: "UNICEF" }] });
-      const plain = yield* CslStyle.fromXml(namesStyleXml());
-      assert.strictEqual(ref(plain, literal), "UNICEF");
-      const first = yield* CslStyle.fromXml(
-        namesStyleXml('name-as-sort-order="first" sort-separator=", " initialize-with=". "'),
-      );
-      assert.strictEqual(ref(first, FOUR_AUTHORS), "Ray, O., A. B. Smith, J. Doe, R. Roe");
-    }),
-  );
-
-  it.effect("renders the substitute when the variable is empty", () =>
-    Effect.gen(function* () {
-      const style = yield* CslStyle.fromXml(
-        namesStyleXml("", '<substitute><text value="Anonymous"/></substitute>', "editor"),
-      );
-      assert.strictEqual(ref(style, BOOK), "Anonymous");
-      assert.strictEqual(
-        ref(style, fromCslJson({ type: "book", title: "T", editor: [{ family: "Ed" }] })),
-        "Ed",
-      );
-    }),
-  );
-
-  it.effect("honours delimiter and delimiter-precedes-last", () =>
-    Effect.gen(function* () {
-      const two = fromCslJson({
-        type: "book",
-        title: "T",
-        author: [{ family: "Ray" }, { family: "Smith" }],
-      });
-      const never = yield* CslStyle.fromXml(
-        namesStyleXml('delimiter="; " and="symbol" delimiter-precedes-last="never"'),
-      );
-      assert.strictEqual(ref(never, two), "Ray& Smith");
-      const plain = yield* CslStyle.fromXml(namesStyleXml('delimiter="; "'));
-      assert.strictEqual(ref(plain, two), "Ray; Smith");
-    }),
-  );
-});
-
-// ── Date and number formatting ────────────────────────────────────────────
-
-describe("date and number formatting", () => {
-  it.effect("renders long, short, numeric and literal dates", () =>
-    Effect.gen(function* () {
-      const dated = fromCslJson({
-        type: "book",
-        title: "T",
-        issued: { "date-parts": [[2004, 3, 5]] },
-      });
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<date variable="issued" form="long"/>')),
-          dated,
-        ),
-        "March 5, 2004",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<date variable="issued" form="short"/>')),
-          dated,
-        ),
-        "Mar 5, 2004",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<date variable="issued" form="numeric"/>')),
-          dated,
-        ),
-        "03/05/2004",
-      );
-      const literal = fromCslJson({ type: "book", title: "T", issued: { literal: "Spring 2004" } });
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<date variable="issued" form="text"/>')),
-          literal,
-        ),
-        "Spring 2004",
-      );
-      const circa = fromCslJson({
-        type: "book",
-        title: "T",
-        issued: { "date-parts": [[1900]], circa: true },
-      });
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(styleWithLayout('<date variable="issued"/>')), circa),
-        "c. 1900",
-      );
-    }),
-  );
-
-  it.effect("honours a date-parts override on the cs:date node", () =>
+  it.effect("sorts records by the bibliography's keys", () =>
     Effect.map(
       CslStyle.fromXml(
-        styleWithLayout(
-          '<date variable="issued"><date-part name="year"/><date-part name="month" form="numeric-leading-zero"/></date>',
-        ),
+        style({
+          bibliography: `<sort><key variable="title"/></sort><layout><text variable="title"/></layout>`,
+        }),
       ),
-      (style) => {
-        const dated = fromCslJson({
+      ({ citationStyle }) => {
+        const keys = Array.map([RECORDS.sequel, RECORDS.book], citationStyle.sortKey);
+        assert.deepStrictEqual(Array.sort(keys, Order.String), keys);
+        assert.notStrictEqual(keys[0], keys[1]);
+      },
+    ),
+  );
+
+  it.effect("sorts a date that is only words by them", () =>
+    Effect.map(
+      CslStyle.fromXml(
+        style({
+          bibliography: `<sort><key variable="issued"/></sort><layout><text variable="title"/></layout>`,
+        }),
+      ),
+      ({ citationStyle }) => {
+        const undated = fromCslJson({
           type: "book",
-          title: "T",
-          issued: { "date-parts": [[2004, 3, 5]] },
+          title: "Undated",
+          issued: { literal: "n.d." },
         });
-        assert.strictEqual(ref(style, dated), "2004 03");
+        assert.include(citationStyle.sortKey(undated), "n.d.");
       },
     ),
   );
 
-  it.effect("renders numbers numeric, ordinal and long-ordinal via locale terms", () =>
+  it.effect("names the parent of a dependent style", () =>
     Effect.gen(function* () {
-      const record = fromCslJson({ type: "book", title: "T", volume: "3" });
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(styleWithLayout('<number variable="volume"/>')), record),
-        "3",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<number variable="volume" form="ordinal"/>')),
-          record,
+      const error = yield* Effect.flip(
+        CslStyle.fromXml(
+          `<style><info><id>child</id><link href="https://example.org/parent" rel="independent-parent"/></info></style>`,
         ),
-        "3rd",
       );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(
-            styleWithLayout('<number variable="volume" form="long-ordinal"/>'),
-          ),
-          record,
-        ),
-        "third",
+      assert.strictEqual(error.reason, "dependent-style");
+      assert.strictEqual(error.parent, "https://example.org/parent");
+    }),
+  );
+
+  it.effect("stops at a macro that calls itself", () =>
+    Effect.gen(function* () {
+      const loop = `<macro name="loop"><text value="x"/><text macro="loop"/><text macro="loop"/></macro>`;
+      const { citationStyle } = yield* CslStyle.fromXml(
+        style({ rest: loop, bibliography: `<layout><text macro="loop"/></layout>` }),
       );
-      const big = fromCslJson({ type: "book", title: "T", volume: "11" });
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<number variable="volume" form="ordinal"/>')),
-          big,
-        ),
-        "11th",
-      );
+      const text = renderReference(RECORDS.book, { style: citationStyle });
+      assert.isBelow(text.length, 1_000_000);
     }),
   );
 });
 
-// ── Text formatting ─────────────────────────────────────────────────────
-
-describe("text nodes", () => {
-  it.effect("renders value, term and macro sources", () =>
+describe("rendering", () => {
+  it.effect("joins what a choose renders with the delimiter of the group it is in", () =>
     Effect.map(
-      CslStyle.fromXml(`<style xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-        <info id="t" title="T"><category citation-format="author-date"/></info>
-        <macro name="m"><text value="inner"/></macro>
-        <bibliography><layout delimiter="|"><text value="v"/><text term="et-al"/><text macro="m"/></layout></bibliography>
-      </style>`),
-      (style) => {
-        assert.strictEqual(ref(style, BOOK), "v|et al.|inner");
+      reference(
+        `<group delimiter=" "><choose><if is-numeric="edition">
+          <number variable="edition" form="ordinal"/><label variable="edition" form="short"/>
+        </if></choose></group>`,
+        "book",
+      ),
+      (text) => {
+        assert.strictEqual(text, "2nd ed.");
       },
     ),
   );
 
-  it.effect("applies sentence and title case, respecting nocase spans", () =>
-    Effect.gen(function* () {
-      const record = fromCslJson({
-        type: "book",
-        title: 'A STUDY OF <span class="nocase">DNA</span> THINGS',
-      });
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<text variable="title" text-case="sentence"/>')),
-          record,
-        ),
-        "A study of DNA things",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(
-            styleWithLayout('<text variable="title" text-case="capitalize-all"/>'),
-          ),
-          fromCslJson({ type: "book", title: "the lord of the rings" }),
-        ),
-        "The Lord Of The Rings",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(
-            styleWithLayout('<text variable="title" text-case="capitalize-first"/>'),
-          ),
-          fromCslJson({ type: "book", title: "aBC" }),
-        ),
-        "ABC",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<text variable="title" text-case="upper"/>')),
-          fromCslJson({ type: "book", title: "abc" }),
-        ),
-        "ABC",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<text variable="title" text-case="lower"/>')),
-          fromCslJson({ type: "book", title: "ABC" }),
-        ),
-        "abc",
-      );
-    }),
+  it.effect("drops a group whose variables are all empty, with its terms", () =>
+    Effect.map(
+      reference(
+        `<text variable="title"/><group prefix=" (" suffix=")"><text term="in" suffix=" "/><text variable="container-title"/></group>`,
+        "book",
+      ),
+      (text) => {
+        assert.strictEqual(text, "Sapiens");
+      },
+    ),
   );
 
-  it.effect(
-    "strips periods and wraps in quotes, moving punctuation inside when the locale says so",
-    () =>
-      Effect.gen(function* () {
-        const record = fromCslJson({ type: "book", title: "What, really?" });
-        assert.strictEqual(
-          ref(
-            yield* CslStyle.fromXml(
-              styleWithLayout('<text variable="title" strip-periods="true"/>'),
-            ),
-            fromCslJson({ type: "book", title: "U.S.A." }),
-          ),
-          "USA",
-        );
-        const quoted = yield* CslStyle.fromXml(
-          styleWithLayout('<text variable="title" quotes="true"/>'),
-        );
-        assert.strictEqual(ref(quoted, record), "“What, really?”");
-        const deLocale = yield* CslLocale.fromXml(DE_AT_LOCALE);
-        const deQuoted = yield* CslStyle.fromXml(
-          styleWithLayout('<text variable="title" quotes="true"/>'),
-          {
-            locale: deLocale,
-          },
-        );
-        assert.strictEqual(ref(deQuoted, record), '"What, really?"');
-      }),
-  );
-});
-
-// ── Labels, groups, affixes, choose ────────────────────────────────────────
-
-describe("label, group and choose nodes", () => {
-  it.effect("renders labels with the locale term, plural for ranges", () =>
-    Effect.gen(function* () {
-      const record = fromCslJson({ type: "book", title: "T", page: "12-15" });
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<label variable="page" form="short"/>')),
-          record,
-        ),
-        "pp. 12-15",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(
-            styleWithLayout('<label variable="page" form="short" plural="never"/>'),
-          ),
-          record,
-        ),
-        "p. 12-15",
-      );
-      assert.strictEqual(
-        ref(
-          yield* CslStyle.fromXml(styleWithLayout('<label variable="page" form="long"/>')),
-          fromCslJson({ type: "book", title: "T", page: "12" }),
-        ),
-        "page 12",
-      );
-    }),
-  );
-
-  it.effect("suppresses a group whose children all render empty, affixes included", () =>
+  it.effect("keeps the record's markup, and flips italics in italics", () =>
     Effect.map(
       CslStyle.fromXml(
-        styleWithLayout(
-          '<group prefix="[" suffix="]"><text variable="note"/></group><text variable="title"/>',
-        ),
+        style({ bibliography: `<layout><text variable="title" font-style="italic"/></layout>` }),
       ),
-      (style) => {
-        assert.strictEqual(ref(style, fromCslJson({ type: "book", title: "T" })), "T");
-        assert.strictEqual(
-          ref(style, fromCslJson({ type: "book", title: "T", note: "n" })),
-          "[n]|T",
-        );
-      },
-    ),
-  );
-
-  it.effect("joins group children with the delimiter, a child's own delimiter winning", () =>
-    Effect.map(
-      CslStyle.fromXml(
-        styleWithLayout(
-          '<group delimiter=", "><text variable="title"/><text variable="volume" delimiter="; "/></group>',
-        ),
-      ),
-      (style) => {
-        assert.strictEqual(
-          ref(style, fromCslJson({ type: "book", title: "T", volume: "2" })),
-          "T; 2",
-        );
-      },
-    ),
-  );
-
-  it.effect("applies prefix / suffix affixes only when the node renders content", () =>
-    Effect.map(
-      CslStyle.fromXml(
-        styleWithLayout(
-          '<text variable="note" prefix="(" suffix=")"/><text variable="title" prefix="[" suffix="]"/>',
-        ),
-      ),
-      (style) => {
-        assert.strictEqual(
-          ref(style, fromCslJson({ type: "book", title: "T", note: "n" })),
-          "(n)|[T]",
-        );
-        assert.strictEqual(ref(style, fromCslJson({ type: "book", title: "T" })), "[T]");
-      },
-    ),
-  );
-
-  it.effect("evaluates choose conditions: type, variable, is-numeric, match and else", () =>
-    Effect.gen(function* () {
-      const chooser = (condition: string, elseBranch = '<else><text value="other"/></else>') =>
-        styleWithLayout(`<choose><if ${condition}><text value="yes"/></if>${elseBranch}</choose>`);
-      assert.strictEqual(ref(yield* CslStyle.fromXml(chooser('type="book"')), BOOK), "yes");
-      assert.strictEqual(ref(yield* CslStyle.fromXml(chooser('type="book"')), ARTICLE), "other");
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(chooser('type="book article-journal" match="any"')), ARTICLE),
-        "yes",
-      );
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(chooser('type="book article-journal" match="none"')), BOOK),
-        "other",
-      );
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(chooser('variable="container-title"')), ARTICLE),
-        "yes",
-      );
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(chooser('is-numeric="volume"')), ARTICLE),
-        "yes",
-      );
-      assert.strictEqual(
-        ref(yield* CslStyle.fromXml(chooser('is-numeric="title"')), ARTICLE),
-        "other",
-      );
-      const noElse = yield* CslStyle.fromXml(
-        styleWithLayout('<choose><if type="book"><text value="yes"/></if></choose>'),
-      );
-      assert.strictEqual(ref(noElse, ARTICLE), "");
-    }),
-  );
-});
-
-// ── Edge branches ─────────────────────────────────────────────────────────
-
-/** A minimal locale with only a page term: no et-al, and, ordinal or month terms. */
-const MIN_LOCALE = `<locale xmlns="http://purl.org/net/xbiblio/csl" version="1.0" xml:lang="xx">
-  <terms><term name="page" form="short"><single>p.</single></term></terms>
-</locale>`;
-
-describe("edge branches", () => {
-  it.effect("parses a style with no info, and renders a style with no bibliography as empty", () =>
-    Effect.gen(function* () {
-      const noInfo = yield* CslStyle.fromXml(
-        `<style><info><title>X</title></info><bibliography><layout><text variable="title"/></layout></bibliography></style>`,
-      );
-      assert.strictEqual(noInfo.info.id, "");
-      assert.strictEqual(noInfo.info.title, "X");
-      assert.strictEqual(noInfo.citationStyle.id, "csl-style");
-      assert.strictEqual(ref(noInfo, fromCslJson({ type: "book", title: "T" })), "T");
-      const noInfoAtAll = yield* CslStyle.fromXml(
-        `<style><bibliography><layout><text variable="title"/></layout></bibliography></style>`,
-      );
-      assert.strictEqual(noInfoAtAll.info.id, "");
-      assert.strictEqual(noInfoAtAll.info.title, "");
-      const citationOnly = yield* CslStyle.fromXml(
-        `<style><info id="c" title="C"><category citation-format="author-date"/></info>
-        <citation><layout><text variable="title"/></layout></citation></style>`,
-      );
-      assert.strictEqual(ref(citationOnly, fromCslJson({ type: "book", title: "T" })), "");
-    }),
-  );
-
-  it.effect("parses a names node with no name child, and a group with no delimiter", () =>
-    Effect.gen(function* () {
-      const noName = yield* CslStyle.fromXml(styleWithLayout('<names variable="author"/>'));
-      assert.strictEqual(
-        ref(noName, fromCslJson({ type: "book", title: "T", author: [{ family: "Ray" }] })),
-        "Ray",
-      );
-      const group = yield* CslStyle.fromXml(
-        styleWithLayout('<group><text variable="title"/><text variable="volume"/></group>'),
-      );
-      assert.strictEqual(ref(group, fromCslJson({ type: "book", title: "T", volume: "2" })), "T2");
-    }),
-  );
-
-  it.effect("falls back when the locale lacks the ordinal / month / et-al / and terms", () =>
-    Effect.gen(function* () {
-      const min = yield* CslLocale.fromXml(MIN_LOCALE);
-      const withMin = (inner: string) => CslStyle.fromXml(styleWithLayout(inner), { locale: min });
-      const big = fromCslJson({ type: "book", title: "T", volume: "11" });
-      assert.strictEqual(
-        ref(yield* withMin('<number variable="volume" form="ordinal"/>'), big),
-        "11",
-      );
-      const dated = fromCslJson({
-        type: "book",
-        title: "T",
-        issued: { "date-parts": [[2004, 3, 5]] },
-      });
-      assert.strictEqual(
-        ref(yield* withMin('<date variable="issued" form="long"/>'), dated),
-        "3 5, 2004",
-      );
-      assert.strictEqual(
-        ref(yield* withMin('<date variable="issued" form="short"/>'), dated),
-        "3 5, 2004",
-      );
-      const three = fromCslJson({
-        type: "book",
-        title: "T",
-        author: [{ family: "A" }, { family: "B" }, { family: "C" }],
-      });
-      assert.strictEqual(
-        ref(
-          yield* withMin(
-            '<names variable="author"><name et-al-min="3" use-first="1"/><et-al/></names>',
-          ),
-          three,
-        ),
-        "A, et al.",
-      );
-      const two = fromCslJson({
-        type: "book",
-        title: "T",
-        author: [{ family: "A" }, { family: "B" }],
-      });
-      assert.strictEqual(
-        ref(yield* withMin('<names variable="author"><name and="text"/></names>'), two),
-        "A, & B",
-      );
-    }),
-  );
-
-  it.effect("renders an empty date, a term-less label, and an else branch that renders empty", () =>
-    Effect.gen(function* () {
-      const emptyDate = yield* CslStyle.fromXml(styleWithLayout('<date variable="issued"/>'));
-      assert.strictEqual(
-        ref(emptyDate, fromCslJson({ type: "book", title: "T", issued: { season: "spring" } })),
-        "",
-      );
-      const monthNoForm = yield* CslStyle.fromXml(
-        styleWithLayout(
-          '<date variable="issued"><date-part name="month"/><date-part name="year"/></date>',
-        ),
-      );
-      assert.strictEqual(
-        ref(
-          monthNoForm,
-          fromCslJson({ type: "book", title: "T", issued: { "date-parts": [[2004, 3]] } }),
-        ),
-        "March 2004",
-      );
-      const label = yield* CslStyle.fromXml(styleWithLayout('<label variable="publisher"/>'));
-      assert.strictEqual(
-        ref(label, fromCslJson({ type: "book", title: "T", publisher: "Harper" })),
-        "Harper",
-      );
-      const chooser = yield* CslStyle.fromXml(
-        styleWithLayout(
-          '<choose><if type="book"><text value="y"/></if><else><text variable="note"/></else></choose>',
-        ),
-      );
-      assert.strictEqual(ref(chooser, ARTICLE), "");
-    }),
-  );
-
-  it.effect(
-    "covers sort-key fallbacks: unknown macro, literal-only date, bare record default sort",
-    () =>
-      Effect.gen(function* () {
-        const macroKey = yield* CslStyle.fromXml(`
-      <style xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-        <info id="t" title="T"><category citation-format="author-date"/></info>
-        <bibliography>
-          <sort><key macro="missing"/><key variable="issued"/><key variable="title"/></sort>
-          <layout><text variable="title"/></layout>
-        </bibliography>
-      </style>`);
-        const literalDated = fromCslJson({ type: "book", title: "B", issued: { literal: "n.d." } });
-        const bib = renderBibliography([literalDated, BOOK], { style: macroKey.citationStyle });
+      ({ citationStyle }) => {
+        const { entries } = renderBibliography([RECORDS.article], { style: citationStyle });
         assert.deepStrictEqual(
-          bib.entries.map((entry) => entry.text),
-          ["B", "Sapiens"],
+          Array.map(entries, ({ rich }) => toHtml(rich)),
+          [`<i>A Study of <span style="font-style:normal;">Things</span></i>`],
         );
-        const noSort = yield* CslStyle.fromXml(styleWithLayout('<text variable="title"/>'));
-        const bare = fromCslJson({ type: "book" });
-        const bareBib = renderBibliography([bare], { style: noSort.citationStyle });
-        assert.strictEqual(bareBib.entries[0]?.text, "");
-      }),
+      },
+    ),
   );
 
-  it.effect(
-    "parses locale quirks: no terms wrapper, nameless term, two forms of one term, no xml:lang",
-    () =>
-      Effect.gen(function* () {
-        const quirky = yield* CslLocale.fromXml(
-          `<locale xmlns="http://purl.org/net/xbiblio/csl" version="1.0">
-          <term name="and"><single>et</single></term>
-          <term><single>nameless</single></term>
-          <term name="page"><single>page</single></term>
-          <term name="page" form="short"><single>p.</single><multiple>pp.</multiple></term>
-        </locale>`,
+  it.effect("puts punctuation inside a closing quote only where the locale does", () =>
+    Effect.gen(function* () {
+      const xml = style({
+        bibliography: `<layout suffix="."><text variable="title" quotes="true"/></layout>`,
+      });
+      const rendered = (locale: CslLocale) =>
+        Effect.map(CslStyle.fromXml(xml, { locale }), ({ citationStyle }) =>
+          renderReference(RECORDS.book, { style: citationStyle }),
         );
-        assert.strictEqual(quirky.id, "en-US");
-        assert.strictEqual(Option.getOrNull(CslLocale.term(quirky, "and")), "et");
-        assert.strictEqual(Option.getOrNull(CslLocale.term(quirky, "page")), "page");
-        assert.strictEqual(
-          Option.getOrNull(CslLocale.term(quirky, "page", { form: "short", plural: "multiple" })),
-          "pp.",
-        );
-      }),
-  );
-
-  it.effect("fails not-well-formed on an empty document", () =>
-    Effect.map(Effect.flip(CslStyle.fromXml("")), (error) => {
-      assert.ok(error instanceof CslXmlError);
-      assert.strictEqual(error.reason, "not-well-formed");
+      assert.strictEqual(yield* rendered(enCslLocale), "“Sapiens.”");
+      const deAT = yield* CslLocale.fromXml(DE_AT_LOCALE);
+      const resolved = Option.getOrElse(
+        CslLocale.resolve("de-AT", [deAT, enCslLocale]),
+        () => enCslLocale,
+      );
+      assert.strictEqual(yield* rendered(resolved), "“Sapiens”.");
     }),
+  );
+
+  it.effect("writes names in the order, number and initials the style asks for", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* names(`and="text"`), "Oakley Ray, Ann B. Smith, and John Doe");
+      assert.strictEqual(
+        yield* names(
+          `and="symbol" name-as-sort-order="all" initialize-with=". " delimiter-precedes-last="never"`,
+        ),
+        "Ray, O., Smith, A. B. & Doe, J.",
+      );
+      assert.strictEqual(
+        yield* names(`form="short" et-al-min="3" et-al-use-first="1"`),
+        "Ray et al.",
+      );
+      assert.strictEqual(yield* names(`form="count"`), "3");
+    }),
+  );
+
+  it.effect("writes dates in the locale's format, and in the style's own", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(
+        yield* reference(`<date variable="issued" form="text"/>`, "article"),
+        "March 9, 2004",
+      );
+      assert.strictEqual(
+        yield* reference(
+          `<date variable="issued" delimiter="/"><date-part name="day" form="numeric-leading-zeros"/><date-part name="month" form="short"/></date>`,
+          "article",
+        ),
+        "09/Mar.",
+      );
+    }),
+  );
+});
+
+const issued = (date: Schema.Json, layout: string) =>
+  Effect.map(
+    CslStyle.fromXml(style({ bibliography: `<layout>${layout}</layout>` })),
+    ({ citationStyle }) =>
+      renderReference(fromCslJson({ type: "book", title: "Dated", issued: date }), {
+        style: citationStyle,
+      }),
+  );
+const FULL_DATE = `<date variable="issued" form="text"/>`;
+
+const days = (from: readonly number[], to: readonly number[]) =>
+  issued({ "date-parts": [from, to] }, FULL_DATE);
+
+describe("dates", () => {
+  it.effect("writes the parts a range shares once", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* days([2004, 3, 9], [2004, 3, 12]), "March 9–12, 2004");
+      assert.strictEqual(yield* days([2004, 3, 9], [2004, 5, 1]), "March 9–May 1, 2004");
+      assert.strictEqual(yield* days([2004], [2006]), "2004–2006");
+    }),
+  );
+
+  it.effect("reads a raw ISO date, and writes one that isn't as it is", () =>
+    Effect.gen(function* () {
+      assert.strictEqual(yield* issued({ raw: "2004-03-09" }, FULL_DATE), "March 9, 2004");
+      assert.strictEqual(yield* issued({ raw: "spring, probably" }, FULL_DATE), "spring, probably");
+    }),
+  );
+});
+
+describe("a locale that lacks what the style asks for", () => {
+  it.effect("writes the month as a number, and the date by the style's own parts", () =>
+    Effect.gen(function* () {
+      const locale = yield* CslLocale.fromXml(DE_DE_LOCALE);
+      const { citationStyle } = yield* CslStyle.fromXml(
+        style({
+          bibliography: `<layout><date variable="issued" form="text"><date-part name="month"/></date></layout>`,
+        }),
+        { locale },
+      );
+      assert.strictEqual(renderReference(RECORDS.article, { style: citationStyle }), "3");
+    }),
+  );
+
+  it.effect("takes an ordinal of the noun's gender, or of none", () =>
+    Effect.gen(function* () {
+      const terms = `<locale><terms>
+        <term name="edition" gender="feminine"><single>édition</single><multiple>éditions</multiple></term>
+        <term name="long-ordinal-02">deuxième</term>
+        <term name="long-ordinal-02" gender-form="feminine">seconde</term>
+      </terms></locale>`;
+      const { citationStyle } = yield* CslStyle.fromXml(
+        style({
+          rest: terms,
+          bibliography: `<layout><number variable="edition" form="long-ordinal"/></layout>`,
+        }),
+      );
+      assert.strictEqual(renderReference(RECORDS.book, { style: citationStyle }), "seconde");
+    }),
+  );
+});
+
+describe("a document's citations", () => {
+  it.effect("shows a cite of no record by its id, sorted last", () =>
+    Effect.map(
+      cited(
+        style({
+          citation: `<sort><key variable="title"/></sort><layout delimiter="; "><text variable="title"/></layout>`,
+        }),
+        [{ cites: [{ id: "book" }, { id: "missing" }] }],
+      ),
+      ({ citations }) => {
+        assert.deepStrictEqual(citations, ["Sapiens; missing?"]);
+      },
+    ),
+  );
+
+  const authorDate = style({
+    citation: `<layout prefix="(" suffix=")" delimiter="; "><group delimiter=", ">
+      <names variable="author"><name form="short"/></names>${YEAR}
+      <group delimiter=" "><label variable="locator" form="short"/><text variable="locator"/></group>
+    </group></layout>`,
+    bibliography: `<sort><key variable="author"/><key variable="title"/></sort>
+      <layout suffix="."><group delimiter=" "><names variable="author"/>${YEAR}<text variable="title"/></group></layout>`,
+  }).replace("<citation>", `<citation disambiguate-add-year-suffix="true">`);
+
+  it.effect("adds year suffixes in the bibliography's order, and locators", () =>
+    Effect.map(
+      cited(authorDate, [
+        { cites: [{ id: "book", locator: "12-14" }] },
+        { cites: [{ id: "sequel" }, { id: "article" }] },
+      ]),
+      ({ citations, entries }) => {
+        assert.deepStrictEqual(citations, [
+          "(Harari, 2015b, pp. 12–14)",
+          "(Harari, 2015a; Ray, 2004)",
+        ]);
+        assert.deepStrictEqual(entries, [
+          "Yuval Noah Harari 2015a Homo Deus.",
+          "Yuval Noah Harari 2015b Sapiens.",
+          "Oakley Ray 2004 A Study of Things.",
+        ]);
+      },
+    ),
+  );
+
+  it.effect("numbers and collapses cites, in the bibliography's order", () =>
+    Effect.map(
+      cited(
+        style({
+          citation: `<sort><key variable="citation-number"/></sort><layout prefix="[" suffix="]" delimiter=", "><text variable="citation-number"/></layout>`,
+          bibliography: `<layout><text variable="citation-number" suffix=". "/><text variable="title"/></layout>`,
+        }).replace("<citation>", `<citation collapse="citation-number">`),
+        [
+          { cites: [{ id: "team" }] },
+          { cites: [{ id: "article" }, { id: "team" }, { id: "book" }] },
+        ],
+      ),
+      ({ citations, entries }) => {
+        assert.deepStrictEqual(citations, ["[1]", "[1–3]"]);
+        assert.deepStrictEqual(entries, ["1. Teamwork", "2. A Study of Things", "3. Sapiens"]);
+      },
+    ),
+  );
+
+  it.effect("tells first, repeated and later notes apart", () =>
+    Effect.map(
+      cited(
+        style(
+          {
+            citation: `<layout suffix="."><choose>
+              <if position="ibid"><text term="ibid"/></if>
+              <else-if position="subsequent"><names variable="author"><name form="short"/></names></else-if>
+              <else><text variable="title"/></else>
+            </choose></layout>`,
+          },
+          'class="note"',
+        ),
+        [
+          { cites: [{ id: "book" }], note: 1 },
+          { cites: [{ id: "book" }], note: 2 },
+          { cites: [{ id: "article" }], note: 3 },
+          { cites: [{ id: "book" }], note: 4 },
+        ],
+      ),
+      ({ citations }) => {
+        assert.deepStrictEqual(citations, ["Sapiens.", "Ibid.", "A Study of Things.", "Harari."]);
+      },
+    ),
   );
 });

@@ -12,7 +12,7 @@ import * as Schema from "effect/Schema";
 import { readLatex } from "./citation/latex.ts";
 import { readPandoc } from "./citation/pandoc.ts";
 import { MAX_INPUT_LENGTH } from "./read/shared.ts";
-import type { CitationCluster } from "./render/citations.ts";
+import type { CitationCluster } from "./render/types.ts";
 
 /**
  * One citation found in a text, and the source it was read from.

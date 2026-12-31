@@ -388,13 +388,13 @@ describe("csl entry point", () => {
   it("exports the CSL style processor, the locale loader and the AST", async () => {
     const entry = await import("@thomasfosterau/effect-bib/Csl");
     expect(sorted(Record.keys(entry))).toEqual([
+      "CslGivenNameRule",
       "CslLocale",
+      "CslPageRangeFormat",
       "CslStyle",
       "CslTextCase",
       "CslXmlError",
       "enCslLocale",
-      "styleAstOf",
-      "styleFromRoot",
     ]);
   });
 });

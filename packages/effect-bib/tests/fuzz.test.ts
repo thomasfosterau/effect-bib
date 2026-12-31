@@ -2,9 +2,11 @@ import { it } from "@effect/vitest";
 import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import { describe, expect } from "vite-plus/test";
+import { CslStyle } from "@thomasfosterau/effect-bib/Csl";
 import { readEmbeddedMetadata } from "@thomasfosterau/effect-bib/Embedded";
 import { type ImportFormat, parseBibliographicFile } from "@thomasfosterau/effect-bib/Parse";
-import { apaStyle, renderReference } from "@thomasfosterau/effect-bib/Render";
+import { fromCslJson } from "@thomasfosterau/effect-bib/Record";
+import { apaStyle, renderCitations, renderReference } from "@thomasfosterau/effect-bib/Render";
 import { parseBibliographicXml } from "../src/Xml.ts";
 import { parseCff } from "../src/yaml/cff.ts";
 import { parseHayagriva, toHayagriva } from "../src/yaml/hayagriva.ts";
@@ -58,6 +60,20 @@ const HAYAGRIVA: Samples = [
 ];
 const PAGES: Samples = [
   '<html><head><title>T</title><meta name="citation_title" content="A &amp; B"><meta name="DC.date" content="2001"><script type="application/ld+json">{"@type":"Book","name":"n","author":[{"name":"q"}]}</script><span class="Z3988" title="ctx_ver=Z39.88-2004&rft.title=x%20y"></span></head></html>',
+];
+
+const STYLES: Samples = [
+  `<style class="note"><info><id>a</id></info><locale xml:lang="en"><terms><term name="et-al">&amp;c.</term></terms></locale><macro name="m"><names variable="author editor"><name and="symbol" initialize-with=". " et-al-min="2" et-al-use-first="1"/><label form="short" prefix=" ("/><substitute><text variable="title" quotes="true"/></substitute></names></macro><citation collapse="year-suffix" disambiguate-add-names="true" disambiguate-add-year-suffix="true"><sort><key macro="m" names-min="1"/><key variable="issued" sort="descending"/></sort><layout prefix="(" suffix=")." delimiter="; "><choose><if position="ibid-with-locator"><text term="ibid"/></if><else-if type="book" match="none"><text macro="m"/></else-if><else><group delimiter=", "><text macro="m" font-style="italic"/><date variable="issued" form="text" date-parts="year"/><number variable="edition" form="ordinal"/></group></else></choose></layout></citation><bibliography second-field-align="flush"><layout><text variable="citation-number" suffix=". "/><text macro="m" text-case="title"/></layout></bibliography></style>`,
+];
+const CITED = [
+  fromCslJson({
+    type: "book",
+    title: "A <i>title</i>: “x”",
+    author: [{ family: "de la Doe", given: "Jean-Luc" }, { literal: "UN" }],
+    edition: "2nd",
+    issued: { "date-parts": [[2001, 2], [2002]] },
+  }),
+  fromCslJson({ type: "chapter", editor: [{ family: "Doe" }], issued: { "date-parts": [[2001]] } }),
 ];
 
 /** Reads every entry and renders each record it gave. */
@@ -120,6 +136,29 @@ describe("mutated files", () => {
             readEmbeddedMetadata(text);
             return true;
           }),
+        ),
+      ).toEqual([]);
+    }),
+  );
+  it.effect("CSL styles", () =>
+    Effect.gen(function* () {
+      expect(
+        yield* failingSeeds(STYLES, (text: string) =>
+          CslStyle.fromXml(text).pipe(
+            Effect.map(({ citationStyle }) => {
+              const cites = [{ id: "0", locator: "1-3" }, { id: "1" }];
+              renderCitations(
+                [
+                  { cites, note: 1 },
+                  { cites: [{ id: "0" }], note: 2 },
+                ],
+                Array.map(CITED, (record, index) => [`${index}`, record] as const),
+                { style: citationStyle },
+              );
+              return true;
+            }),
+            Effect.catchTag("CslXmlError", () => Effect.succeed(true)),
+          ),
         ),
       ).toEqual([]);
     }),
