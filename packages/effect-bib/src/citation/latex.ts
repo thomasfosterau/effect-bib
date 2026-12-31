@@ -16,7 +16,7 @@ import * as String from "effect/String";
 import { decodeLatex } from "../bibtex/latex.ts";
 import { braced } from "../bibtex/scan.ts";
 import type { CitationOccurrence } from "../CitationSyntax.ts";
-import type { CiteMode } from "../render/citations.ts";
+import type { CiteMode } from "../render/types.ts";
 import { citeWith, type Pinpoint, splitLocator } from "./locator.ts";
 
 /** How a command cites, plain and starred. */

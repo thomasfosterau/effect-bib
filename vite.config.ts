@@ -73,7 +73,14 @@ export default defineConfig({
       // `@effect/vitest`'s test blocks.
       "vitest/no-standalone-expect": [
         "error",
-        { additionalTestBlockFunctions: ["it.effect", "it.live", "it.effect.each"] },
+        {
+          additionalTestBlockFunctions: [
+            "it.effect",
+            "it.live",
+            "it.effect.each",
+            "it.effect.skipIf",
+          ],
+        },
       ],
       // Effect 4 marks most of `effect/http` unstable; `./Sources` is built on it.
       "effecttsgo/unstable-api-usage": "off",
@@ -116,6 +123,7 @@ export default defineConfig({
           "**/vitest.config.ts",
           "**/tests/entry-points.test.ts",
           "**/tests/bibtex-oracle.test.ts",
+          "**/tests/csl-suite.test.ts",
           "**/tests/streaming.test.ts",
           "**/tests/fixtures/*.mjs",
         ],

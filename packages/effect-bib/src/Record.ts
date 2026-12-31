@@ -902,14 +902,25 @@ function fromCslNameList(names: readonly CslName[]): Option.Option<readonly CslN
   return Array.isReadonlyArrayNonEmpty(names) ? Option.some(names) : Option.none();
 }
 
+const decodeDatePart = Schema.decodeUnknownOption(Schema.Union([Schema.Finite, Schema.String]));
+
+/** A date part as a number; CSL-JSON allows it as text. */
+const datePartNumber = (part: number | string): Result.Result<number, void> => {
+  const number = Predicate.isNumber(part) || String.isEmpty(part.trim()) ? part : Number(part);
+  return Predicate.isNumber(number) && Number.isFinite(number)
+    ? Result.succeed(number)
+    : Result.failVoid;
+};
+
 /** Cleans untrusted CSL `date-parts` lists to their finite numeric parts, or `None`. */
 function cleanDateParts(parts: readonly unknown[]): Option.Option<number[][]> {
   const cleaned = Array.filterMap(parts, (part): Result.Result<number[], void> =>
     Option.match(decodeUnknownArray(part), {
       onNone: () => Result.failVoid,
       onSome: (values) => {
-        const nums = values.filter(
-          (value): value is number => Predicate.isNumber(value) && Number.isFinite(value),
+        const nums = Array.filterMap(
+          Array.getSomes(Array.map(values, (value) => decodeDatePart(value))),
+          datePartNumber,
         );
         return Array.isReadonlyArrayNonEmpty(nums) ? Result.succeed(nums) : Result.failVoid;
       },

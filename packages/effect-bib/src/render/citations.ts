@@ -19,136 +19,32 @@ import { constant, constVoid } from "effect/Function";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as MutableHashMap from "effect/MutableHashMap";
-import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Record from "effect/Record";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import type { BiblioRecord, CslName } from "../Record.ts";
 import { citationName, givenInitials, issuedYearWithSuffix, plainField } from "./format.ts";
 import { stripCslMarkup } from "./markup.ts";
 import { enLocale } from "./locale.ts";
+import { citePositions, uniqueInOrder } from "./positions.ts";
 import { styleReference } from "./render.ts";
 import { bold, concat, italic, joinRich, type RichText, text, toPlainText } from "./rich.ts";
 import type {
+  CitationCluster,
   CitationStyle,
+  Cite,
+  CitePosition,
   Locale,
   LocatorLabel,
+  RenderCitationsOptions,
   RenderContext,
   RenderedBibliography,
-  RenderOptions,
+  RenderedCitation,
+  RenderedCitations,
 } from "./types.ts";
-
-// ── Public types ──────────────────────────────────────────────────────
-
-/**
- * The runtime schema for {@link CiteMode}.
- *
- * @since 0.4.0
- */
-export const CiteMode = Schema.Literals([
-  "normal",
-  "suppress-author",
-  "author-only",
-  "author-in-text",
-]);
-
-/**
- * How a cite shows its source: `normal` (`(Ray, 2004)`), `suppress-author`
- * (`(2004)`, when the text already names the author), `author-only` (`Ray`),
- * or `author-in-text` (`Ray (2004)`, a narrative citation).
- *
- * @since 0.1.0
- */
-export type CiteMode = typeof CiteMode.Type;
-
-/**
- * One cite in a citation cluster: the id of the record it cites, and an
- * optional locator, prefix, suffix and mode.
- *
- * @since 0.1.0
- */
-export interface Cite {
-  /** The id the record is keyed by in the records passed to {@link renderCitations}. */
-  readonly id: string;
-  /** The pinpoint, e.g. `"23"` or `"23-25"`. */
-  readonly locator?: string;
-  /** What the locator counts (default `"page"`). */
-  readonly label?: LocatorLabel;
-  /** Text before the cite, e.g. `"see"`. */
-  readonly prefix?: string;
-  /** Text after the cite, e.g. `"for a review"`. */
-  readonly suffix?: string;
-  /** Default `"normal"`. */
-  readonly mode?: CiteMode;
-}
-
-/**
- * A citation cluster: the cites of one in-text citation (or one note), in
- * the order written.
- *
- * @since 0.1.0
- */
-export interface CitationCluster {
-  readonly cites: readonly Cite[];
-}
-
-/**
- * The runtime schema for {@link CitePosition}.
- *
- * @since 0.4.0
- */
-export const CitePosition = Schema.Literals(["first", "subsequent", "ibid", "ibid-with-locator"]);
-
-/**
- * Where a cite falls relative to earlier cites of the same source: its
- * `first` citation, a `subsequent` one, or `ibid` (the same source as the
- * cite just before, `ibid-with-locator` when only the locator differs).
- *
- * @since 0.1.0
- */
-export type CitePosition = typeof CitePosition.Type;
-
-/**
- * One rendered cluster.
- *
- * @since 0.1.0
- */
-export interface RenderedCitation {
-  /** The citation as rich text. */
-  readonly rich: RichText;
-  /** The citation as plain text. */
-  readonly text: string;
-  /** Each cite's position, in the cluster's order. */
-  readonly positions: readonly CitePosition[];
-}
-
-/**
- * Options for {@link renderCitations}: the style and locale, and the records
- * to list in the bibliography without citing them.
- *
- * @since 0.1.0
- */
-export interface RenderCitationsOptions extends RenderOptions {
-  /** Ids to add to the bibliography uncited, or `"*"` for every record. */
-  readonly nocite?: readonly string[] | "*";
-}
-
-/**
- * The output of a citation pass: one rendering per cluster, the
- * bibliography of everything cited (and `nocite`d), and the cited ids that
- * matched no record.
- *
- * @since 0.1.0
- */
-export interface RenderedCitations {
-  readonly citations: readonly RenderedCitation[];
-  readonly bibliography: RenderedBibliography;
-  readonly missing: readonly string[];
-}
 
 // ── Locators and affixes ─────────────────────────────────────────────
 
@@ -384,61 +280,6 @@ function disambiguate(
         ] as const,
     ),
   );
-}
-
-// ── Positions ─────────────────────────────────────────────────────────
-
-/** What position tracking remembers: the cite just made, and the size of the cluster it ended. */
-interface PositionState {
-  previous: Option.Option<Cite>;
-  previousClusterSize: number;
-}
-
-/** The positions of every cite in every cluster, per CSL 1.0.2. */
-function citePositions(clusters: readonly CitationCluster[]): CitePosition[][] {
-  const seen = MutableHashSet.empty<string>();
-  const state: PositionState = {
-    previous: Option.none(),
-    previousClusterSize: 0,
-  };
-  return clusters.map((cluster) => {
-    const positions = cluster.cites.map((cite, index): CitePosition => {
-      const position = positionOf(
-        cite,
-        index === 0 ? state.previousClusterSize : 1,
-        state.previous,
-        seen,
-      );
-      MutableHashSet.add(seen, cite.id);
-      state.previous = Option.some(cite);
-      return position;
-    });
-    state.previousClusterSize = cluster.cites.length;
-    if (Array.isReadonlyArrayEmpty(cluster.cites)) state.previous = Option.none();
-    return positions;
-  });
-}
-
-/**
- * One cite's position. It is `ibid` when the cite just before (in this
- * cluster, or alone in the cluster before) cites the same source: plain
- * `ibid` when their locators match, `ibid-with-locator` when this one adds
- * or changes a locator, and `subsequent` when only the earlier one had a
- * locator.
- */
-function positionOf(
-  cite: Cite,
-  precedingCount: number,
-  previous: Option.Option<Cite>,
-  seen: MutableHashSet.MutableHashSet<string>,
-): CitePosition {
-  if (!MutableHashSet.has(seen, cite.id)) return "first";
-  const before = Option.filter(previous, (prior) => prior.id === cite.id && precedingCount === 1);
-  if (Option.isNone(before)) return "subsequent";
-  const locator = (cite.locator ?? "").trim();
-  const priorLocator = (before.value.locator ?? "").trim();
-  if (locator === priorLocator) return "ibid";
-  return String.isEmpty(locator) ? "subsequent" : "ibid-with-locator";
 }
 
 // ── Rendering clusters ────────────────────────────────────────────────
@@ -752,16 +593,6 @@ function renderNote(
 
 // ── The pass ──────────────────────────────────────────────────────────
 
-/** Ids in first-appearance order, each once. */
-function uniqueInOrder(ids: Iterable<string>): string[] {
-  const seen = MutableHashSet.empty<string>();
-  return Array.filter(Array.fromIterable(ids), (id) => {
-    if (MutableHashSet.has(seen, id)) return false;
-    MutableHashSet.add(seen, id);
-    return true;
-  });
-}
-
 /**
  * The bibliography's ids in display order: cited then `nocite`d, numbered in
  * that order for a numeric style, sorted by the style's key otherwise.
@@ -838,6 +669,9 @@ export function renderCitations(
   options: RenderCitationsOptions,
 ): RenderedCitations {
   const entries = Array.fromIterable(records);
+  if (options.style.process !== undefined) {
+    return options.style.process(clusters, entries, options);
+  }
   const byId = HashMap.fromIterable(entries);
   const locale = options.locale ?? enLocale;
   const settings = inTextSettings(options.style, locale);

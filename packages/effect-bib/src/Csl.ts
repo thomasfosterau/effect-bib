@@ -15,7 +15,44 @@
  * @since 0.8.0
  */
 
-export * from "./csl/ast.ts";
-export * from "./csl/locale.ts";
+export type {
+  CslBibliography,
+  CslChooseNode,
+  CslCitation,
+  CslCondition,
+  CslDateNode,
+  CslGroupNode,
+  CslInfo,
+  CslInline,
+  CslLabelNode,
+  CslLabelOptions,
+  CslLayout,
+  CslNameNode,
+  CslNameOptions,
+  CslNamePart,
+  CslNamesNode,
+  CslNumberForm,
+  CslNumberNode,
+  CslPrecedes,
+  CslRenderNode,
+  CslSection,
+  CslSortKey,
+  CslStyleAst,
+  CslTest,
+  CslTextNode,
+  CslTextSource,
+} from "./csl/ast.ts";
+export { CslGivenNameRule, CslPageRangeFormat } from "./csl/ast.ts";
+export {
+  type CslDateFormat,
+  type CslDatePart,
+  CslLocale,
+  type CslLocalePart,
+  type CslTerm,
+  type CslTermForm,
+  type CslTermForms,
+} from "./csl/locale.ts";
+export { enCslLocale } from "./csl/locale-en.ts";
+export { type CslAffixes, type CslFormatting, CslTextCase } from "./csl/shared.ts";
 export * from "./csl/style.ts";
 export { CslXmlError } from "./csl/xml.ts";

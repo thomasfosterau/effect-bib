@@ -12,7 +12,26 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 ## CSL styles and locales (`/Csl`)
 
-**`CslStyle.fromXml(xml)`** loads a [CSL 1.0.2 style](https://github.com/citation-style-language/styles) document at runtime and returns its typed AST plus a ready-to-use `CitationStyle` (`style.citationStyle`), so `renderReference` / `renderBibliography` work unchanged. **`CslLocale.fromXml(xml)`** loads a [CSL locale](https://github.com/citation-style-language/locales) — terms in long and short forms, date formats, month names, ordinals, punctuation-in-quote — and **`CslLocale.resolve(id, locales)`** applies the fallback chain (`de-AT` → `de-DE` → `en-US`), merging inherited terms. `enCslLocale` is the built-in US-English locale. The entry reads XML through the experimental `effect/encoding/Xml`, so like `./Xml` it is a subpath of its own and the browser-safe root never reaches it.
+**`CslStyle.fromXml(xml, { locale? })`** loads a [CSL 1.0.2 style](https://github.com/citation-style-language/styles) at runtime. Its `citationStyle` works with every render function, and `ast`, `info` and `locale` are what it read. Pass it to **`renderCitations`** for a whole document: the style then decides the order, positions (`ibid`), disambiguation, year suffixes, collapsing and subsequent-author substitution, and the bibliography, all with their formatting in `rich`. A cluster's `note` is the number of the note it is in, which a note style's `near-note` and "see note 3" need.
+
+A dependent style (one that only points at another, as most journals' do) fails with a `CslXmlError` whose `reason` is `dependent-style` and whose `parent` is the style to load in its place.
+
+```ts
+const { citationStyle } = Effect.runSync(CslStyle.fromXml(xml));
+const { citations, bibliography } = renderCitations(
+  [{ cites: [{ id: "harari", locator: "12-14" }] }],
+  [["harari", sapiens]],
+  { style: citationStyle },
+);
+assert.deepStrictEqual(
+  citations.map(({ text }) => text),
+  ["(Harari, 2015, pp. 12–14)"],
+);
+```
+
+**`CslLocale.fromXml(xml)`** loads a [CSL locale](https://github.com/citation-style-language/locales) and **`CslLocale.resolve(id, locales)`** applies the fallback chain (`de-AT` → `de-DE` → `en-US`), merging inherited terms. `enCslLocale` is the built-in US-English locale, and what a style renders in unless `locale` names another. The locale files are CC BY-SA, so the package does not include them.
+
+The processor runs against the [official CSL test suite](https://github.com/citation-style-language/test-suite); the tests it does not pass, and why, are listed in [its notes](../packages/effect-bib/tests/fixtures/csl/README.md). The entry reads XML through the experimental `effect/encoding/Xml`, so like `./Xml` it is a subpath of its own and the browser-safe root never reaches it.
 
 ## Rich text
 
@@ -20,7 +39,7 @@ Snippets are excerpts of JSDoc `@example`s in the source, which CI compiles and 
 
 ## CSL markup in fields
 
-A record's text variables may carry CSL-JSON's rich-text markup (`<i>`, `<b>`, `<sup>`, `<sub>`, `<span style="font-variant:small-caps;">`, `<span class="nocase">`), kept as text on the record as CSL-JSON keeps it. **`parseCslMarkup(value): RichText`** reads it (anything else that looks like a tag is literal text), **`toCslMarkup(rich)`** writes it back, and **`stripCslMarkup(value)`** is its plain text. All three built-in styles render it (`richField`; Vancouver's `<sub>` / `<sup>` survive in its rich output too), and sorting, plain-string output (`plainField`) and dedup read the plain text. Dates render a range's years (`2001–2003`) and a `literal` date as written.
+A record's text variables may carry CSL-JSON's rich-text markup (`<i>`, `<b>`, `<sup>`, `<sub>`, `<sc>`, `<span style="font-variant:small-caps;">`, `<span class="nocase">`), kept as text on the record as CSL-JSON keeps it. **`parseCslMarkup(value): RichText`** reads it (anything else that looks like a tag is literal text), **`toCslMarkup(rich)`** writes it back, and **`stripCslMarkup(value)`** is its plain text. All three built-in styles render it (`richField`; Vancouver's `<sub>` / `<sup>` survive in its rich output too), and sorting, plain-string output (`plainField`) and dedup read the plain text. Dates render a range's years (`2001–2003`) and a `literal` date as written.
 
 ```ts
 const title = parseCslMarkup(

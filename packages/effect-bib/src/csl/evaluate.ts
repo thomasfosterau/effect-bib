@@ -1,647 +1,800 @@
 /**
- * The CSL evaluator: renders a parsed style's layout nodes against a
- * {@link BiblioRecord} to rich text. Name formatting (initialisation,
- * particles, `et-al-min` / `use-first`, `and`), date and number formatting,
- * `text-case` (title and sentence case, respecting `nocase`), `strip-periods`,
- * punctuation-in-quote, affixes and delimiters, and group suppression (a group
- * whose children all render empty produces nothing, affixes included).
- * Pure and deterministic: a function of `(record, style AST, locale)`.
+ * The CSL evaluator: renders a style's nodes for one item. It walks the
+ * nodes in order, because what one renders can change a later one: a variable
+ * that stood in for missing names isn't rendered again, and only the first
+ * year takes a year suffix.
  *
  * @module effect-bib/csl/evaluate
  * @since 0.8.0
  */
 
+import { constant } from "effect/Function";
 import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
+import * as HashSet from "effect/HashSet";
 import * as Match from "effect/Match";
+import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import * as String from "effect/String";
-import {
-  type BiblioRecord,
-  type CslDate,
-  CslDate as CslDateSchema,
-  type CslName,
-  CslName as CslNameSchema,
-  yearOf,
-} from "../Record.ts";
-import { authorYearTitleSortKey, familyName, givenInitials, sortFamily } from "../render/format.ts";
-import { parseCslMarkup, stripCslMarkup } from "../render/markup.ts";
-import { concat, isBlank, text, type RichText, toPlainText } from "../render/rich.ts";
+import { CslDate, type CslJsonItem, CslName } from "../Record.ts";
+import type { CitePosition } from "../render/types.ts";
 import type {
-  CslAffixes,
-  CslCondition,
+  CslChooseNode,
   CslDateNode,
-  CslLabelNode,
-  CslLayout,
-  CslMacro,
+  CslGroupNode,
+  CslInline,
+  CslLabelOptions,
   CslNameOptions,
   CslNamesNode,
   CslNumberNode,
   CslRenderNode,
-  CslTextCase,
+  CslStyleAst,
+  CslTest,
   CslTextNode,
 } from "./ast.ts";
-import { CslLocale, type CslLocale as CslLocaleType } from "./locale.ts";
+import { renderDate, shownParts, sortableDate, spanOf } from "./dates.ts";
+import { CslLocale, type CslLocale as Locale, type CslTermForm } from "./locale.ts";
+import {
+  eachName,
+  joinNames,
+  type NameDistinction,
+  nameStyleOf,
+  noDistinction,
+  type NameStyle,
+  shownNames,
+} from "./names.ts";
+import {
+  eachNumber,
+  genderOf,
+  isNumeric,
+  isSeveral,
+  longOrdinal,
+  ordinal,
+  pageRanges,
+  roman,
+} from "./numbers.ts";
+import {
+  affixed,
+  formatted,
+  fromField,
+  isEmpty,
+  joined,
+  mapText,
+  type Output,
+  plainText,
+  text,
+} from "./output.ts";
+import type { CslTextCase } from "./shared.ts";
+import { applyTextCase } from "./text-case.ts";
 
 /**
- * The inputs one evaluation is threaded: the record, the locale, and the
- * style's macros.
+ * What a cite adds to its item, or a bibliography to its entry.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
-export interface CslEvalContext {
-  readonly record: BiblioRecord;
-  readonly locale: CslLocaleType;
-  readonly macros: HashMap.HashMap<string, CslMacro>;
+export interface CiteContext {
+  readonly locator?: string;
+  readonly label?: string;
+  readonly position?: CitePosition;
+  readonly isNearNote?: boolean;
+  readonly citationNumber?: number;
+  readonly firstNote?: number;
+  readonly yearSuffix?: string;
+  /** Whether names and year suffixes couldn't tell the cite from another's. */
+  readonly isAmbiguous?: boolean;
+  readonly distinction?: NameDistinction;
+  /** Leaves the first names out, as they are the cite before's or in the prose. */
+  readonly withoutNames?: boolean;
 }
 
-// ── Record variable access ────────────────────────────────────────────────
-
 /**
- * The record's slots as a plain string-keyed map, decoded through Schema so
- * an arbitrary CSL variable name is read without a cast.
- */
-const fieldsOf = (record: BiblioRecord): Option.Option<Readonly<Record<string, Schema.Json>>> =>
-  Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json))(record);
-
-/** A text variable of the record, when present and non-blank.  *
- * @since 0.8.0
- */
-const textVariable = (record: BiblioRecord, name: string): Option.Option<string> =>
-  Option.flatMap(fieldsOf(record), (fields) =>
-    Option.filter(Schema.decodeUnknownOption(Schema.String)(fields[name]), String.isNonEmpty),
-  );
-
-/** A name variable of the record, decoded total, when present. */
-const namesVariable = (record: BiblioRecord, name: string): Option.Option<readonly CslName[]> =>
-  Option.flatMap(fieldsOf(record), (fields) =>
-    Schema.decodeUnknownOption(Schema.Array(CslNameSchema))(fields[name]),
-  );
-
-/** A date variable of the record, decoded total, when present. */
-const dateVariable = (record: BiblioRecord, name: string): Option.Option<CslDate> =>
-  Option.flatMap(fieldsOf(record), (fields) =>
-    Schema.decodeUnknownOption(CslDateSchema)(fields[name]),
-  );
-
-/** Whether a variable is present (any non-empty value). */
-const variablePresent = (record: BiblioRecord, name: string): boolean => {
-  const raw = Option.flatMap(fieldsOf(record), (fields) => Option.fromNullishOr(fields[name]));
-  if (Option.isNone(raw)) return false;
-  const asString = Schema.decodeUnknownOption(Schema.String)(raw.value);
-  if (Option.isSome(asString)) return String.isNonEmpty(asString.value);
-  const asArray = Schema.decodeUnknownOption(Schema.Array(Schema.Unknown))(raw.value);
-  if (Option.isSome(asArray)) return Array.isReadonlyArrayNonEmpty(asArray.value);
-  return true;
-};
-
-/** Whether a text variable is present and numeric. */
-const isNumericVariable = (record: BiblioRecord, name: string): boolean =>
-  Option.exists(textVariable(record, name), (value) => /^-?\d+(\.\d+)?$/.test(value));
-
-// ── Text transforms ───────────────────────────────────────────────────────
-
-/** One text run under `capitalize-all` (each word's first letter uppercased, the rest kept). */
-const titleCaseText = (value: string): string =>
-  value.replace(
-    /(^|[^\p{L}\p{N}])(\p{L})/gu,
-    (_match, boundary: string, letter: string) => boundary + letter.toUpperCase(),
-  );
-
-/**
- * One text run under `sentence` / `capitalize-first`, given whether a cased
- * letter has been seen yet anywhere earlier in the rich text: the first
- * letter of the whole output is uppercased (and for `sentence` the rest
- * lowercased), the rest of the run follows.
- */
-const leadCaseText = (
-  value: string,
-  seen: boolean,
-  lowerRest: boolean,
-): readonly [string, boolean] => {
-  const match = /\p{L}/u.exec(value);
-  if (match === null) return [lowerRest && seen ? value.toLowerCase() : value, seen];
-  if (seen) return [lowerRest ? value.toLowerCase() : value, true];
-  return [
-    value.slice(0, match.index) +
-      match[0].toUpperCase() +
-      (lowerRest ? value.slice(match.index + 1).toLowerCase() : value.slice(match.index + 1)),
-    true,
-  ];
-};
-
-/**
- * Applies a CSL `text-case` to rich text, leaving `NoCase` spans (CSL's
- * `<span class="nocase">`) untouched. `sentence` and `capitalize-first`
- * see the whole output: its first cased letter is the one capitalised.
+ * What every item of a section is rendered with.
  *
- * @since 0.8.0
+ * @since 0.9.0
  */
-const applyTextCase = (rich: RichText, textCase: CslTextCase): RichText => {
-  if (textCase === "upper" || textCase === "lower") {
-    const transform =
-      textCase === "upper"
-        ? (value: string) => value.toUpperCase()
-        : (value: string) => value.toLowerCase();
-    return Array.map(rich, (node) => {
-      if (Predicate.isTagged(node, "Text")) return { _tag: "Text", text: transform(node.text) };
-      if (Predicate.isTagged(node, "NoCase")) return node;
-      return { ...node, children: applyTextCase(node.children, textCase) };
-    });
-  }
-  if (textCase === "capitalize-all") {
-    return Array.map(rich, (node) => {
-      if (Predicate.isTagged(node, "Text")) return { _tag: "Text", text: titleCaseText(node.text) };
-      if (Predicate.isTagged(node, "NoCase")) return node;
-      return { ...node, children: applyTextCase(node.children, textCase) };
-    });
-  }
-  const lowerRest = textCase === "sentence";
-  const state = { seen: false };
-  const walk = (nodes: RichText): RichText =>
-    Array.map(nodes, (node) => {
-      if (Predicate.isTagged(node, "Text")) {
-        const [next, seen] = leadCaseText(node.text, state.seen, lowerRest);
-        state.seen = seen;
-        return { _tag: "Text" as const, text: next };
-      }
-      if (Predicate.isTagged(node, "NoCase")) {
-        state.seen = true;
-        return node;
-      }
-      return { ...node, children: walk(node.children) };
-    });
-  return walk(rich);
-};
+export interface SectionContext {
+  readonly ast: CslStyleAst;
+  readonly locale: Locale;
+  readonly names: CslNameOptions;
+  readonly namesDelimiter: string;
+  /** Whether the style puts the year suffix itself, not after the year. */
+  readonly placesYearSuffix: boolean;
+}
 
-/**
- * Removes every period from rich text (CSL's `strip-periods`).
- *
- * @since 0.8.0
- */
-const stripPeriodsRich = (rich: RichText): RichText =>
-  Array.map(rich, (node) =>
-    Predicate.isTagged(node, "Text")
-      ? { _tag: "Text", text: node.text.replace(/\./g, "") }
-      : { ...node, children: stripPeriodsRich(node.children) },
+interface Scope extends SectionContext {
+  readonly item: CslJsonItem;
+  readonly cite: CiteContext;
+  readonly sortNames: Option.Option<CslNameOptions>;
+  readonly state: State;
+  readonly depth: number;
+}
+
+/** What rendering an item changes as it goes. */
+interface State {
+  /** Variables that stood in for names, which aren't rendered again. */
+  readonly spent: MutableHashSet.MutableHashSet<string>;
+  hasNames: boolean;
+  isSubstituting: boolean;
+  hasSuffix: boolean;
+  /** How many more nodes may render, so that macros can't grow without end. */
+  budget: number;
+}
+
+/** Macros nest a few deep in real styles. */
+const MAX_DEPTH = 64;
+const MAX_NODES = 50_000;
+
+/** What a node rendered, and whether it read variables and any had a value. */
+interface Rendered {
+  readonly output: Output;
+  readonly reads: boolean;
+  readonly hasValue: boolean;
+}
+
+const nothing: Rendered = { output: [], reads: false, hasValue: false };
+const unset: Rendered = { output: [], reads: true, hasValue: false };
+const value = (output: Output): Rendered => ({ output, reads: true, hasValue: !isEmpty(output) });
+
+// ── Variables ─────────────────────────────────────────────────────────────
+
+const decodeNames = Schema.decodeUnknownOption(Schema.Array(CslName));
+const decodeDate = Schema.decodeUnknownOption(CslDate);
+const decodeText = Schema.decodeUnknownOption(Schema.Union([Schema.String, Schema.Finite]));
+
+/** Another name some records, and older styles, have for a variable. */
+const ALIASES = HashMap.make(
+  ["event", "event-title"],
+  ["event-title", "event"],
+  ["title-short", "shortTitle"],
+);
+const NAMES_IN = { "short-container": ["container-title-short", "journalAbbreviation"] } as const;
+
+const NUMBERS = HashSet.fromIterable([
+  "chapter-number",
+  "citation-number",
+  "collection-number",
+  "edition",
+  "first-reference-note-number",
+  "issue",
+  "locator",
+  "number",
+  "number-of-pages",
+  "number-of-volumes",
+  "page",
+  "page-first",
+  "part-number",
+  "printing-number",
+  "section",
+  "supplement-number",
+  "version",
+  "volume",
+]);
+
+const fromItem = (item: CslJsonItem, name: string): Option.Option<string> =>
+  Option.filter(
+    Option.map(decodeText(item[name]), (found) => `${found}`),
+    String.isNonEmpty,
   );
 
-/** Trailing sentence punctuation a punctuation-in-quote locale moves inside the closing quote. */
-const TRAILING_PUNCTUATION = /([.,;:!?]+)(\s*)$/;
-
-/** Splits rich text into its body and its trailing punctuation run. */
-const splitTrailingPunctuation = (rich: RichText): readonly [RichText, string] => {
-  const last = Array.last(rich);
-  if (Option.isNone(last)) return [rich, ""];
-  if (Predicate.isTagged(last.value, "Text")) {
-    const match = TRAILING_PUNCTUATION.exec(last.value.text);
-    if (match === null) return [rich, ""];
-    const punctuation = match[1] ?? "";
-    const rest = last.value.text.slice(0, match.index) + (match[2] ?? "");
-    const body: RichText = String.isNonEmpty(rest)
-      ? [...rich.slice(0, -1), { _tag: "Text", text: rest }]
-      : rich.slice(0, -1);
-    return [body, punctuation];
-  }
-  const [childBody, punctuation] = splitTrailingPunctuation(last.value.children);
-  return [[...rich.slice(0, -1), { ...last.value, children: childBody }], punctuation];
+const fromCite = (cite: CiteContext, name: string): Option.Option<string> => {
+  const found = Match.value(name).pipe(
+    Match.when("locator", () => cite.locator),
+    Match.when("citation-number", () => cite.citationNumber),
+    Match.when("first-reference-note-number", () => cite.firstNote),
+    Match.when("year-suffix", () => cite.yearSuffix),
+    Match.orElse(() => undefined),
+  );
+  return Option.map(Option.fromNullishOr(found), (each) => `${each}`);
 };
 
-/** Wraps rich text in the locale's quotation marks, honouring punctuation-in-quote. */
-const wrapQuotes = (rich: RichText, locale: CslLocaleType): RichText => {
-  if (isBlank(rich)) return rich;
-  const open = Option.getOrElse(CslLocale.term(locale, "open-quote"), () => '"');
-  const close = Option.getOrElse(CslLocale.term(locale, "close-quote"), () => '"');
-  if (!locale.punctuationInQuote) return concat(text(open), rich, text(close));
-  const [body, punctuation] = splitTrailingPunctuation(rich);
-  return concat(text(open), body, text(punctuation + close));
-};
-
-// ── Affixes, delimiters, groups ───────────────────────────────────────────
-
-/** The affix attributes of a render node (a `choose` has none). */
-const affixesOf = (node: CslRenderNode): CslAffixes =>
-  Predicate.isTagged(node, "Choose") ? {} : node;
-
-/** The delimiter a node asks its enclosing group to use before it. */
-const delimiterOf = (node: CslRenderNode): Option.Option<string> =>
-  Option.fromNullishOr(affixesOf(node).delimiter);
-
-/** Wraps non-blank content in the affixes' prefix / suffix. */
-const applyAffixes = (affixes: CslAffixes, content: RichText): RichText => {
-  if (isBlank(content)) return [];
-  return concat(text(affixes.prefix ?? ""), content, text(affixes.suffix ?? ""));
-};
-
-/** Renders one node, affixes included; `None` when it renders nothing. */
-const renderNodeOpt = (node: CslRenderNode, ctx: CslEvalContext): Option.Option<RichText> =>
-  Option.map(contentOf(node, ctx), (content) => applyAffixes(affixesOf(node), content));
-
-/** Joins rendered children with the group's delimiter (a child's own `delimiter` wins). */
-const joinDelimited = (
-  children: readonly CslRenderNode[],
-  delimiter: Option.Option<string>,
-  ctx: CslEvalContext,
-): Option.Option<RichText> => {
-  const parts = Array.getSomes(
-    Array.map(children, (child) =>
-      Option.map(renderNodeOpt(child, ctx), (rich) => ({ rich, delimiter: delimiterOf(child) })),
+/** A label such as `Asth95` made of the names and the year, for a record without its own. */
+const citationLabel = (item: CslJsonItem): Option.Option<string> => {
+  const names = Option.firstSomeOf(
+    Array.map(["author", "editor", "translator"], (name) =>
+      Option.filter(decodeNames(item[name]), Array.isReadonlyArrayNonEmpty),
     ),
   );
-  const present = Array.filter(parts, (part) => !isBlank(part.rich));
-  const first = Array.head(present);
-  if (Option.isNone(first)) return Option.none();
-  const joined = Array.reduce(present.slice(1), first.value.rich, (acc, part) =>
-    concat(
-      acc,
-      text(Option.getOrElse(part.delimiter, () => Option.getOrElse(delimiter, () => ""))),
-      part.rich,
-    ),
-  );
-  return Option.some(joined);
-};
-
-// ── Node content ──────────────────────────────────────────────────────────
-
-const renderTextSource = (node: CslTextNode, ctx: CslEvalContext): Option.Option<RichText> => {
-  const base = Option.firstSomeOf([
-    node.source._tag === "Variable"
-      ? Option.map(textVariable(ctx.record, node.source.variable), parseCslMarkup)
-      : Option.none(),
-    node.source._tag === "Macro"
-      ? Option.map(HashMap.get(ctx.macros, node.source.name), (macro) =>
-          renderNodes(macro.nodes, ctx),
-        )
-      : Option.none(),
-    node.source._tag === "Term"
-      ? Option.map(CslLocale.term(ctx.locale, node.source.term), text)
-      : Option.none(),
-    node.source._tag === "Value" ? Option.some(text(node.source.value)) : Option.none(),
-  ]);
-  return Option.map(base, (rich) => {
-    let out = rich;
-    if (node.stripPeriods === true) out = stripPeriodsRich(out);
-    if (node.textCase !== undefined) out = applyTextCase(out, node.textCase);
-    if (node.quotes === true) out = wrapQuotes(out, ctx.locale);
-    return out;
-  });
-};
-
-/** A number variable formatted per the node's `form` (ordinals via the locale). */
-const formatNumber = (value: string, form: string, locale: CslLocaleType): string => {
-  const int = Number.parseInt(value, 10);
-  if (form === "ordinal" || form === "short-ordinal") {
-    if (Number.isSafeInteger(int) && int >= 1 && int <= 10) {
-      const suffix = CslLocale.term(locale, `ordinal-${globalThis.String(int).padStart(2, "0")}`);
-      if (Option.isSome(suffix)) return `${int}${suffix.value}`;
-    }
-    return Option.match(CslLocale.term(locale, "ordinal"), {
-      onNone: () => value,
-      onSome: (suffix) => `${value}${suffix}`,
-    });
-  }
-  if (form === "long-ordinal") {
-    if (Number.isSafeInteger(int) && int >= 1 && int <= 10) {
-      const word = CslLocale.term(
-        locale,
-        `long-ordinal-${globalThis.String(int).padStart(2, "0")}`,
-      );
-      if (Option.isSome(word)) return word.value;
-    }
-    return value;
-  }
-  return value;
-};
-
-const renderNumber = (node: CslNumberNode, ctx: CslEvalContext): Option.Option<RichText> =>
-  Option.map(textVariable(ctx.record, node.variable), (value) =>
-    text(formatNumber(value, node.form ?? "numeric", ctx.locale)),
-  );
-
-/** One date part's text: year, month (locale month names per form) or day. */
-const datePartText = (
-  name: "year" | "month" | "day",
-  form: Option.Option<string>,
-  values: readonly number[],
-  locale: CslLocaleType,
-): Option.Option<string> => {
-  if (name === "year") {
-    const year = Array.head(values);
-    return Option.map(year, (value) => globalThis.String(value));
-  }
-  if (name === "month") {
-    const month = values[1];
-    if (month === undefined) return Option.none();
-    const formValue = Option.getOrElse(form, () => "long");
-    if (formValue === "long") {
-      return Option.orElse(
-        CslLocale.term(locale, `month-${globalThis.String(month).padStart(2, "0")}`, {
-          form: "long",
-        }),
-        () => Option.some(globalThis.String(month)),
-      );
-    }
-    if (formValue === "short") {
-      return Option.orElse(
-        CslLocale.term(locale, `month-${globalThis.String(month).padStart(2, "0")}`, {
-          form: "short",
-        }),
-        () => Option.some(globalThis.String(month)),
-      );
-    }
-    return Option.some(globalThis.String(month).padStart(2, "0"));
-  }
-  const day = values[2];
-  if (day === undefined) return Option.none();
-  const formValue = Option.getOrElse(form, () => "");
-  return Option.some(
-    formValue.startsWith("numeric")
-      ? globalThis.String(day).padStart(2, "0")
-      : globalThis.String(day),
-  );
-};
-
-const renderDate = (node: CslDateNode, ctx: CslEvalContext): Option.Option<RichText> => {
-  const date = dateVariable(ctx.record, node.variable);
-  if (Option.isNone(date)) return Option.none();
-  const value = date.value;
-  const form = node.form ?? "long";
-  if (form === "text") return Option.map(Option.fromNullishOr(value.literal), text);
-  const dateParts = value["date-parts"] ?? [];
-  const first = Option.getOrElse(Array.head(dateParts), () => [] as const);
-  if (Array.isReadonlyArrayEmpty(dateParts))
-    return Option.map(Option.fromNullishOr(value.literal), text);
-  const parts: ReadonlyArray<{ name: "year" | "month" | "day"; form?: string }> =
-    node.dateParts !== undefined && Array.isReadonlyArrayNonEmpty(node.dateParts)
-      ? node.dateParts
-      : form === "numeric"
-        ? [
-            { name: "month", form: "numeric-leading-zero" },
-            { name: "day", form: "numeric-leading-zero" },
-            { name: "year" },
-          ]
-        : form === "short"
-          ? [{ name: "month", form: "short" }, { name: "day" }, { name: "year" }]
-          : [{ name: "month", form: "long" }, { name: "day" }, { name: "year" }];
-  const numeric = form === "numeric";
-  const rendered = Array.getSomes(
-    Array.map(parts, (part) =>
-      Option.map(
-        datePartText(part.name, Option.fromNullishOr(part.form), first, ctx.locale),
-        (partText) => ({
-          name: part.name,
-          text: partText,
-        }),
+  return Option.map(names, (all) => {
+    const letters = all.length === 1 ? 4 : all.length === 2 ? 2 : all.length === 3 ? 1 : 1;
+    const family = Array.join(
+      Array.map(all.slice(0, 4), (name) =>
+        (name.family ?? name.literal ?? "").replace(/^\p{Ll}+\s+/u, "").slice(0, letters),
       ),
-    ),
-  );
-  if (Array.isReadonlyArrayEmpty(rendered)) return Option.none();
-  const circa =
-    value.circa !== undefined && value.circa !== false && value.circa !== "false"
-      ? Option.map(CslLocale.term(ctx.locale, "circa", { form: "short" }), (term) => `${term} `)
-      : Option.none();
-  const body = Array.reduce(
-    rendered,
-    Option.getOrElse(circa, () => ""),
-    (acc, part, index) => {
-      if (index === 0) return acc + part.text;
-      const previous = rendered[index - 1];
-      const separator =
-        !numeric && part.name === "year" && previous?.name === "day" ? ", " : numeric ? "/" : " ";
-      return acc + separator + part.text;
-    },
-  );
-  return Option.some(text(body));
-};
-
-/** One name under the `cs:name` options. */
-/** The given-name part of one name: initialised when the style asks, else as written. */
-const givenPartOf = (name: CslName, options: CslNameOptions): string => {
-  if (name.given === undefined) return "";
-  if (options.initializeWith === undefined) return name.given;
-  return givenInitials(name.given, {
-    periods: options.initializeWith.includes("."),
-    spaced: options.initializeWith.includes(" "),
+      "",
+    );
+    const year = Option.match(Option.flatMap(decodeDate(item["issued"]), spanOf), {
+      onNone: constant(""),
+      onSome: ({ from }) => `${from.year}`.slice(-2),
+    });
+    return `${family}${year}`;
   });
 };
 
-/** One name assembled family-first or given-first. */
-const joinNameParts = (
-  family: string,
-  given: string,
-  familyFirst: boolean,
-  separator: string,
-): string => {
-  if (String.isNonEmpty(given)) {
-    return familyFirst ? `${family}${separator}${given}` : `${given} ${family}`;
-  }
-  return family;
-};
-
-const formatOneName = (name: CslName, options: CslNameOptions, isFirst: boolean): string => {
-  if (name.literal !== undefined) return name.literal;
-  const family = familyName(name);
-  if ((options.form ?? "long") === "short") return family;
-  const familyFirst =
-    options.nameAsSortOrder === "all" || (options.nameAsSortOrder === "first" && isFirst);
-  const base = joinNameParts(
-    family,
-    givenPartOf(name, options),
-    familyFirst,
-    options.sortSeparator ?? ", ",
-  );
-  if (name.suffix === undefined) return base;
-  return familyFirst ? `${base}, ${name.suffix}` : `${base} ${name.suffix}`;
-};
-
-/** A name list under the `cs:names` node, with `et-al` elision and the `and` joiner. */
-/** The elided list: the first `useFirst` names, then the et-al term. */
-const elidedNames = (
-  names: readonly CslName[],
-  options: CslNameOptions,
-  delimiter: string,
-  etAlTerm: Option.Option<string>,
-  locale: CslLocaleType,
-): RichText => {
-  const shown = names.slice(0, options.useFirst ?? 1);
-  const head = shown
-    .map((name, index) => formatOneName(name, options, index === 0))
-    .join(delimiter);
-  const term = Option.orElse(etAlTerm, () => CslLocale.term(locale, "et-al"));
-  return text(`${head}${delimiter}${Option.getOrElse(term, () => "et al.")}`);
-};
-
-/** The joiner before the last name: the `and` term / symbol, else the delimiter. */
-const lastJoinerOf = (
-  options: CslNameOptions,
-  delimiter: string,
-  locale: CslLocaleType,
-): string => {
-  if (options.and === undefined) return delimiter;
-  const andText =
-    options.and === "text"
-      ? Option.getOrElse(CslLocale.term(locale, "and"), () => "&")
-      : options.and === "symbol"
-        ? "&"
-        : options.and;
-  const leading = options.delimiterPrecedesLast === "never" ? "" : delimiter;
-  const trailing = options.and === "text" || options.and === "symbol" ? " " : "";
-  return `${leading}${andText}${trailing}`;
-};
-
-const formatNames = (
-  names: readonly CslName[],
-  node: CslNamesNode,
-  locale: CslLocaleType,
-): RichText => {
-  const options = node.name;
-  if ((options.form ?? "long") === "count") return text(globalThis.String(names.length));
-  const delimiter = options.delimiter ?? ", ";
-  if (options.etAlMin !== undefined && names.length >= options.etAlMin) {
-    return elidedNames(
-      names,
-      options,
-      delimiter,
-      node.etAlTerm !== undefined ? CslLocale.term(locale, node.etAlTerm) : Option.none(),
-      locale,
+/** A text variable, from the cite or the item. */
+const textVariable = (scope: Pick<Scope, "item" | "cite">, name: string): Option.Option<string> => {
+  const { item, cite } = scope;
+  if (name === "page-first") {
+    return Option.orElse(fromItem(item, name), () =>
+      Option.map(fromItem(item, "page"), (page) => page.replace(/\s*[-–—,&].*$/, "")),
     );
   }
-  const rendered = names.map((name, index) => formatOneName(name, options, index === 0));
-  const head = rendered.slice(0, -1);
-  if (Array.isReadonlyArrayEmpty(head)) return text(rendered[0] ?? "");
-  return text(
-    `${head.join(delimiter)}${lastJoinerOf(options, delimiter, locale)}${rendered[rendered.length - 1] ?? ""}`,
-  );
-};
-
-const renderNames = (node: CslNamesNode, ctx: CslEvalContext): Option.Option<RichText> => {
-  const names = Option.flatMap(namesVariable(ctx.record, node.variable), (value) =>
-    Array.isReadonlyArrayNonEmpty(value) ? Option.some(value) : Option.none(),
-  );
-  if (Option.isNone(names)) {
-    return node.substitute !== undefined
-      ? Option.some(renderNodes(node.substitute, ctx))
-      : Option.none();
+  if (name === "citation-label") {
+    return Option.orElse(fromItem(item, name), () => citationLabel(item));
   }
-  return Option.some(formatNames(names.value, node, ctx.locale));
+  return Option.firstSomeOf([
+    fromCite(cite, name),
+    fromItem(item, name),
+    Option.flatMap(HashMap.get(ALIASES, name), (alias) => fromItem(item, alias)),
+  ]);
 };
 
-const renderLabel = (node: CslLabelNode, ctx: CslEvalContext): Option.Option<RichText> =>
-  Option.map(textVariable(ctx.record, node.variable), (value) => {
-    const plural =
-      node.plural === "always"
-        ? "multiple"
-        : node.plural === "never"
-          ? "single"
-          : /[-–]/.test(value)
-            ? "multiple"
-            : "single";
-    const term = CslLocale.term(ctx.locale, node.variable, {
-      form: node.form === "short" ? "short" : "long",
-      plural,
-    });
-    let rich = parseCslMarkup(value);
-    if (node.stripPeriods === true) rich = stripPeriodsRich(rich);
-    if (node.textCase !== undefined) rich = applyTextCase(rich, node.textCase);
-    return Option.match(term, {
-      onNone: () => rich,
-      onSome: (termText) => concat(text(`${termText} `), rich),
-    });
+const shortVariable = (scope: Scope, name: string): Option.Option<string> =>
+  Option.firstSomeOf(
+    Array.map(
+      [...(name === "container-title" ? NAMES_IN["short-container"] : []), `${name}-short`, name],
+      (each) => textVariable(scope, each),
+    ),
+  );
+
+/** The term a locator counts: `sub verbo` is `sub-verbo` to a locale. */
+const labelOf = ({ label = "page" }: CiteContext): string => label.replace(/ /g, "-");
+
+const isEnglish = ({ item, locale }: Pick<Scope, "item" | "locale">): boolean =>
+  Option.match(fromItem(item, "language"), {
+    onNone: () => locale.id.startsWith("en"),
+    onSome: (language) => /^en(?:-|_|$)/i.test(language) || /^english$/i.test(language),
   });
 
-/** Whether an `if` / `else-if` condition holds for the record. */
-const conditionMatches = (condition: CslCondition, record: BiblioRecord): boolean => {
-  const tests: boolean[] = [];
-  if (condition.types !== undefined) tests.push(condition.types.includes(record.type));
-  if (condition.variables !== undefined) {
-    tests.push(Array.some(condition.variables, (variable) => variablePresent(record, variable)));
-  }
-  if (condition.isNumeric !== undefined) {
-    tests.push(Array.every(condition.isNumeric, (variable) => isNumericVariable(record, variable)));
-  }
-  if (Array.isReadonlyArrayEmpty(tests)) return false;
-  if (condition.match === "any") return Array.some(tests, (test) => test);
-  if (condition.match === "none") return !Array.some(tests, (test) => test);
-  return Array.every(tests, (test) => test);
+const cased = (scope: Scope, output: Output, textCase?: CslTextCase): Output =>
+  textCase === undefined ? output : applyTextCase(output, textCase, isEnglish(scope));
+
+const withoutPeriods = (output: Output): Output =>
+  mapText(output, (each) => each.replaceAll(".", ""));
+
+/** A node's own formatting and affixes around what it rendered. */
+const dressed = (node: CslInline, output: Output): Output => {
+  const whole = affixed(node, formatted(node, output));
+  return node.display === undefined || isEmpty(whole)
+    ? whole
+    : [{ kind: "display", display: node.display, children: whole }];
 };
 
-const contentOf = (node: CslRenderNode, ctx: CslEvalContext): Option.Option<RichText> =>
-  Match.value(node).pipe(
-    Match.when({ _tag: "Text" }, (textNode) => renderTextSource(textNode, ctx)),
-    Match.when({ _tag: "Number" }, (numberNode) => renderNumber(numberNode, ctx)),
-    Match.when({ _tag: "Date" }, (dateNode) => renderDate(dateNode, ctx)),
-    Match.when({ _tag: "Names" }, (namesNode) => renderNames(namesNode, ctx)),
-    Match.when({ _tag: "Label" }, (labelNode) => renderLabel(labelNode, ctx)),
-    Match.when({ _tag: "Group" }, (groupNode) =>
-      joinDelimited(groupNode.children, Option.fromNullishOr(groupNode.delimiter), ctx),
-    ),
-    Match.when({ _tag: "Choose" }, (chooseNode) => {
-      const found = Array.findFirst(chooseNode.branches, (candidate) =>
-        conditionMatches(candidate.condition, ctx.record),
-      );
-      const nodes = Option.getOrElse(
-        Option.flatMap(found, (matched) => Option.some(matched.nodes)),
-        () => chooseNode.elseNodes,
-      );
-      return nodes !== undefined ? Option.some(renderNodes(nodes, ctx)) : Option.none();
+// ── Text, numbers and labels ──────────────────────────────────────────────
+
+const termForm = (form?: string): CslTermForm =>
+  form === "short" || form === "verb" || form === "verb-short" || form === "symbol" ? form : "long";
+
+const rangeDelimiter = (locale: Locale): string =>
+  Option.getOrElse(CslLocale.term(locale, "page-range-delimiter"), constant("–"));
+
+/** The words a locale joins the last of a list with. */
+const andTerms = (locale: Locale): readonly string[] =>
+  Array.filter(
+    [
+      "and",
+      "et",
+      ...Array.getSomes([
+        CslLocale.term(locale, "and"),
+        CslLocale.term(locale, "and", { form: "symbol" }),
+      ]),
+    ],
+    String.isNonEmpty,
+  );
+
+/** `&` in a locator as the locale writes it. */
+const withSymbol = (found: string, locale: Locale): string =>
+  Option.match(CslLocale.term(locale, "and", { form: "symbol" }), {
+    onNone: constant(found),
+    onSome: (symbol) => found.replaceAll("&", symbol),
+  });
+
+/** A variable whose value is a number, or numbers, as text. */
+const numberText = (scope: Scope, name: string, found: string): string => {
+  const { ast, locale } = scope;
+  const isPage = name === "page" || (name === "locator" && labelOf(scope.cite) === "page");
+  if (isPage) {
+    const pages = name === "locator" ? withSymbol(found, locale) : found;
+    return pageRanges(pages, Option.fromNullishOr(ast.pageRangeFormat), rangeDelimiter(locale));
+  }
+  return isNumeric(found) || name === "locator"
+    ? pageRanges(found, Option.none(), "–")
+    : found.replaceAll(globalThis.String.raw`\-`, "-");
+};
+
+const renderVariable = (scope: Scope, name: string, form?: string): Rendered => {
+  if (MutableHashSet.has(scope.state.spent, name)) return unset;
+  const found = form === "short" ? shortVariable(scope, name) : textVariable(scope, name);
+  if (name === "year-suffix" && Option.isSome(found)) {
+    return value([{ kind: "mark", mark: "year-suffix", children: text(found.value) }]);
+  }
+  if (name === "citation-label" && Option.isSome(found)) {
+    const suffix = text(scope.cite.yearSuffix ?? "");
+    return value([
+      ...text(found.value),
+      ...(isEmpty(suffix)
+        ? []
+        : [{ kind: "mark", mark: "year-suffix", children: suffix } as const]),
+    ]);
+  }
+  return Option.match(found, {
+    onNone: () => (name === "year-suffix" ? nothing : unset),
+    onSome: (each) =>
+      value(
+        HashSet.has(NUMBERS, name) ? fromField(numberText(scope, name, each)) : fromField(each),
+      ),
+  });
+};
+
+/** What a group or a macro shows: without any of its variables, its terms go too. */
+const unlessUnset = (rendered: Rendered): Rendered =>
+  rendered.reads && !rendered.hasValue ? { ...rendered, output: [] } : rendered;
+
+const renderSource = (node: CslTextNode, scope: Scope): Rendered =>
+  Match.value(node.source).pipe(
+    Match.tagsExhaustive({
+      Variable: ({ variable, form }) => renderVariable(scope, variable, form),
+      Macro: ({ name }) =>
+        Option.match(HashMap.get(scope.ast.macros, name), {
+          onNone: () => nothing,
+          onSome: (nodes) =>
+            unlessUnset(renderNodes(nodes, { ...scope, depth: scope.depth + 1 }, "")),
+        }),
+      Term: ({ term, form, plural }): Rendered => ({
+        // "n.d." says something of the item, so a group with nothing else keeps it.
+        ...(term === "no date" ? { reads: true, hasValue: true } : nothing),
+        output: Option.toArray(
+          Option.map(
+            CslLocale.term(scope.locale, term, { form: termForm(form), plural: plural ?? false }),
+            (found) => ({ kind: "mark", mark: "term", children: text(found) }) as const,
+          ),
+        ),
+      }),
+      Value: (source): Rendered => ({ ...nothing, output: fromField(source.value) }),
     }),
+  );
+
+const renderText = (node: CslTextNode, scope: Scope): Rendered => {
+  const rendered = renderSource(node, scope);
+  const periods = node.stripPeriods === true ? withoutPeriods(rendered.output) : rendered.output;
+  const inCase = cased(scope, periods, node.textCase);
+  const output: Output =
+    node.quotes === true && !isEmpty(inCase) ? [{ kind: "quote", children: inCase }] : inCase;
+  return { ...rendered, output: dressed(node, output) };
+};
+
+const renderNumber = (node: CslNumberNode, scope: Scope): Rendered => {
+  const found = MutableHashSet.has(scope.state.spent, node.variable)
+    ? Option.none()
+    : textVariable(scope, node.variable);
+  return Option.match(found, {
+    onNone: () => unset,
+    onSome: (each) => {
+      const gender = genderOf(scope.locale, node.variable);
+      const format = (number: number): string => {
+        if (node.form === "ordinal") return ordinal(number, gender, scope.locale);
+        if (node.form === "long-ordinal") return longOrdinal(number, gender, scope.locale);
+        return node.form === "roman" ? roman(number) : `${number}`;
+      };
+      const written = isNumeric(each)
+        ? text(eachNumber(each, format).replace(/-/g, "–"))
+        : fromField(each);
+      return value(dressed(node, cased(scope, written, node.textCase)));
+    },
+  });
+};
+
+const labelOutput = (
+  term: string,
+  isPlural: boolean,
+  options: CslLabelOptions,
+  scope: Scope,
+): Output => {
+  const found = CslLocale.term(scope.locale, term, {
+    form: termForm(options.form),
+    plural: options.plural === "always" || (options.plural !== "never" && isPlural),
+  });
+  const written = Option.match(found, { onNone: constant([]), onSome: text });
+  return dressed(
+    options,
+    cased(
+      scope,
+      options.stripPeriods === true ? withoutPeriods(written) : written,
+      options.textCase,
+    ),
+  );
+};
+
+/** A label counts as reading its variable, but its term is no value by itself. */
+const renderLabel = (
+  node: CslLabelOptions & { readonly variable: string },
+  scope: Scope,
+): Rendered =>
+  Option.match(textVariable(scope, node.variable), {
+    onNone: () => nothing,
+    onSome: (each) => {
+      const ands = node.variable === "locator" ? andTerms(scope.locale) : [];
+      const isCount = node.variable.startsWith("number-of-");
+      const isPlural = isCount
+        ? Number.parseInt(each, 10) !== 1
+        : isSeveral(each) ||
+          Array.some(ands, (and) => /\d,? /.test(each) && each.includes(` ${and} `));
+      const term = node.variable === "locator" ? labelOf(scope.cite) : node.variable;
+      return { ...nothing, output: labelOutput(term, isPlural, node, scope) };
+    },
+  });
+
+// ── Dates and names ───────────────────────────────────────────────────────
+
+const renderDateNode = (node: CslDateNode, scope: Scope): Rendered => {
+  const date = MutableHashSet.has(scope.state.spent, node.variable)
+    ? Option.none()
+    : decodeDate(scope.item[node.variable]);
+  if (Option.isNone(date)) return unset;
+  const suffix =
+    scope.state.hasSuffix || scope.placesYearSuffix
+      ? Option.none()
+      : Option.map(Option.fromNullishOr(scope.cite.yearSuffix), (each): Output => [
+          { kind: "mark", mark: "year-suffix", children: text(each) },
+        ]);
+  if (Option.isSome(scope.sortNames)) {
+    return value(text(sortableDate(date.value, shownParts(node, scope.locale))));
+  }
+  const written = renderDate(node, date.value, scope.locale, suffix);
+  if (!isEmpty(written)) scope.state.hasSuffix = true;
+  return value(dressed(node, cased(scope, written, node.textCase)));
+};
+
+const namesIn = (scope: Scope, variable: string): readonly CslName[] =>
+  MutableHashSet.has(scope.state.spent, variable)
+    ? []
+    : Option.getOrElse(decodeNames(scope.item[variable]), constant([]));
+
+/** A list of names as one string, the same for the same names. */
+const namesKey = (names: readonly CslName[]): string =>
+  Array.join(
+    Array.map(names, (name) => `${name.family}|${name.given}|${name.literal}`),
+    ";",
+  );
+
+/** The editors who are the translators too go in one list, if the locale has a term for them. */
+const mergedRoles = (
+  lists: ReadonlyArray<{ readonly variable: string; readonly names: readonly CslName[] }>,
+  scope: Scope,
+) => {
+  const [first, second] = lists;
+  const isBoth =
+    lists.length === 2 &&
+    first !== undefined &&
+    second !== undefined &&
+    Array.every(lists, ({ variable }) => variable === "editor" || variable === "translator") &&
+    namesKey(first.names) === namesKey(second.names);
+  const term = Array.findFirst(["editortranslator", "editor-translator"], (name) =>
+    Option.exists(CslLocale.term(scope.locale, name), String.isNonEmpty),
+  );
+  return isBoth && Option.isSome(term) ? [{ ...first, variable: term.value }] : lists;
+};
+
+/** The list each variable of a names node renders, for a bibliography to compare. */
+const renderNamesNode = (node: CslNamesNode, scope: Scope): Rendered => {
+  const lists = mergedRoles(
+    Array.filter(
+      Array.map(node.variables, (variable) => ({ variable, names: namesIn(scope, variable) })),
+      ({ names }) => Array.isReadonlyArrayNonEmpty(names),
+    ),
+    scope,
+  );
+  if (Array.isReadonlyArrayEmpty(lists)) return renderSubstitute(node, scope);
+  if (scope.state.isSubstituting) {
+    Array.forEach(node.variables, (name) => MutableHashSet.add(scope.state.spent, name));
+  }
+  const isFirst = !scope.state.hasNames;
+  scope.state.hasNames = true;
+  if (isFirst && scope.cite.withoutNames === true) {
+    // The names are there, only not shown, so what depends on them stays.
+    return { output: [], reads: true, hasValue: false };
+  }
+  const position = scope.cite.position ?? "first";
+  const base = nameStyleOf(
+    node,
+    scope.names,
+    {
+      ast: scope.ast,
+      locale: scope.locale,
+      distinction: scope.cite.distinction ?? noDistinction,
+      isSorting: Option.isSome(scope.sortNames),
+    },
+    position !== "first",
+  );
+  const style: NameStyle = {
+    ...base,
+    options: { ...base.options, ...Option.getOrElse(scope.sortNames, constant({})) },
+  };
+  if (style.options.form === "count") {
+    const count = Array.reduce(
+      lists,
+      0,
+      (total, { names }) => total + shownNames(names.length, style).shown,
+    );
+    return value(dressed(node, text(count === 0 ? "" : `${count}`)));
+  }
+  const isMarked = isFirst && lists.length === 1;
+  const written = Array.map(lists, ({ variable, names }) => {
+    const people = affixed(
+      style.node,
+      formatted(style.node, joinNames(eachName(names, style), names, style)),
+    );
+    const list: Output = isMarked ? [{ kind: "mark", mark: "names", children: people }] : people;
+    const label =
+      node.label === undefined || Option.isSome(scope.sortNames)
+        ? []
+        : labelOutput(variable, names.length > 1, node.label, scope);
+    return { list, label };
+  });
+  const all = joined(
+    Array.map(written, ({ list, label }) =>
+      node.labelFirst ? [...label, ...list] : [...list, ...label],
+    ),
+    node.delimiter ?? scope.namesDelimiter,
+  );
+  return value(
+    dressed(node, isFirst && !isMarked ? [{ kind: "mark", mark: "names", children: all }] : all),
+  );
+};
+
+/** What stands in for names a record doesn't have: the first substitute that renders. */
+const renderSubstitute = (node: CslNamesNode, scope: Scope): Rendered => {
+  const attempt = (substitutes: readonly CslRenderNode[]): Rendered =>
+    Option.match(Array.head(substitutes), {
+      onNone: () => unset,
+      onSome: (each) => {
+        const isShort = Predicate.isTagged(each, "Names") && each.name === undefined;
+        // `<names variable="editor"/>` takes everything from the names it is for.
+        const full: CslRenderNode = isShort
+          ? {
+              ...each,
+              ...(node.name !== undefined && { name: node.name }),
+              ...(node.etAl !== undefined && { etAl: node.etAl }),
+              ...(each.label === undefined && node.label !== undefined && { label: node.label }),
+              labelFirst: node.labelFirst,
+            }
+          : each;
+        const wasSubstituting = scope.state.isSubstituting;
+        scope.state.isSubstituting = true;
+        const rendered = renderNode(full, scope);
+        scope.state.isSubstituting = wasSubstituting;
+        if (isEmpty(rendered.output)) {
+          return rendered.reads &&
+            Predicate.isTagged(each, "Names") &&
+            scope.cite.withoutNames === true &&
+            scope.state.hasNames
+            ? rendered
+            : attempt(substitutes.slice(1));
+        }
+        Array.forEach(variablesOf(full, scope, 0), (name) =>
+          MutableHashSet.add(scope.state.spent, name),
+        );
+        const isFirst = !scope.state.hasNames;
+        scope.state.hasNames = true;
+        if (isFirst && scope.cite.withoutNames === true) return unset;
+        return {
+          ...rendered,
+          reads: true,
+          hasValue: true,
+          output: isFirst
+            ? [{ kind: "mark", mark: "names", children: rendered.output }]
+            : rendered.output,
+        };
+      },
+    });
+  const rendered = attempt(node.substitute);
+  return { ...rendered, output: dressed(node, rendered.output) };
+};
+
+/** The variables a node that rendered took its text from. */
+const variablesOf = (node: CslRenderNode, scope: Scope, depth: number): readonly string[] => {
+  if (depth > MAX_DEPTH || scope.state.budget <= 0) return [];
+  scope.state.budget -= 1;
+  const inside = (nodes: readonly CslRenderNode[]) =>
+    Array.flatMap(nodes, (each) => variablesOf(each, scope, depth + 1));
+  return Match.value(node).pipe(
+    Match.tagsExhaustive({
+      Text: ({ source }) =>
+        Predicate.isTagged(source, "Variable")
+          ? [source.variable]
+          : Predicate.isTagged(source, "Macro")
+            ? inside(Option.getOrElse(HashMap.get(scope.ast.macros, source.name), constant([])))
+            : [],
+      Number: ({ variable }) => [variable],
+      Date: ({ variable }) => [variable],
+      Label: constant([]),
+      Names: ({ variables }) => variables,
+      Group: ({ children }) => inside(children),
+      Choose: (choose) => inside(chosen(choose, scope)),
+    }),
+  );
+};
+
+// ── Groups and conditions ─────────────────────────────────────────────────
+
+const renderNodes = (
+  nodes: readonly CslRenderNode[],
+  scope: Scope,
+  delimiter: string,
+): Rendered => {
+  const all = Array.map(nodes, (node) => renderNode(node, scope, delimiter));
+  return {
+    output: joined(
+      Array.map(all, ({ output }) => output),
+      delimiter,
+    ),
+    reads: Array.some(all, ({ reads }) => reads),
+    hasValue: Array.some(all, ({ hasValue }) => hasValue),
+  };
+};
+
+const renderGroup = (node: CslGroupNode, scope: Scope): Rendered => {
+  const inside = renderNodes(node.children, scope, node.delimiter ?? "");
+  const output = dressed(node, unlessUnset(inside).output);
+  return { output, reads: inside.reads, hasValue: inside.hasValue };
+};
+
+const POSITIONS = {
+  first: ["first"],
+  subsequent: ["subsequent"],
+  ibid: ["ibid", "subsequent"],
+  "ibid-with-locator": ["ibid-with-locator", "ibid", "subsequent"],
+} as const satisfies Record<CitePosition, readonly string[]>;
+
+const hasVariable = (scope: Scope, name: string): boolean =>
+  Option.isSome(textVariable(scope, name)) ||
+  Option.exists(decodeNames(scope.item[name]), Array.isReadonlyArrayNonEmpty) ||
+  Option.exists(decodeDate(scope.item[name]), (date) => String.isNonEmpty(sortableDate(date)));
+
+const holds = ({ kind, value: wanted }: CslTest, scope: Scope): boolean => {
+  const { item, cite } = scope;
+  const positions: readonly string[] = [
+    ...(cite.position === undefined ? [] : POSITIONS[cite.position]),
+    ...(cite.isNearNote === true ? ["near-note"] : []),
+  ];
+  return Match.value(kind).pipe(
+    Match.when("type", () => item["type"] === wanted),
+    Match.when("variable", () => hasVariable(scope, wanted)),
+    Match.when("is-numeric", () => Option.exists(textVariable(scope, wanted), isNumeric)),
+    Match.when("is-uncertain-date", () =>
+      Option.exists(
+        decodeDate(item[wanted]),
+        ({ circa }) => circa !== undefined && circa !== false && circa !== "" && circa !== 0,
+      ),
+    ),
+    Match.when(
+      "locator",
+      () => cite.locator !== undefined && labelOf(cite) === wanted.replace(/ /g, "-"),
+    ),
+    Match.when("position", () => Array.contains(positions, wanted)),
+    Match.when("disambiguate", () => (cite.isAmbiguous ?? false) === (wanted === "true")),
     Match.exhaustive,
   );
-
-/**
- * Renders a sequence of nodes (a macro body, a choose branch) to rich text,
- * dropping the ones that render empty.
- *
- * @since 0.8.0
- */
-const renderNodes = (nodes: readonly CslRenderNode[], ctx: CslEvalContext): RichText =>
-  Array.flatten(
-    Array.map(nodes, (node) => Option.getOrElse(renderNodeOpt(node, ctx), () => [] as const)),
-  );
-
-/**
- * Renders a `cs:layout` to rich text: its nodes joined by the layout's
- * delimiter (a node's own `delimiter` wins), wrapped in the layout's affixes.
- *
- * @since 0.8.0
- */
-export const renderLayout = (layout: CslLayout, ctx: CslEvalContext): RichText =>
-  Option.match(joinDelimited(layout.nodes, Option.fromNullishOr(layout.delimiter), ctx), {
-    onNone: () => [] as const,
-    onSome: (content) => applyAffixes(layout, content),
-  });
-
-/** A macro's plain-text rendering, for sort keys.  *
- * @since 0.8.0
- */
-export const macroPlainText = (name: string, ctx: CslEvalContext): Option.Option<string> =>
-  Option.map(HashMap.get(ctx.macros, name), (macro) => toPlainText(renderNodes(macro.nodes, ctx)));
-
-/** A sort-variable's plain value: text stripped of markup, names by family, dates by year.  *
- * @since 0.8.0
- */
-export const sortVariableText = (record: BiblioRecord, variable: string): string => {
-  const raw = Option.flatMap(fieldsOf(record), (fields) => Option.fromNullishOr(fields[variable]));
-  const asString = Option.flatMap(raw, (value) => Schema.decodeUnknownOption(Schema.String)(value));
-  if (Option.isSome(asString)) return stripCslMarkup(asString.value).toLowerCase();
-  const names = Option.flatMap(raw, (value) =>
-    Schema.decodeUnknownOption(Schema.Array(CslNameSchema))(value),
-  );
-  if (Option.isSome(names) && Array.isReadonlyArrayNonEmpty(names.value)) {
-    return Array.map(names.value, sortFamily).join(" ").toLowerCase();
-  }
-  const date = Option.flatMap(raw, (value) => Schema.decodeUnknownOption(CslDateSchema)(value));
-  if (Option.isSome(date)) {
-    return Option.getOrElse(yearOf(date.value), () => 0)
-      .toString()
-      .padStart(6, "0");
-  }
-  return "";
 };
 
-/** The record's default sort key (no `cs:sort`): author family, year, title.  *
- * @since 0.8.0
+const chosen = (node: CslChooseNode, scope: Scope): readonly CslRenderNode[] =>
+  Option.match(
+    Array.findFirst(node.branches, ({ condition: { tests, match } }) =>
+      match === "all"
+        ? Array.every(tests, (test) => holds(test, scope))
+        : Array.some(tests, (test) => holds(test, scope)) === (match === "any"),
+    ),
+    { onNone: () => node.elseNodes, onSome: ({ nodes }) => nodes },
+  );
+
+/** One node. A `cs:choose` joins what it renders with the `delimiter` of the group it is in. */
+const renderNode = (node: CslRenderNode, scope: Scope, delimiter = ""): Rendered => {
+  if (scope.depth > MAX_DEPTH || scope.state.budget <= 0) return nothing;
+  scope.state.budget -= 1;
+  return Match.value(node).pipe(
+    Match.tagsExhaustive({
+      Text: (each) => renderText(each, scope),
+      Number: (each) => renderNumber(each, scope),
+      Date: (each) => renderDateNode(each, scope),
+      Names: (each) => renderNamesNode(each, scope),
+      Label: (each) => renderLabel(each, scope),
+      Group: (each) => renderGroup(each, scope),
+      Choose: (each) => renderNodes(chosen(each, scope), scope, delimiter),
+    }),
+  );
+};
+
+const scopeOf = (
+  section: SectionContext,
+  item: CslJsonItem,
+  cite: CiteContext,
+  sortNames: Option.Option<CslNameOptions>,
+): Scope => ({
+  ...section,
+  item,
+  cite,
+  sortNames,
+  depth: 0,
+  state: {
+    spent: MutableHashSet.empty(),
+    hasNames: false,
+    isSubstituting: false,
+    hasSuffix: false,
+    budget: MAX_NODES,
+  },
+});
+
+/**
+ * Each node of a layout for one item, those that render nothing left out.
+ *
+ * @since 0.9.0
  */
-export const defaultSortKey = (record: BiblioRecord): string => authorYearTitleSortKey(record);
+export const renderItem = (
+  nodes: readonly CslRenderNode[],
+  section: SectionContext,
+  item: CslJsonItem,
+  cite: CiteContext,
+): readonly Output[] => {
+  const scope = scopeOf(section, item, cite, Option.none());
+  return Array.filter(
+    Array.map(nodes, (node) => renderNode(node, scope).output),
+    (output) => !isEmpty(output),
+  );
+};
+
+/** How names are written to be sorted: every one family name first, in full. */
+const sortable = (limits: CslNameOptions): CslNameOptions => ({
+  ...limits,
+  nameAsSortOrder: "all",
+  sortSeparator: " ",
+  delimiter: "  ",
+});
+
+/**
+ * A macro's text for sorting.
+ *
+ * @since 0.9.0
+ */
+export const sortMacro = (
+  name: string,
+  limits: CslNameOptions,
+  section: SectionContext,
+  item: CslJsonItem,
+  cite: CiteContext,
+): string =>
+  plainText(
+    renderNodes(
+      Option.getOrElse(HashMap.get(section.ast.macros, name), constant([])),
+      scopeOf(section, item, cite, Option.some(sortable(limits))),
+      "",
+    ).output,
+  );
+
+/**
+ * A variable's text for sorting.
+ *
+ * @since 0.9.0
+ */
+export const sortVariable = (
+  name: string,
+  limits: CslNameOptions,
+  section: SectionContext,
+  item: CslJsonItem,
+  cite: CiteContext,
+): string => {
+  const names: CslNamesNode = {
+    _tag: "Names",
+    variables: [name],
+    labelFirst: false,
+    substitute: [],
+  };
+  const scope = scopeOf(section, item, cite, Option.some(sortable(limits)));
+  return Option.firstSomeOf([
+    Option.map(textVariable(scope, name), (found) => plainText(fromField(found))),
+    Option.map(Option.filter(decodeNames(item[name]), Array.isReadonlyArrayNonEmpty), () =>
+      plainText(renderNamesNode(names, scope).output),
+    ),
+    Option.map(decodeDate(item[name]), (date) => sortableDate(date)),
+  ]).pipe(Option.getOrElse(() => ""));
+};

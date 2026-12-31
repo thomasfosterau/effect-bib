@@ -182,6 +182,14 @@ export function renderBibliography(
 ): RenderedBibliography {
   const ctx = resolveContext(options);
   const { style } = options;
+  if (style.process !== undefined) {
+    const entries = Array.map(records, (record, index) => [`${index}`, record] as const);
+    const { bibliography } = style.process([], entries, { nocite: "*" });
+    return {
+      style: style.id,
+      entries: Array.map(bibliography.entries, (entry) => ({ ...entry, id: Option.none() })),
+    };
+  }
   const ordered = orderRecords(records, style);
   const entries: RenderedEntry[] = ordered.map((record, index) => {
     const rich = styleReference(style, record, ctx);
