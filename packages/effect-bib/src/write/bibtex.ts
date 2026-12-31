@@ -6,12 +6,12 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import { GENRES, LANGUAGES } from "../bibtex/fields.ts";
 import type { BiblioRecord, CslDate, CslItemType, CslName } from "../Record.ts";
@@ -98,7 +98,7 @@ const reverse = (
 ): HashMap.HashMap<string, string> =>
   HashMap.union(
     HashMap.fromIterable(
-      Arr.map(Arr.fromIterable(table), ([name, value]) => [value, name] as const),
+      Array.map(Array.fromIterable(table), ([name, value]) => [value, name] as const),
     ),
     HashMap.fromIterable(preferred),
   );
@@ -213,7 +213,9 @@ function bibtexName(name: CslName, dialect: BibtexDialect): string {
 function etAlFields(record: BiblioRecord): HashSet.HashSet<string> {
   const others = record.extra?.["tex.others"];
   return HashSet.fromIterable(
-    P.isIterable(others) ? Arr.filter(Arr.fromIterable(others), P.isString) : [],
+    Predicate.isIterable(others)
+      ? Array.filter(Array.fromIterable(others), Predicate.isString)
+      : [],
   );
 }
 
@@ -223,7 +225,7 @@ function namesField(
   name: string,
   names: Option.Option<readonly CslName[]>,
 ): Option.Option<Field> {
-  if (Option.isNone(names) || Arr.isReadonlyArrayEmpty(names.value)) return Option.none();
+  if (Option.isNone(names) || Array.isReadonlyArrayEmpty(names.value)) return Option.none();
   const list = names.value.map((entry) => bibtexName(entry, writer.dialect));
   const others = HashSet.has(etAlFields(writer.record), name) ? [...list, "others"] : list;
   return Option.some(makeField(name, others.join(" and ")));
@@ -244,12 +246,12 @@ const isoYear = (year: number): string => {
 };
 
 /** One `date-parts` entry as an ISO 8601 date. */
-const isoPoint = (parts: Arr.NonEmptyReadonlyArray<number>): string =>
+const isoPoint = (parts: Array.NonEmptyReadonlyArray<number>): string =>
   [isoYear(parts[0]), ...parts.slice(1, 3).map((part) => pad(part, 2))].join("-");
 
 /** True for a season the EDTF month codes 21–24 can carry. */
 const isSeason = (season: CslDate["season"]): season is number =>
-  P.isNumber(season) && Number.isInteger(season) && season >= 1 && season <= 4;
+  Predicate.isNumber(season) && Number.isInteger(season) && season >= 1 && season <= 4;
 
 const openRange = (date: CslDate): boolean => date.raw?.includes("/") ?? false;
 
@@ -260,7 +262,7 @@ const openRange = (date: CslDate): boolean => date.raw?.includes("/") ?? false;
 function edtf(date: CslDate): Option.Option<string> {
   const parts = date["date-parts"];
   const first = parts?.[0];
-  if (parts === undefined || first === undefined || !Arr.isReadonlyArrayNonEmpty(first)) {
+  if (parts === undefined || first === undefined || !Array.isReadonlyArrayNonEmpty(first)) {
     return Option.fromUndefinedOr(date.literal ?? date.raw);
   }
   if ((parts.length === 1 || first[0] === 0) && openRange(date))
@@ -272,7 +274,7 @@ function edtf(date: CslDate): Option.Option<string> {
       : isoPoint(first);
   const second = parts[1];
   const end =
-    second !== undefined && Arr.isReadonlyArrayNonEmpty(second)
+    second !== undefined && Array.isReadonlyArrayNonEmpty(second)
       ? `/${isoPoint(second)}${circa}`
       : "";
   return Option.some(`${start}${circa}${end}`);
@@ -286,7 +288,8 @@ const dateField = (name: string, date: Option.Option<CslDate>): Option.Option<Fi
 function issuedFields(writer: Writer): Field[] {
   const issued = writer.record.issued;
   if (issued === undefined) return [];
-  if (writer.dialect === "biblatex") return Arr.fromOption(dateField("date", Option.some(issued)));
+  if (writer.dialect === "biblatex")
+    return Array.fromOption(dateField("date", Option.some(issued)));
   const parts = issued["date-parts"];
   const dateParts = parts?.[0];
   const single =
@@ -298,10 +301,10 @@ function issuedFields(writer: Writer): Field[] {
     !isSeason(issued.season) &&
     (issued.circa === undefined || issued.circa === false || issued.circa === 0);
   if (!single || dateParts === undefined)
-    return Arr.fromOption(dateField("year", Option.some(issued)));
+    return Array.fromOption(dateField("year", Option.some(issued)));
   const [year, month, day] = dateParts;
   if (year === undefined || month === undefined)
-    return Arr.fromOption(dateField("year", Option.some(issued)));
+    return Array.fromOption(dateField("year", Option.some(issued)));
   return [
     makeField("year", year < 0 ? isoYear(year) : year.toString()),
     makeField("month", MONTH_MACROS[month - 1] ?? month.toString(), month >= 1 && month <= 12),
@@ -439,8 +442,8 @@ function optionsField(record: BiblioRecord): Option.Option<Field> {
     ...(record.translator ?? []),
     ...(record["container-author"] ?? []),
   ];
-  const nonDropping = Arr.some(names, (name) => name["non-dropping-particle"] !== undefined);
-  const dropping = Arr.some(names, (name) => name["dropping-particle"] !== undefined);
+  const nonDropping = Array.some(names, (name) => name["non-dropping-particle"] !== undefined);
+  const dropping = Array.some(names, (name) => name["dropping-particle"] !== undefined);
   return nonDropping && !dropping
     ? Option.some(makeField("options", "useprefix=true"))
     : Option.none();
@@ -448,10 +451,10 @@ function optionsField(record: BiblioRecord): Option.Option<Field> {
 
 /** The `tex.<field>` passthrough the parser kept, written back when no mapping wrote the field. */
 function passthroughFields(writer: Writer, written: HashSet.HashSet<string>): Field[] {
-  return Arr.filterMap(
-    R.toEntries(writer.record.extra ?? {}),
+  return Array.filterMap(
+    Record.toEntries(writer.record.extra ?? {}),
     ([key, value]): Result.Result<Field, void> => {
-      if (!key.startsWith("tex.") || key === "tex.others" || !P.isString(value))
+      if (!key.startsWith("tex.") || key === "tex.others" || !Predicate.isString(value))
         return Result.failVoid;
       const name = key.slice(4).toLowerCase();
       if (!/^[a-z][a-z0-9_-]*$/.test(name) || HashSet.has(written, name)) return Result.failVoid;
@@ -471,7 +474,7 @@ function passthroughFields(writer: Writer, written: HashSet.HashSet<string>): Fi
 function entryFields(writer: Writer): Field[] {
   const { record } = writer;
   const biblatex = writer.dialect === "biblatex";
-  const mapped = Arr.getSomes([
+  const mapped = Array.getSomes([
     namesField(writer, "author", Option.fromUndefinedOr(record.author)),
     namesField(writer, "editor", Option.fromUndefinedOr(record.editor)),
     namesField(writer, "translator", Option.fromUndefinedOr(record.translator)),
@@ -496,7 +499,7 @@ function entryFields(writer: Writer): Field[] {
       Option.fromUndefinedOr(record["publisher-place"]),
     ),
   ]);
-  const later = Arr.getSomes([
+  const later = Array.getSomes([
     dateField("urldate", Option.fromUndefinedOr(record.accessed)),
     dateField("origdate", Option.fromUndefinedOr(record["original-date"])),
     dateField("eventdate", Option.fromUndefinedOr(record["event-date"])),
@@ -529,7 +532,7 @@ function entryFields(writer: Writer): Field[] {
 /** One entry as text. */
 function writeEntry(record: BiblioRecord, key: string, dialect: BibtexDialect): string {
   const writer: Writer = { record, dialect, kind: entryType(record, dialect) };
-  const body = Arr.map(
+  const body = Array.map(
     entryFields(writer),
     (field) => `  ${field.name} = ${Option.isSome(field.bare) ? field.value : `{${field.value}}`},`,
   );
@@ -601,6 +604,6 @@ export function toBibtex(
 ): string {
   const dialect = options.dialect ?? "biblatex";
   const keys = citationKeys(records, options);
-  const entries = Arr.zipWith(records, keys, (record, key) => writeEntry(record, key, dialect));
-  return Arr.isArrayEmpty(entries) ? "" : `${entries.join("\n\n")}\n`;
+  const entries = Array.zipWith(records, keys, (record, key) => writeEntry(record, key, dialect));
+  return Array.isArrayEmpty(entries) ? "" : `${entries.join("\n\n")}\n`;
 }

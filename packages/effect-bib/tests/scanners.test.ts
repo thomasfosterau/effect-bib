@@ -10,7 +10,7 @@
  */
 
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
@@ -124,7 +124,7 @@ const streamed = (text: string, size: number, format: "bibtex" | "csv") =>
     Stream.runCollect(
       parseBibliographicStream(
         Stream.fromIterable(
-          Arr.makeBy(Math.ceil(text.length / size), (index) =>
+          Array.makeBy(Math.ceil(text.length / size), (index) =>
             text.slice(index * size, (index + 1) * size),
           ),
         ),
@@ -183,9 +183,9 @@ const yaml = (source: string) =>
 
 /** The fastest of three runs, in milliseconds, of a parse of `count` short entries. */
 const best = (count: number): number => {
-  const source = Arr.makeBy(count, (n) => `- e${n}`).join("\n");
+  const source = Array.makeBy(count, (index) => `- e${index}`).join("\n");
   return Math.min(
-    ...Arr.makeBy(3, () => {
+    ...Array.makeBy(3, () => {
       const start = performance.now();
       parseCslYaml(source, { mode: "lenient" });
       return performance.now() - start;
@@ -229,8 +229,8 @@ describe("YAML collections", () => {
   });
 
   it("reads a long flow list and a long block sequence without recursing per item", () => {
-    const flow = `- id: a\n  title: T\n  keyword: [${Arr.makeBy(50_000, (n) => `k${n}`).join(", ")}]\n`;
-    const block = Arr.makeBy(2000, (n) => `- id: b${n}\n  title: U${n}`).join("\n");
+    const flow = `- id: a\n  title: T\n  keyword: [${Array.makeBy(50_000, (index) => `k${index}`).join(", ")}]\n`;
+    const block = Array.makeBy(2000, (index) => `- id: b${index}\n  title: U${index}`).join("\n");
     expect(parseCslYaml(flow, { mode: "lenient" })).toHaveLength(1);
     expect(parseCslYaml(block, { mode: "lenient" })).toHaveLength(2000);
   });

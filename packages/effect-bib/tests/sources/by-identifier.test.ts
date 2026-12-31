@@ -5,7 +5,7 @@
 
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
@@ -58,7 +58,7 @@ const pubMed =
   (url) =>
     url.hostname === "eutils.ncbi.nlm.nih.gov"
       ? text(
-          Arr.map(pmidsOf(url), (pmid) =>
+          Array.map(pmidsOf(url), (pmid) =>
             absent.includes(pmid)
               ? `id: ${pmid} Error occurred: The following PMID is not available: ${pmid}\n`
               : medline(pmid),
@@ -73,6 +73,7 @@ const services = (answers: Answers) => {
     Effect.gen(function* () {
       urls.push(url);
       starts.push(yield* Clock.currentTimeMillis);
+
       return HttpClientResponse.fromWeb(
         request,
         Option.getOrElse(answers(url), () => Response.json({}, { status: 404 })),
@@ -101,13 +102,13 @@ const settle = Effect.repeat(
 );
 
 const byPmids = (count: number) => (lookup: BiblioLookup["Service"]) =>
-  Effect.forEach(Arr.range(1, count), (n) => lookup.byPmid(String(n)), {
+  Effect.forEach(Array.range(1, count), (total) => lookup.byPmid(String(total)), {
     concurrency: "unbounded",
   });
 
 /** Eleven lookups one after another, each a request of its own. */
 const inTurn = (lookup: BiblioLookup["Service"]) =>
-  Effect.forEach(Arr.range(1, 11), (n) => lookup.byPmid(String(n)), { concurrency: 1 });
+  Effect.forEach(Array.range(1, 11), (count) => lookup.byPmid(String(count)), { concurrency: 1 });
 
 describe("byPmid", () => {
   it.effect("returns what parseMedline reads, and where it came from", () =>
@@ -129,7 +130,7 @@ describe("byPmid", () => {
         pmcid: "PMC31452104",
         doi: "10.5555/pm.31452104",
       });
-      expect(Arr.map(urls, String)).toEqual([
+      expect(Array.map(urls, String)).toEqual([
         "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=31452104&rettype=medline&retmode=text&tool=biblio-tests%2F0.0&email=ops%40example.org",
       ]);
     }),
@@ -139,9 +140,9 @@ describe("byPmid", () => {
     Effect.gen(function* () {
       const { urls, layer } = services(pubMed(["7"]));
       const records = yield* run(layer, byPmids(201));
-      expect(Arr.map(urls, (url) => pmidsOf(url).length)).toEqual([200, 1]);
-      expect(Arr.length(Arr.getSomes(records))).toBe(200);
-      expect(Arr.map(records.slice(5, 8), Option.isSome)).toEqual([true, false, true]);
+      expect(Array.map(urls, (url) => pmidsOf(url).length)).toEqual([200, 1]);
+      expect(Array.length(Array.getSomes(records))).toBe(200);
+      expect(Array.map(records.slice(5, 8), Option.isSome)).toEqual([true, false, true]);
       const alone = services(pubMed(["7"]));
       expect(yield* run(alone.layer, (lookup) => lookup.byPmid("7"))).toEqual(Option.none());
     }),
@@ -186,7 +187,7 @@ describe("byPmid", () => {
         }),
       ).pipe(Effect.withTracer(tracer));
       seen.push(formatJson(failure));
-      expect(Arr.map(urls, (url) => url.searchParams.get("api_key"))).toEqual([KEY]);
+      expect(Array.map(urls, (url) => url.searchParams.get("api_key"))).toEqual([KEY]);
       expect(seen.join("\n")).toContain("HTTP 500");
       expect(seen.join("\n")).toContain("pubmed");
       expect(seen.join("\n")).not.toContain(KEY);
@@ -202,7 +203,7 @@ describe("byPmid", () => {
       const fiber = yield* Effect.forkChild(run(layer, inTurn, options));
       yield* Effect.repeat(Effect.andThen(settle, TestClock.adjust("250 millis")), { times: 20 });
       yield* Fiber.join(fiber);
-      expect(Arr.filter(starts, (at) => at < 1_000)).toHaveLength(perSecond);
+      expect(Array.filter(starts, (at) => at < 1_000)).toHaveLength(perSecond);
     }),
   );
 });
@@ -223,7 +224,7 @@ describe("byArxiv", () => {
     Effect.gen(function* () {
       const { urls, layer } = services(arxiv);
       const record = expectSome(yield* run(layer, (lookup) => lookup.byArxiv(asked)));
-      expect(Arr.map(urls, String)).toEqual([`https://doi.org/10.48550/arxiv.${id}`]);
+      expect(Array.map(urls, String)).toEqual([`https://doi.org/10.48550/arxiv.${id}`]);
       expect(record).toMatchObject({
         title: "A preprint",
         identifiers: { arxiv: id, doi: `10.48550/arxiv.${id}` },

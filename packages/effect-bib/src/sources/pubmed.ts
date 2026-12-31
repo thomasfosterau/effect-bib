@@ -8,13 +8,13 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { decodeDoi, decodePmid, type Doi, type Pmcid, type Pmid } from "../Identifiers.ts";
 import { parseMedline } from "../read/medline.ts";
@@ -31,14 +31,14 @@ const MAX_BATCH = 200;
 /** A request's parameters with those NCBI asks every caller for, which may hold no spaces. */
 const paramsFrom = ({ product, email }: LookupContact, own: Record<string, string>) => {
   const params = new URLSearchParams({ ...own, tool: product.trim().replace(/\s+/g, "-") });
-  if (Str.isNonEmpty(email.trim())) params.set("email", email.trim());
+  if (String.isNonEmpty(email.trim())) params.set("email", email.trim());
   return params;
 };
 
 /** The parsed records of a MEDLINE response, by PMID. */
 const readRecords = (text: string): Found<Pmid> =>
   HashMap.fromIterable(
-    Arr.flatMap(parseMedline(text), (outcome) => {
+    Array.flatMap(parseMedline(text), (outcome) => {
       if (outcome.outcome !== "parsed" || outcome.record.identifiers.pmid === undefined) return [];
       const pmid = outcome.record.identifiers.pmid;
       const record: BiblioRecord = {
@@ -75,10 +75,11 @@ export const pubMedResolver = (
     const kind = pmids.length === 1 ? "single" : "list";
     const url = `${EUTILS_BASE}/efetch.fcgi?${params.toString()}`;
     const text = yield* textGet(plain, url, "pubmed", kind);
+
     return Option.isSome(text) ? readRecords(text.value) : HashMap.empty<Pmid, BiblioRecord>();
   });
   return recordResolver({
-    groups: Arr.chunksOf(MAX_BATCH),
+    groups: Array.chunksOf(MAX_BATCH),
     one: (pmid) => Effect.map(many([pmid]), HashMap.get(pmid)),
     many,
     missing: () => Effect.succeedNone,
@@ -125,14 +126,15 @@ export const convertPmcid: (
   });
   const get = jsonGet(client, IDCONV_BASE, "pubmed");
   const response = yield* get(`/?${params.toString()}`, IdConversion);
-  const record = Option.flatMap(response, ({ records = [] }) => Arr.head(records));
+
+  const record = Option.flatMap(response, ({ records = [] }) => Array.head(records));
   const read = <A>(
     field: "pmid" | "doi",
     decode: (text: string) => Option.Option<A>,
   ): Option.Option<A> =>
     record.pipe(
       Option.flatMap((ids) => decodeIdText(ids[field])),
-      Option.flatMap((id) => decode(String(id))),
+      Option.flatMap((id) => decode(globalThis.String(id))),
     );
   return { pmid: read("pmid", decodePmid), doi: read("doi", decodeDoi) };
 });

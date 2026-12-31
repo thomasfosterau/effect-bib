@@ -7,7 +7,7 @@
  * @since 0.2.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import type * as Types from "effect/Types";
 import type { BiblioRecord, CslDate, CslName } from "../Record.ts";
@@ -34,7 +34,7 @@ export function optionalSlots(slots: UpstreamSlots): Partial<BiblioRecord> {
   if (Option.isSome(slots.volume)) optional.volume = slots.volume.value;
   if (Option.isSome(slots.issue)) optional.issue = slots.issue.value;
   if (Option.isSome(slots.page)) optional.page = slots.page.value;
-  if (Arr.isReadonlyArrayNonEmpty(slots.author)) optional.author = slots.author;
+  if (Array.isReadonlyArrayNonEmpty(slots.author)) optional.author = slots.author;
   if (Option.isSome(slots.issued)) optional.issued = slots.issued.value;
   return optional;
 }

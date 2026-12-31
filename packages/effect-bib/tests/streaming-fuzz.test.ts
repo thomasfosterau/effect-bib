@@ -5,9 +5,9 @@
  */
 
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
-import * as Eq from "effect/Equal";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import * as Stream from "effect/Stream";
@@ -21,7 +21,7 @@ import { parseBibliographicStream } from "@thomasfosterau/effect-bib/Streaming";
 import { failingSeeds } from "./fuzz.ts";
 import { offsetOf } from "./assert.ts";
 
-const FILES: ReadonlyArray<readonly [ImportFormat, Arr.NonEmptyReadonlyArray<string>]> = [
+const FILES: ReadonlyArray<readonly [ImportFormat, Array.NonEmptyReadonlyArray<string>]> = [
   [
     "bibtex",
     [
@@ -47,7 +47,7 @@ const FILES: ReadonlyArray<readonly [ImportFormat, Arr.NonEmptyReadonlyArray<str
 /** `text` cut after about every `size`-th character, unevenly. */
 const cut = (text: string, size: number): Stream.Stream<string> =>
   Stream.fromIterable(
-    Arr.unfold(0, (at) =>
+    Array.unfold(0, (at) =>
       at < text.length
         ? Option.some([
             text.slice(at, at + 1 + ((at * 7) % size)),
@@ -59,7 +59,7 @@ const cut = (text: string, size: number): Stream.Stream<string> =>
 
 /** A child waits for its parent, so the stream may emit it out of document order. */
 const inOrder = (outcomes: readonly ParseOutcome[]): readonly ParseOutcome[] =>
-  Arr.sortWith(outcomes, offsetOf, Order.Number);
+  Array.sortWith(outcomes, offsetOf, Order.Number);
 
 describe("mutated files streamed in pieces", () => {
   it.effect.each(FILES)("%s", ([format, samples]) =>
@@ -75,7 +75,7 @@ describe("mutated files streamed in pieces", () => {
               ),
             { concurrency: 1 },
           ),
-          Arr.every((streamed) => Eq.equals(inOrder(streamed), whole)),
+          Array.every((streamed) => Equal.equals(inOrder(streamed), whole)),
         );
       });
       expect(failing).toEqual([]);

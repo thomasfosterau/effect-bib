@@ -11,11 +11,11 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import {
   attr,
   attrTrimmed,
@@ -110,10 +110,10 @@ const mergeTerm = (existing: CslTerm, term: CslTerm): CslTerm => {
 /** One `<date>` element of a locale. */
 const dateFormatOf = (tree: XmlTree): CslDateFormat => {
   const form = attr(tree, "form");
-  const dateParts = Arr.getSomes(
-    Arr.map(kids(tree, "date-part"), (part) =>
+  const dateParts = Array.getSomes(
+    Array.map(kids(tree, "date-part"), (part) =>
       Option.map(
-        Arr.findFirst(["year", "month", "day"] as const, (candidate) =>
+        Array.findFirst(["year", "month", "day"] as const, (candidate) =>
           Option.contains(attrTrimmed(part, "name"), candidate),
         ),
         (name): CslDatePart => ({
@@ -132,7 +132,7 @@ const dateFormatOf = (tree: XmlTree): CslDateFormat => {
 
 /** Parses a decoded `<locale>` root element tree into a {@link CslLocale} (total: the root is checked by `readXmlRoot`). */
 const localeOf = (root: XmlTree): CslLocale => {
-  const terms = Arr.reduce(
+  const terms = Array.reduce(
     kids(
       Option.getOrElse(kid(root, "terms"), () => root),
       "term",
@@ -150,10 +150,10 @@ const localeOf = (root: XmlTree): CslLocale => {
   );
   const punctuationInQuote =
     Option.getOrElse(attr(root, "punctuation-in-quote"), () => "false") === "true";
-  const dateFormats = Arr.getSomes(
-    Arr.map(kids(root, "date"), (date) => {
+  const dateFormats = Array.getSomes(
+    Array.map(kids(root, "date"), (date) => {
       const format = dateFormatOf(date);
-      return Arr.isReadonlyArrayNonEmpty(format.dateParts) ? Option.some(format) : Option.none();
+      return Array.isReadonlyArrayNonEmpty(format.dateParts) ? Option.some(format) : Option.none();
     }),
   );
   return {
@@ -203,12 +203,15 @@ export const CslLocale = {
    * @since 0.8.0
    */
   fallbackChain: (id: string): readonly string[] => {
-    const parts = Arr.filter(id.split("-"), Str.isNonEmpty);
-    const prefixes = Arr.makeBy(parts.length, (index) =>
+    const parts = Array.filter(id.split("-"), String.isNonEmpty);
+    const prefixes = Array.makeBy(parts.length, (index) =>
       parts.slice(0, parts.length - index).join("-"),
     );
-    const chain = Arr.filter(prefixes, (candidate, index) => prefixes.indexOf(candidate) === index);
-    return chain.includes("en-US") ? chain : Arr.append(chain, "en-US");
+    const chain = Array.filter(
+      prefixes,
+      (candidate, index) => prefixes.indexOf(candidate) === index,
+    );
+    return chain.includes("en-US") ? chain : Array.append(chain, "en-US");
   },
 
   /**
@@ -223,16 +226,16 @@ export const CslLocale = {
    * @since 0.8.0
    */
   resolve: (id: string, available: Iterable<CslLocale>): Option.Option<CslLocale> => {
-    const locales = Arr.fromIterable(available);
-    const byId = HashMap.fromIterable(Arr.map(locales, (locale) => [locale.id, locale] as const));
+    const locales = Array.fromIterable(available);
+    const byId = HashMap.fromIterable(Array.map(locales, (locale) => [locale.id, locale] as const));
     const matches = (candidate: string): boolean =>
       Option.isSome(HashMap.get(byId, candidate)) ||
       (!candidate.includes("-") &&
-        Arr.some(locales, (locale) => locale.id.startsWith(`${candidate}-`)));
-    return Option.flatMap(Arr.findFirst(CslLocale.fallbackChain(id), matches), (candidate) =>
+        Array.some(locales, (locale) => locale.id.startsWith(`${candidate}-`)));
+    return Option.flatMap(Array.findFirst(CslLocale.fallbackChain(id), matches), (candidate) =>
       Option.map(
         Option.orElse(HashMap.get(byId, candidate), () =>
-          Arr.findFirst(locales, (locale) => locale.id.startsWith(`${candidate}-`)),
+          Array.findFirst(locales, (locale) => locale.id.startsWith(`${candidate}-`)),
         ),
         (base) => mergeChain(base, locales),
       ),
@@ -264,20 +267,20 @@ export const CslLocale = {
 } as const;
 
 /** The locales of a resolved chain, nearest first. */
-const initialChain = (first: CslLocale): CslLocale[] => Arr.of(first);
+const initialChain = (first: CslLocale): CslLocale[] => Array.of(first);
 
 const chainOf = (first: CslLocale, available: readonly CslLocale[]): readonly CslLocale[] =>
-  Arr.reduce(
+  Array.reduce(
     CslLocale.fallbackChain(first.id).slice(1),
     initialChain(first),
     (chain, candidate) => {
       const exact = Option.getOrUndefined(
-        Arr.findFirst(available, (locale) => locale.id === candidate),
+        Array.findFirst(available, (locale) => locale.id === candidate),
       );
       const byLanguage = candidate.includes("-")
         ? undefined
         : Option.getOrUndefined(
-            Arr.findFirst(
+            Array.findFirst(
               available,
               (locale) => locale.id.startsWith(`${candidate}-`) && !chain.includes(locale),
             ),
@@ -290,7 +293,7 @@ const chainOf = (first: CslLocale, available: readonly CslLocale[]): readonly Cs
 /** Merges a chain of locales, nearest first: each term / date format / flag the nearer locales lack falls through. */
 const mergeChain = (first: CslLocale, available: readonly CslLocale[]): CslLocale => {
   const chain = chainOf(first, available);
-  const terms = Arr.reduce(chain, HashMap.empty<string, CslTerm>(), (acc, locale) =>
+  const terms = Array.reduce(chain, HashMap.empty<string, CslTerm>(), (acc, locale) =>
     HashMap.reduce(locale.terms, acc, (inner, term, name) =>
       Option.match(HashMap.get(inner, name), {
         onNone: () => HashMap.set(inner, name, term),
@@ -298,7 +301,7 @@ const mergeChain = (first: CslLocale, available: readonly CslLocale[]): CslLocal
       }),
     ),
   );
-  const dateFormats = Arr.flatMap(chain, (locale) => locale.dateFormats);
+  const dateFormats = Array.flatMap(chain, (locale) => locale.dateFormats);
   // Nearest locale in the chain wins for the flag.
   const punctuationInQuote = chain[0]?.punctuationInQuote ?? false;
   return { id: first.id, punctuationInQuote, terms, dateFormats };
@@ -419,22 +422,27 @@ export const enCslLocale: CslLocale = {
     ["ordinal-01", { long: { single: "st" } }],
     ["ordinal-02", { long: { single: "nd" } }],
     ["ordinal-03", { long: { single: "rd" } }],
-    ...Arr.map(
+    ...Array.map(
       [4, 5, 6, 7, 8, 9, 10],
-      (n) => [`ordinal-${String(n).padStart(2, "0")}`, { long: { single: "th" } }] as const,
+      (count) =>
+        [
+          `ordinal-${globalThis.String(count).padStart(2, "0")}`,
+          { long: { single: "th" } },
+        ] as const,
     ),
     ["long-ordinal-01", { long: { single: "first" } }],
     ["long-ordinal-02", { long: { single: "second" } }],
     ["long-ordinal-03", { long: { single: "third" } }],
-    ...Arr.map(
+    ...Array.map(
       [4, 5, 6, 7, 8, 9, 10] as const,
-      (n) =>
+      (count) =>
         [
-          `long-ordinal-${String(n).padStart(2, "0")}`,
+          `long-ordinal-${globalThis.String(count).padStart(2, "0")}`,
           {
             long: {
               single:
-                ["fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][n - 4] ?? "th",
+                ["fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth"][count - 4] ??
+                "th",
             },
           },
         ] as const,

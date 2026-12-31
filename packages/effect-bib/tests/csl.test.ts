@@ -385,9 +385,19 @@ describe("CslStyle rendering", () => {
         </bibliography>
       </style>`),
       (style) => {
-        const a = fromCslJson({ type: "book", title: "Old", issued: { "date-parts": [[2001]] } });
-        const b = fromCslJson({ type: "book", title: "New", issued: { "date-parts": [[2010]] } });
-        const bib = renderBibliography([a, b], { style: style.citationStyle });
+        const firstCslJson = fromCslJson({
+          type: "book",
+          title: "Old",
+          issued: { "date-parts": [[2001]] },
+        });
+        const secondCslJson = fromCslJson({
+          type: "book",
+          title: "New",
+          issued: { "date-parts": [[2010]] },
+        });
+        const bib = renderBibliography([firstCslJson, secondCslJson], {
+          style: style.citationStyle,
+        });
         assert.deepStrictEqual(
           bib.entries.map((entry) => entry.text),
           ["New", "Old"],
@@ -398,19 +408,19 @@ describe("CslStyle rendering", () => {
 
   it.effect("falls back to author / year / title when the style has no sort", () =>
     Effect.map(CslStyle.fromXml(styleWithLayout('<text variable="title"/>')), (style) => {
-      const a = fromCslJson({
+      const firstCslJson = fromCslJson({
         type: "book",
         title: "B",
         author: [{ family: "Zed" }],
         issued: { "date-parts": [[2001]] },
       });
-      const b = fromCslJson({
+      const secondCslJson = fromCslJson({
         type: "book",
         title: "A",
         author: [{ family: "Ann" }],
         issued: { "date-parts": [[2010]] },
       });
-      const bib = renderBibliography([a, b], { style: style.citationStyle });
+      const bib = renderBibliography([firstCslJson, secondCslJson], { style: style.citationStyle });
       assert.deepStrictEqual(
         bib.entries.map((entry) => entry.text),
         ["A", "B"],

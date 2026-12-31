@@ -9,10 +9,10 @@
 
 // The experimental Yaml module is this entry point's reason to exist; CI pins a tested effect minor.
 // @effect-diagnostics experimentalApiUsage:off
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { decodeDoi } from "../Identifiers.ts";
 import {
@@ -143,8 +143,8 @@ function workType(work: CffWork, fallback: CslItemType, maxLength: number): CslI
 function authorJson(author: CffAuthor, maxLength: number): Option.Option<Schema.JsonObject> {
   const orcid = textEntry("orcid", decodeText(author.orcid), maxLength);
   const literal = textEntry("literal", decodeText(author.name), maxLength);
-  if (Arr.isReadonlyArrayNonEmpty(literal)) {
-    return Option.some(R.fromEntries([...literal, ...orcid]));
+  if (Array.isReadonlyArrayNonEmpty(literal)) {
+    return Option.some(Record.fromEntries([...literal, ...orcid]));
   }
   const person = [
     ...textEntry("family", decodeText(author["family-names"]), maxLength),
@@ -152,8 +152,8 @@ function authorJson(author: CffAuthor, maxLength: number): Option.Option<Schema.
     ...textEntry("non-dropping-particle", decodeText(author["name-particle"]), maxLength),
     ...textEntry("suffix", decodeText(author["name-suffix"]), maxLength),
   ];
-  return Arr.isReadonlyArrayNonEmpty(person)
-    ? Option.some(R.fromEntries([...person, ...orcid]))
+  return Array.isReadonlyArrayNonEmpty(person)
+    ? Option.some(Record.fromEntries([...person, ...orcid]))
     : Option.none();
 }
 
@@ -162,12 +162,12 @@ function authorList(
   value: Option.Option<readonly unknown[]>,
   config: Settings,
 ): Option.Option<Schema.JsonArray> {
-  const authors = Arr.getSomes(
-    Arr.map(Option.getOrElse(value, () => []).slice(0, config.maxAuthors), (author) =>
+  const authors = Array.getSomes(
+    Array.map(Option.getOrElse(value, () => []).slice(0, config.maxAuthors), (author) =>
       Option.flatMap(decodeAuthor(author), (decoded) => authorJson(decoded, config.maxFieldLength)),
     ),
   );
-  return Arr.isReadonlyArrayNonEmpty(authors) ? Option.some(authors) : Option.none();
+  return Array.isReadonlyArrayNonEmpty(authors) ? Option.some(authors) : Option.none();
 }
 
 interface Identifier {
@@ -186,8 +186,8 @@ function identifier(value: CffIdentifier, maxLength: number): Option.Option<Iden
 
 /** The valid identifiers of a work, in document order. */
 function identifiers(work: CffWork, maxLength: number): Identifier[] {
-  return Arr.getSomes(
-    Arr.map(
+  return Array.getSomes(
+    Array.map(
       Option.getOrElse(decodeArray(work.identifiers), () => []),
       (value) =>
         Option.flatMap(decodeIdentifier(value), (decoded) => identifier(decoded, maxLength)),
@@ -197,8 +197,8 @@ function identifiers(work: CffWork, maxLength: number): Identifier[] {
 
 /** The identifier values of `kind`, in document order. */
 function identifierValues(values: readonly Identifier[], kind: string): string[] {
-  return Arr.getSomes(
-    Arr.map(values, (value) => (value.kind === kind ? Option.some(value.value) : Option.none())),
+  return Array.getSomes(
+    Array.map(values, (value) => (value.kind === kind ? Option.some(value.value) : Option.none())),
   );
 }
 
@@ -210,10 +210,12 @@ function stringList(
   separator: string,
 ): Option.Option<string> {
   if (Option.isNone(list)) return cleanText(scalar, maxLength);
-  const values = Arr.getSomes(
-    Arr.map(list.value, (item) => cleanText(decodeText(item), maxLength)),
+  const values = Array.getSomes(
+    Array.map(list.value, (item) => cleanText(decodeText(item), maxLength)),
   );
-  return Arr.isReadonlyArrayNonEmpty(values) ? Option.some(values.join(separator)) : Option.none();
+  return Array.isReadonlyArrayNonEmpty(values)
+    ? Option.some(values.join(separator))
+    : Option.none();
 }
 
 /** A CFF ISO date or year as a CSL issued date. */
@@ -261,7 +263,7 @@ function readWork(
 ): BiblioRecord {
   const ids = identifiers(work, config.maxFieldLength);
   const repository = cleanText(decodeText(work["repository-code"]), config.maxFieldLength);
-  const doi = Arr.findFirst(
+  const doi = Array.findFirst(
     [
       ...Option.toArray(cleanText(decodeText(work.doi), config.maxFieldLength)),
       ...identifierValues(ids, "doi"),
@@ -270,10 +272,10 @@ function readWork(
   );
   const url = Option.firstSomeOf([
     cleanText(decodeText(work.url), config.maxFieldLength),
-    Arr.head(identifierValues(ids, "url")),
+    Array.head(identifierValues(ids, "url")),
     repository,
   ]);
-  const item = R.fromEntries([
+  const item = Record.fromEntries([
     ...textEntry(
       "type",
       Option.some(workType(work, fallback, config.maxFieldLength)),
@@ -316,15 +318,15 @@ function readWork(
     ...entry("issued", issuedDate(work, config.maxFieldLength)),
   ]);
   const record = fromCslJson(item, config);
-  const preserved = R.fromEntries(
-    Arr.getSomes(
-      Arr.map([...extra, { key: "cff.repository-code", value: repository }], ({ key, value }) =>
+  const preserved = Record.fromEntries(
+    Array.getSomes(
+      Array.map([...extra, { key: "cff.repository-code", value: repository }], ({ key, value }) =>
         Option.map(value, (text) => [key, text] as const),
       ),
     ),
   );
   const result: BiblioRecord = { ...record, provenance: { source: "cff" } };
-  return R.isEmptyRecord(preserved)
+  return Record.isEmptyRecord(preserved)
     ? result
     : { ...result, extra: { ...record.extra, ...preserved } };
 }
@@ -402,7 +404,7 @@ export function parseCff(content: string, options: ParseOptions = {}): ParseOutc
         : Option.match(decodeArray(root.value.references), {
             onNone: () => [workInput(Option.none(), "document")],
             onSome: (values) =>
-              Arr.map(values, (value) => workInput(decodeWork(value), "document")),
+              Array.map(values, (value) => workInput(decodeWork(value), "document")),
           });
     const all = [
       workInput(Option.some(root.value), "software", false, [
@@ -412,7 +414,7 @@ export function parseCff(content: string, options: ParseOptions = {}): ParseOutc
       ...references,
     ];
     const [works, truncated] = capped(all, config);
-    const outcomes = Arr.map(works, (candidate): ParseOutcome => {
+    const outcomes = Array.map(works, (candidate): ParseOutcome => {
       const outcome = Option.match(candidate.work, {
         onNone: (): ParseOutcome => skipped("malformed"),
         onSome: (work) =>
@@ -455,7 +457,7 @@ function writeAuthor(name: CslName): Option.Option<Schema.JsonObject> {
     name.orcid === undefined ? [] : [["orcid", `https://orcid.org/${name.orcid}`] as const];
   if (name.literal !== undefined) {
     const literal = writerText(Option.some(name.literal));
-    return Option.map(literal, (value) => R.fromEntries([["name", value] as const, ...orcid]));
+    return Option.map(literal, (value) => Record.fromEntries([["name", value] as const, ...orcid]));
   }
   const fields = [
     ...entry("family-names", writerText(Option.fromUndefinedOr(name.family))),
@@ -468,8 +470,8 @@ function writeAuthor(name: CslName): Option.Option<Schema.JsonObject> {
     ),
     ...entry("name-suffix", writerText(Option.fromUndefinedOr(name.suffix))),
   ];
-  return Arr.isReadonlyArrayNonEmpty(fields)
-    ? Option.some(R.fromEntries([...fields, ...orcid]))
+  return Array.isReadonlyArrayNonEmpty(fields)
+    ? Option.some(Record.fromEntries([...fields, ...orcid]))
     : Option.none();
 }
 
@@ -499,9 +501,9 @@ function writeDate(record: BiblioRecord): Option.Option<string> {
 
 /** A record as CFF YAML lines. */
 function cffMapping(record: BiblioRecord, options: CffWriteOptions): Schema.JsonObject {
-  const authors = Arr.getSomes(Arr.map(record.author ?? [], writeAuthor));
-  const keywords = Arr.getSomes(
-    Arr.map((record.keyword ?? "").split(/\s*[,;]\s*/), (keyword) =>
+  const authors = Array.getSomes(Array.map(record.author ?? [], writeAuthor));
+  const keywords = Array.getSomes(
+    Array.map((record.keyword ?? "").split(/\s*[,;]\s*/), (keyword) =>
       writerText(Option.some(keyword)),
     ),
   );
@@ -512,7 +514,7 @@ function cffMapping(record: BiblioRecord, options: CffWriteOptions): Schema.Json
     writerText(extraText(record, "cff.message")),
     Option.some(DEFAULT_MESSAGE),
   ]);
-  return R.fromEntries([
+  return Record.fromEntries([
     ...entry("cff-version", Option.some("1.2.0")),
     ...entry("message", message),
     ...entry("title", writerText(Option.fromUndefinedOr(record.title))),
@@ -530,7 +532,7 @@ function cffMapping(record: BiblioRecord, options: CffWriteOptions): Schema.Json
     ...entry("abstract", writerText(Option.fromUndefinedOr(record.abstract))),
     ...entry(
       "keywords",
-      Arr.isReadonlyArrayNonEmpty(keywords) ? Option.some(keywords) : Option.none(),
+      Array.isReadonlyArrayNonEmpty(keywords) ? Option.some(keywords) : Option.none(),
     ),
   ]);
 }
@@ -572,7 +574,7 @@ function cffMapping(record: BiblioRecord, options: CffWriteOptions): Schema.Json
  */
 export function toCff(record: BiblioRecord, options: CffWriteOptions = {}): string {
   const title = writerText(Option.fromUndefinedOr(record.title));
-  const authors = Arr.getSomes(Arr.map(record.author ?? [], writeAuthor));
-  if (Option.isNone(title) || Arr.isReadonlyArrayEmpty(authors)) return "";
+  const authors = Array.getSomes(Array.map(record.author ?? [], writeAuthor));
+  if (Option.isNone(title) || Array.isReadonlyArrayEmpty(authors)) return "";
   return `${writeYamlMapping(cffMapping(record, options)).join("\n")}\n`;
 }

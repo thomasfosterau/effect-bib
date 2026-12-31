@@ -99,13 +99,17 @@ export const bib = Namespace.vocabulary("http://purl.org/net/biblio#", [
   "WebPage",
 ]);
 
-/**
- * Zotero's export namespace (`z:`); `z:itemType` carries the Zotero item type
- * as a literal (`journalArticle`, `bookSection`, …).
- *
- * @since 0.8.0
- */
-export const z = Namespace.make("http://www.zotero.org/namespaces/export#");
+const zotero = Namespace.make("http://www.zotero.org/namespaces/export#");
+
+export {
+  /**
+   * Zotero's export namespace (`z:`); `z:itemType` carries the Zotero item type
+   * as a literal (`journalArticle`, `bookSection`, …).
+   *
+   * @since 0.8.0
+   */
+  zotero as z,
+};
 
 /**
  * The BIBO ontology (`bibo:`).

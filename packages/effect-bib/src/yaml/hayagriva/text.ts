@@ -7,13 +7,13 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import type * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { readBibtexDate } from "../../bibtex/dates.ts";
 import { type CslDate, type CslName, readCslName, sanitiseText } from "../../Record.ts";
 import { parseCslMarkup } from "../../render/markup.ts";
@@ -52,7 +52,7 @@ export function readFormatted(source: string, verbatim: boolean, markup: boolean
     markup ? text.replaceAll("<", `${open}<${close}`) : text;
   if (verbatim) return `${open}${readFormatted(source, false, false)}${close}`;
   const start: Reading = { text: "", depth: 0, math: false };
-  const end = Arr.reduce(source.match(PIECE) ?? [], start, (state, piece): Reading => {
+  const end = Array.reduce(source.match(PIECE) ?? [], start, (state, piece): Reading => {
     const { text, depth, math } = state;
     if (piece === "$") return { text: `${text}$`, depth, math: !math };
     if (piece === "{" && !math)
@@ -67,9 +67,9 @@ export function readFormatted(source: string, verbatim: boolean, markup: boolean
 
 /** Rich text as a formattable string: case protection as braces, other markup dropped. */
 const writeRich = (rich: RichText): string =>
-  Arr.map(rich, (node) => {
-    if (P.isTagged(node, "Text")) return node.text.replace(/[\\{}$]/g, "\\$&");
-    if (!P.isTagged(node, "NoCase")) return writeRich(node.children);
+  Array.map(rich, (node) => {
+    if (Predicate.isTagged(node, "Text")) return node.text.replace(/[\\{}$]/g, "\\$&");
+    if (!Predicate.isTagged(node, "NoCase")) return writeRich(node.children);
     const inner = toPlainText(node.children).replace(/[\\{}$]/g, "\\$&");
     return `{${inner}}`;
   }).join("");
@@ -90,8 +90,8 @@ const isLower = (word: string): boolean => /^\p{Ll}/u.test(word);
 
 /** The prefix and family name of the text before the first comma. */
 function splitPrefix(text: string): readonly [prefix: string, family: string] {
-  const words = text.split(/\s+/).filter(Str.isNonEmpty);
-  const last = Arr.findLastIndex(words.slice(0, -1), isLower);
+  const words = text.split(/\s+/).filter(String.isNonEmpty);
+  const last = Array.findLastIndex(words.slice(0, -1), isLower);
   const at = Option.match(last, { onNone: () => 0, onSome: (index) => index + 1 });
   return [words.slice(0, at).join(" "), words.slice(at).join(" ")];
 }
@@ -105,7 +105,7 @@ function splitPrefix(text: string): readonly [prefix: string, family: string] {
  */
 export function readPerson(source: string): Option.Option<CslName> {
   const [name = "", ...rest] = source.split(",");
-  if (Arr.isReadonlyArrayEmpty(rest)) return readCslName({ literal: source });
+  if (Array.isReadonlyArrayEmpty(rest)) return readCslName({ literal: source });
   const [prefix, family] = splitPrefix(name);
   return readCslName({
     family,
@@ -134,16 +134,16 @@ export function writePerson(name: CslName): Option.Option<Schema.Json> {
   const family = part(Option.fromUndefinedOr(name.family));
   const given = part(Option.fromUndefinedOr(name.given));
   const suffix = part(Option.fromUndefinedOr(name.suffix));
-  const last = Arr.getSomes([particle, family]).join(" ");
+  const last = Array.getSomes([particle, family]).join(" ");
   const short = Option.getOrElse(literal, () =>
-    Arr.getSomes([Option.some(last), suffix, given]).join(", "),
+    Array.getSomes([Option.some(last), suffix, given]).join(", "),
   );
   const isNamed = Option.isSome(literal) || Option.isSome(family);
-  if (isNamed && Option.exists(readPerson(short), (read) => Eq.equals(read, plain)))
+  if (isNamed && Option.exists(readPerson(short), (read) => Equal.equals(read, plain)))
     return Option.some(short);
   // `name` is required, so a person with a given name alone has it there.
   return Option.map(Option.firstSomeOf([literal, family, given]), (required) =>
-    R.fromEntries([
+    Record.fromEntries([
       ["name", required] as const,
       ...(Option.isSome(literal) || Option.isNone(family)
         ? []
@@ -165,8 +165,8 @@ export function writePerson(name: CslName): Option.Option<Schema.Json> {
  * @since 0.6.0
  */
 export function readDate(value: string | number): Option.Option<CslDate> {
-  const text = P.isNumber(value)
-    ? `${value < 0 ? "-" : ""}${String(Math.abs(value)).padStart(4, "0")}`
+  const text = Predicate.isNumber(value)
+    ? `${value < 0 ? "-" : ""}${globalThis.String(Math.abs(value)).padStart(4, "0")}`
     : value.trim();
   // EDTF, which the BibTeX reader takes, marks an approximate date at its end.
   return readBibtexDate(text.startsWith("~") ? `${text.slice(1)}~` : text);
@@ -175,8 +175,8 @@ export function readDate(value: string | number): Option.Option<CslDate> {
 /** A number in `[1, max]`, as two digits. */
 const twoDigits = (value: Option.Option<number>, max: number): Option.Option<string> =>
   Option.map(
-    Option.filter(value, (n) => Number.isInteger(n) && n >= 1 && n <= max),
-    (n) => String(n).padStart(2, "0"),
+    Option.filter(value, (count) => Number.isInteger(count) && count >= 1 && count <= max),
+    (count) => globalThis.String(count).padStart(2, "0"),
   );
 
 /** The days of a month, `year` counted as ISO 8601 does. */
@@ -196,18 +196,18 @@ function daysIn(year: number, month: number): number {
 export function writeDate(date: CslDate): Option.Option<string> {
   const parts = date["date-parts"]?.[0] ?? [];
   // CSL has no year 0; Hayagriva, as ISO 8601, writes 1 BC as `0000`.
-  const year = Option.map(Arr.get(parts, 0), (value) => (value < 0 ? value + 1 : value));
+  const year = Option.map(Array.get(parts, 0), (value) => (value < 0 ? value + 1 : value));
   return Option.map(
     Option.filter(year, (value) => Number.isInteger(value) && Math.abs(value) <= 9999),
     (value) => {
-      const month = twoDigits(Arr.get(parts, 1), 12);
+      const month = twoDigits(Array.get(parts, 1), 12);
       const day = Option.flatMap(month, (text) =>
-        twoDigits(Arr.get(parts, 2), daysIn(value, Number(text))),
+        twoDigits(Array.get(parts, 2), daysIn(value, Number(text))),
       );
       const sign = value < 0 ? "-" : "";
-      const digits = String(Math.abs(value)).padStart(4, "0");
+      const digits = globalThis.String(Math.abs(value)).padStart(4, "0");
       const isCirca = date.circa !== undefined && date.circa !== false && date.circa !== 0;
-      return `${isCirca ? "~" : ""}${sign}${Arr.getSomes([Option.some(digits), month, day]).join("-")}`;
+      return `${isCirca ? "~" : ""}${sign}${Array.getSomes([Option.some(digits), month, day]).join("-")}`;
     },
   );
 }

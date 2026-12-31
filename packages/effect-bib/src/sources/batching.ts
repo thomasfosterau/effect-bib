@@ -7,12 +7,12 @@
  * @since 0.6.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Request from "effect/Request";
 import * as RequestResolver from "effect/RequestResolver";
 import { type BiblioRecord } from "../Record.ts";
@@ -80,7 +80,7 @@ export const recordResolver = <Id extends string>({
   missing,
 }: RecordSource<Id>): RecordResolver<Id> =>
   RequestResolver.make((entries) => {
-    const waiting = Arr.groupBy(entries, ({ request }): string => request.id);
+    const waiting = Array.groupBy(entries, ({ request }): string => request.id);
     const settle = (id: Id, answer: Answer) =>
       Effect.flatMap(Effect.exit(answer), (exit) =>
         Effect.forEach(waiting[id] ?? [], Request.complete(exit), {
@@ -107,8 +107,12 @@ export const recordResolver = <Id extends string>({
               { concurrency: "unbounded", discard: true },
             ),
           );
-    return Effect.forEach(groups(Arr.map(R.values(waiting), ([first]) => first.request.id)), ask, {
-      concurrency: "unbounded",
-      discard: true,
-    });
+    return Effect.forEach(
+      groups(Array.map(Record.values(waiting), ([first]) => first.request.id)),
+      ask,
+      {
+        concurrency: "unbounded",
+        discard: true,
+      },
+    );
   });

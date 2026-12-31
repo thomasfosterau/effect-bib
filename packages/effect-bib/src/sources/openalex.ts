@@ -22,7 +22,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
@@ -173,15 +173,19 @@ interface OpenAlexBiblioFields {
 /** Volume / issue / page range from OpenAlex's `biblio` sub-object. */
 function openAlexBiblio(work: OpenAlexWork): OpenAlexBiblioFields {
   const biblio = decodeOpenAlexBiblio(work.biblio);
-  const first = Option.flatMap(biblio, (b) =>
-    Option.flatMap(decodeString(b.first_page), sanitiseText),
+  const first = Option.flatMap(biblio, (other) =>
+    Option.flatMap(decodeString(other.first_page), sanitiseText),
   );
-  const last = Option.flatMap(biblio, (b) =>
-    Option.flatMap(decodeString(b.last_page), sanitiseText),
+  const last = Option.flatMap(biblio, (other) =>
+    Option.flatMap(decodeString(other.last_page), sanitiseText),
   );
   return {
-    volume: Option.flatMap(biblio, (b) => Option.flatMap(decodeString(b.volume), sanitiseText)),
-    issue: Option.flatMap(biblio, (b) => Option.flatMap(decodeString(b.issue), sanitiseText)),
+    volume: Option.flatMap(biblio, (other) =>
+      Option.flatMap(decodeString(other.volume), sanitiseText),
+    ),
+    issue: Option.flatMap(biblio, (other) =>
+      Option.flatMap(decodeString(other.issue), sanitiseText),
+    ),
     page: Option.map(first, (start) =>
       Option.match(last, { onNone: () => start, onSome: (end) => `${start}-${end}` }),
     ),
@@ -211,7 +215,7 @@ function openAlexAuthorName(author: {
 
 /** Bounded, ordered author list from `authorships[]`. */
 function openAlexAuthors(value: Option.Option<readonly unknown[]>): CslName[] {
-  return Arr.filterMap(
+  return Array.filterMap(
     Option.isNone(value) ? [] : value.value,
     (entry): Result.Result<CslName, void> => {
       const name = Option.flatMap(decodeOpenAlexAuthorship(entry), ({ author }) =>
@@ -290,6 +294,7 @@ export const lookupOpenAlexByDoi: (
     // Crossref client's path-injection guard.
     const path = `/works/doi:${encodeURIComponent(doi)}?mailto=${mailto}`;
     const work = yield* get(path, OpenAlexWork);
+
     if (Option.isNone(work)) return Option.none();
     return normaliseOpenAlexRecord(work.value);
   },
@@ -297,8 +302,8 @@ export const lookupOpenAlexByDoi: (
 
 /** The records of a search response; a malformed or untitled result is dropped. */
 const searchRecords = ({ results = [] }: OpenAlexSearchResponse): readonly BiblioRecord[] =>
-  Arr.getSomes(
-    Arr.map(results, (work) => Option.flatMap(decodeOpenAlexWork(work), normaliseOpenAlexRecord)),
+  Array.getSomes(
+    Array.map(results, (work) => Option.flatMap(decodeOpenAlexWork(work), normaliseOpenAlexRecord)),
   );
 
 /**
@@ -338,7 +343,7 @@ const decodeSearchMeta = Schema.decodeUnknownOption(
 
 /** Where the next page starts; none after the last, which has no results or no cursor. */
 const nextCursor = ({ results = [], meta }: OpenAlexSearchResponse): Option.Option<string> =>
-  Arr.isReadonlyArrayNonEmpty(results)
+  Array.isReadonlyArrayNonEmpty(results)
     ? Option.map(decodeSearchMeta(meta), ({ next_cursor }) => next_cursor)
     : Option.none();
 

@@ -5,7 +5,7 @@
 
 import { it } from "@effect/vitest";
 import { describe, expect } from "vite-plus/test";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -59,6 +59,7 @@ const recorder = (
         return yield* new HttpClientError.HttpClientError({
           reason: new HttpClientError.TransportError({ request }),
         });
+
       return HttpClientResponse.fromWeb(request, response.value);
     }),
   );
@@ -90,7 +91,7 @@ const byDoi = (lookup: BiblioLookup["Service"]) => lookup.byDoiRecord(DOI);
 
 const manyTitles = (count: number) => (lookup: BiblioLookup["Service"]) =>
   Effect.all(
-    Arr.makeBy(count, () => lookup.byTitle("a work")),
+    Array.makeBy(count, () => lookup.byTitle("a work")),
     { concurrency: "unbounded" },
   );
 
@@ -336,7 +337,7 @@ describe("tracing", () => {
         ["searchOpenAlexByTitle", []],
         ["BiblioLookup.request", [["biblio.source", "openalex"]]],
       ];
-      expect(Arr.map(spans, (span) => [span.name, [...span.attributes]])).toEqual([
+      expect(Array.map(spans, (span) => [span.name, [...span.attributes]])).toEqual([
         ...lookupSpans,
         ...lookupSpans,
       ]);

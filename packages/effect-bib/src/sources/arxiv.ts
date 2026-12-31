@@ -39,6 +39,7 @@ export const lookupArxiv: (
 ) {
   const arxiv = articleId(id);
   const found = yield* lookupDoiCsl(client, Doi.make(`10.48550/arxiv.${arxiv}`), options);
+
   return Option.map(found, (record) => ({
     ...record,
     identifiers: { ...record.identifiers, arxiv },

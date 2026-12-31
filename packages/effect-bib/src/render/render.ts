@@ -16,7 +16,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
 import type { BiblioRecord } from "../Record.ts";
@@ -62,7 +62,7 @@ function orderRecords(
 ): readonly BiblioRecord[] {
   if (style.category === "numeric") return records;
   // Author-date and note bibliographies are alphabetical.
-  return Arr.sortWith(records, style.sortKey, Order.String);
+  return Array.sortWith(records, style.sortKey, Order.String);
 }
 
 /**
@@ -183,11 +183,11 @@ export function renderBibliography(
   const ctx = resolveContext(options);
   const { style } = options;
   const ordered = orderRecords(records, style);
-  const entries: RenderedEntry[] = ordered.map((record, i) => {
+  const entries: RenderedEntry[] = ordered.map((record, index) => {
     const rich = styleReference(style, record, ctx);
     return {
-      index: i + 1,
-      label: style.category === "numeric" ? Option.some(`${i + 1}.`) : Option.none(),
+      index: index + 1,
+      label: style.category === "numeric" ? Option.some(`${index + 1}.`) : Option.none(),
       text: style.renderReference(record, ctx),
       rich,
       id: Option.none(),

@@ -4,7 +4,7 @@
  */
 
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
@@ -20,10 +20,11 @@ const SIZE = 8000;
 const fastest = (read: () => readonly object[]) =>
   Effect.map(
     Effect.forEach(
-      Arr.range(1, 3),
+      Array.range(1, 3),
       () =>
         Effect.gen(function* () {
           const start = yield* Clock.currentTimeNanos;
+
           read();
           return Number((yield* Clock.currentTimeNanos) - start) / 1e6;
         }),
@@ -42,11 +43,11 @@ const CASES: ReadonlyArray<readonly [string, (run: string) => readonly object[],
   ["Readwise authors", (run) => parseReadwiseCsv(`Highlight,Book Author\nx,"${run}x"`), " "],
   ["Kindle authors", (run) => parseKindleClippings(`T (a${run}b)\n- Your Highlight\n\nx`), " "],
   ["a Kindle title", (run) => parseKindleClippings(`T${run}x\n- Your Highlight\n\nx`), " "],
-  ...Arr.map(
+  ...Array.map(
     ["[", "]", "{", "[@a ", "[@a;", "@{a", "@a{", "@a [", "a;", "[{", "@a[p. 3, ", "--"],
     (fill) => [`Pandoc ${fill}`, pandoc, fill] as const,
   ),
-  ...Arr.map(
+  ...Array.map(
     ["\\cite[a]", "\\cite[", "\\cite{a}", "\\cite ", "{", "%"],
     (fill) => [`LaTeX ${fill}`, latex, fill] as const,
   ),
@@ -66,7 +67,7 @@ const CASES: ReadonlyArray<readonly [string, (run: string) => readonly object[],
 ];
 
 describe("reading time grows with the input", () => {
-  Arr.forEach(CASES, ([name, read, fill]) => {
+  Array.forEach(CASES, ([name, read, fill]) => {
     it.live(name, () =>
       Effect.gen(function* () {
         const small = yield* fastest(() => read(fill.repeat(SIZE)));

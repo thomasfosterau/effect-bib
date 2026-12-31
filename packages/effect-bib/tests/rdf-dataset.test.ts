@@ -287,7 +287,7 @@ describe("Turtle / JSON-LD documents", () => {
       const outcomes = yield* Dataset.fromJsonLd(jsonLd, { source: "csl-json", mode: "lenient" });
       const record = expectParsed(expectAt(outcomes, 0));
       expect(record.title).toBe("An example article");
-      expect(record.author?.find((a) => a.family === "Doe")?.given).toBe("Jane");
+      expect(record.author?.find((value) => value.family === "Doe")?.given).toBe("Jane");
     }),
   );
 
@@ -347,7 +347,7 @@ describe("Turtle / JSON-LD documents", () => {
         mode: "lenient",
         maxRecords: 1,
       });
-      expect(outcomes.map((o) => o.outcome)).toEqual(["parsed", "skipped"]);
+      expect(outcomes.map((outcome) => outcome.outcome)).toEqual(["parsed", "skipped"]);
       expect(outcomes[1]?.outcome === "skipped" && outcomes[1].reason).toBe("truncated");
     }),
   );

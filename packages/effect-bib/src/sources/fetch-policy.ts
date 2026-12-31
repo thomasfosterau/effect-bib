@@ -21,12 +21,12 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import {
   FetchHttpClient,
   Headers,
@@ -89,8 +89,8 @@ export interface FetchPolicy {
 type Range4 = readonly [network: number, prefix: number];
 
 /** Packs four octets into an unsigned 32-bit number. */
-const pack4 = (a: number, b: number, c: number, d: number): number =>
-  ((a << 24) | (b << 16) | (c << 8) | d) >>> 0;
+const pack4 = (first: number, second: number, third: number, delta: number): number =>
+  ((first << 24) | (second << 16) | (third << 8) | delta) >>> 0;
 
 /** The IPv4 ranges never fetched: this-network, private, shared, loopback, link-local (cloud metadata), protocol, documentation, benchmarking, multicast and reserved. */
 const REFUSED_V4: readonly Range4[] = [
@@ -117,13 +117,13 @@ const inRange4 = (address: number, [network, prefix]: Range4): boolean =>
 
 /** True for an IPv4 address in a refused range. */
 const refused4 = (address: number): boolean =>
-  Arr.some(REFUSED_V4, (range) => inRange4(address, range));
+  Array.some(REFUSED_V4, (range) => inRange4(address, range));
 
 /** A dotted-quad IPv4 address as a 32-bit number. */
 function parse4(text: string): Option.Option<number> {
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(text)) return Option.none();
   const octets = text.split(".").map(Number);
-  return Arr.every(octets, (octet) => octet <= 255)
+  return Array.every(octets, (octet) => octet <= 255)
     ? Option.some(pack4(octets[0] ?? 0, octets[1] ?? 0, octets[2] ?? 0, octets[3] ?? 0))
     : Option.none();
 }
@@ -132,7 +132,7 @@ function parse4(text: string): Option.Option<number> {
 function groups6(side: string): Option.Option<readonly number[]> {
   if (side === "") return Option.some([]);
   const parts = side.split(":");
-  return Arr.every(parts, (part) => /^[0-9a-f]{1,4}$/i.test(part))
+  return Array.every(parts, (part) => /^[0-9a-f]{1,4}$/i.test(part))
     ? Option.some(parts.map((part) => Number.parseInt(part, 16)))
     : Option.none();
 }
@@ -155,7 +155,7 @@ function parse6(text: string): Option.Option<readonly number[]> {
       if (halves.length === 1) return head.length === 8 ? Option.some(head) : Option.none();
       const missing = 8 - head.length - tail.length;
       return missing >= 1
-        ? Option.some([...head, ...Arr.replicate(0, missing), ...tail])
+        ? Option.some([...head, ...Array.replicate(0, missing), ...tail])
         : Option.none();
     }),
   );
@@ -169,7 +169,7 @@ type Group = (index: number) => number;
 
 /** The first `count` groups are all zero. */
 const zeros = (at: Group, count: number): boolean =>
-  Arr.every(Arr.range(0, count - 1), (index) => at(index) === 0);
+  Array.every(Array.range(0, count - 1), (index) => at(index) === 0);
 
 /** The IPv4 address held in two groups is refused. */
 const refusedEmbedded = (at: Group, high: number): boolean =>
@@ -203,7 +203,7 @@ const REFUSED_V6: readonly ((at: Group) => boolean)[] = [
  * 6to4).
  */
 function refused6(groups: readonly number[]): boolean {
-  return Arr.some(REFUSED_V6, (rule) => rule((index) => groups[index] ?? 0));
+  return Array.some(REFUSED_V6, (rule) => rule((index) => groups[index] ?? 0));
 }
 
 /**
@@ -229,11 +229,11 @@ const LOCAL_SUFFIXES = ["localhost", "local", "internal", "home.arpa", "localdom
 
 /** Why a host (as `URL.hostname` spells it) may not be fetched, or `None`. */
 function hostRefusal(hostname: string): Option.Option<string> {
-  const host = Str.toLowerCase(hostname.replace(/\.+$/, ""));
+  const host = String.toLowerCase(hostname.replace(/\.+$/, ""));
   if (host.startsWith("[") && host.endsWith("]")) return addressRefusal(host.slice(1, -1));
   if (Option.isSome(parse4(host))) return addressRefusal(host);
   if (!host.includes(".")) return Option.some(`a single-label host (${host})`);
-  return Arr.some(LOCAL_SUFFIXES, (suffix) => host === suffix || host.endsWith(`.${suffix}`))
+  return Array.some(LOCAL_SUFFIXES, (suffix) => host === suffix || host.endsWith(`.${suffix}`))
     ? Option.some(`a local host name (${host})`)
     : Option.none();
 }
@@ -296,8 +296,8 @@ export function hopRefusal(url: URL, policy: FetchPolicy): Effect.Effect<Option.
     .value(url.hostname)
     .pipe(
       Effect.map((addresses) =>
-        Arr.isReadonlyArrayNonEmpty(addresses)
-          ? Arr.findFirst(addresses, (address) => Option.isSome(addressRefusal(address))).pipe(
+        Array.isReadonlyArrayNonEmpty(addresses)
+          ? Array.findFirst(addresses, (address) => Option.isSome(addressRefusal(address))).pipe(
               Option.map((address) => `${url.hostname}, which resolves to ${address}`),
             )
           : Option.some(`${url.hostname}, which resolves to no address`),
@@ -311,9 +311,9 @@ type RequestEffect = Effect.Effect<
 >;
 
 const withoutFetchCredentials = (init: globalThis.RequestInit): globalThis.RequestInit => {
-  const headers = Arr.filter(
-    Arr.fromIterable(new globalThis.Headers(init.headers).entries()),
-    ([name]) => !Arr.contains(SENSITIVE_HEADERS, name),
+  const headers = Array.filter(
+    Array.fromIterable(new globalThis.Headers(init.headers).entries()),
+    ([name]) => !Array.contains(SENSITIVE_HEADERS, name),
   );
   return { ...init, headers: new globalThis.Headers(headers), credentials: "omit" };
 };
@@ -366,7 +366,7 @@ export interface GuardedResponse {
 const removeSensitiveHeaders = (
   request: HttpClientRequest.HttpClientRequest,
 ): HttpClientRequest.HttpClientRequest =>
-  Arr.reduce(SENSITIVE_HEADERS, request, (result, name) =>
+  Array.reduce(SENSITIVE_HEADERS, request, (result, name) =>
     HttpClientRequest.removeHeader(result, name),
   );
 
@@ -421,7 +421,7 @@ function follow(
     if (Option.isSome(refusal))
       return Effect.fail(failed(`refused a redirect to ${refusal.value}`));
     return Effect.flatMap(send(client, request, policy.source, stripCredentials), (response) => {
-      if (!Arr.contains(REDIRECT_STATUSES, response.status))
+      if (!Array.contains(REDIRECT_STATUSES, response.status))
         return Effect.succeed({ url, response });
       return Effect.flatMap(discard(response), () => {
         if (hops >= MAX_REDIRECTS) return Effect.fail(failed("too many redirects"));
@@ -521,8 +521,8 @@ export function readBoundedText(
     ),
     Stream.runCollect,
     Effect.map((chunks) => {
-      const bytes = new Uint8Array(Arr.reduce(chunks, 0, (sum, chunk) => sum + chunk.byteLength));
-      Arr.reduce(chunks, 0, (offset, chunk) => {
+      const bytes = new Uint8Array(Array.reduce(chunks, 0, (sum, chunk) => sum + chunk.byteLength));
+      Array.reduce(chunks, 0, (offset, chunk) => {
         bytes.set(chunk, offset);
         return offset + chunk.byteLength;
       });
@@ -540,5 +540,5 @@ export function readBoundedText(
 export const mediaType = (response: HttpClientResponse.HttpClientResponse): string =>
   Option.match(Headers.get(response.headers, "content-type"), {
     onNone: () => "",
-    onSome: (value) => Str.toLowerCase((value.split(";")[0] ?? "").trim()),
+    onSome: (value) => String.toLowerCase((value.split(";")[0] ?? "").trim()),
   });

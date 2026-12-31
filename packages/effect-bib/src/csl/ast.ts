@@ -11,11 +11,11 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as Str from "effect/String";
+import * as Predicate from "effect/Predicate";
+import * as String from "effect/String";
 import { attr, attrTrimmed, kid, kids, prop, textOf, type XmlTree } from "./xml.ts";
 
 /**
@@ -318,7 +318,9 @@ export interface CslStyleAst {
 
 /** A whitespace- or comma-separated attribute as a list. */
 const attrList = (tree: XmlTree, name: string): Option.Option<readonly string[]> =>
-  Option.map(attrTrimmed(tree, name), (value) => Arr.filter(value.split(/[\s,]+/), Str.isNonEmpty));
+  Option.map(attrTrimmed(tree, name), (value) =>
+    Array.filter(value.split(/[\s,]+/), String.isNonEmpty),
+  );
 
 /** An integer attribute. */
 const intAttr = (tree: XmlTree, name: string): Option.Option<number> =>
@@ -338,7 +340,7 @@ const enumAttr = <A extends string>(
   values: readonly A[],
 ): Option.Option<A> =>
   Option.flatMap(attrTrimmed(tree, name), (value) =>
-    Arr.findFirst(values, (candidate) => candidate === value),
+    Array.findFirst(values, (candidate) => candidate === value),
   );
 
 /** The affix / delimiter attributes shared by the inline render nodes. */
@@ -412,7 +414,7 @@ const datePartNodeOf = (tree: XmlTree): Option.Option<CslDatePartNode> => {
 const dateNodeOf = (tree: XmlTree): Option.Option<CslDateNode> =>
   Option.map(attr(tree, "variable"), (variable): CslDateNode => {
     const form = enumAttr(tree, "form", ["long", "short", "numeric", "text"] as const);
-    const dateParts = Arr.getSomes(Arr.map(kids(tree, "date-part"), datePartNodeOf));
+    const dateParts = Array.getSomes(Array.map(kids(tree, "date-part"), datePartNodeOf));
     return {
       _tag: "Date",
       variable,
@@ -420,7 +422,7 @@ const dateNodeOf = (tree: XmlTree): Option.Option<CslDateNode> =>
       ...prop("form", form),
       ...prop<"dateParts", readonly CslDatePartNode[]>(
         "dateParts",
-        Arr.isReadonlyArrayNonEmpty(dateParts) ? Option.some(dateParts) : Option.none(),
+        Array.isReadonlyArrayNonEmpty(dateParts) ? Option.some(dateParts) : Option.none(),
       ),
     };
   });
@@ -456,7 +458,9 @@ const namesNodeOf = (tree: XmlTree): Option.Option<CslNamesNode> =>
   Option.map(attr(tree, "variable"), (variable): CslNamesNode => {
     const name = Option.getOrElse(Option.map(kid(tree, "name"), nameOptionsOf), () => ({}));
     const etAlTerm = Option.flatMap(kid(tree, "et-al"), (etAl) => attr(etAl, "term"));
-    const substitute = renderNodesOf(Arr.flatMap(kids(tree, "substitute"), (sub) => sub.children));
+    const substitute = renderNodesOf(
+      Array.flatMap(kids(tree, "substitute"), (sub) => sub.children),
+    );
     return {
       _tag: "Names",
       variable,
@@ -465,7 +469,7 @@ const namesNodeOf = (tree: XmlTree): Option.Option<CslNamesNode> =>
       ...prop("etAlTerm", etAlTerm),
       ...prop<"substitute", readonly CslRenderNode[]>(
         "substitute",
-        Arr.isReadonlyArrayNonEmpty(substitute) ? Option.some(substitute) : Option.none(),
+        Array.isReadonlyArrayNonEmpty(substitute) ? Option.some(substitute) : Option.none(),
       ),
     };
   });
@@ -501,9 +505,9 @@ const conditionOf = (tree: XmlTree): CslCondition => {
 };
 
 const chooseNodeOf = (tree: XmlTree): CslChooseNode => {
-  const branches = Arr.getSomes(
-    Arr.map(tree.children, (child) => {
-      if (P.isString(child) || (child.name !== "if" && child.name !== "else-if")) {
+  const branches = Array.getSomes(
+    Array.map(tree.children, (child) => {
+      if (Predicate.isString(child) || (child.name !== "if" && child.name !== "else-if")) {
         return Option.none();
       }
       return Option.some({
@@ -513,14 +517,14 @@ const chooseNodeOf = (tree: XmlTree): CslChooseNode => {
     }),
   );
   const elseNodes = renderNodesOf(
-    Arr.flatMap(kids(tree, "else"), (elseElement) => elseElement.children),
+    Array.flatMap(kids(tree, "else"), (elseElement) => elseElement.children),
   );
   return {
     _tag: "Choose",
     branches,
     ...prop<"elseNodes", readonly CslRenderNode[]>(
       "elseNodes",
-      Arr.isReadonlyArrayNonEmpty(elseNodes) ? Option.some(elseNodes) : Option.none(),
+      Array.isReadonlyArrayNonEmpty(elseNodes) ? Option.some(elseNodes) : Option.none(),
     ),
   };
 };
@@ -545,9 +549,9 @@ const renderNodeOf = (tree: XmlTree): Option.Option<CslRenderNode> =>
 
 /** The render nodes among `children`, in order; anything else is skipped. */
 const renderNodesOf = (children: ReadonlyArray<XmlTree | string>): readonly CslRenderNode[] =>
-  Arr.getSomes(
-    Arr.map(
-      Arr.filter(children, (child): child is XmlTree => !P.isString(child)),
+  Array.getSomes(
+    Array.map(
+      Array.filter(children, (child): child is XmlTree => !Predicate.isString(child)),
       renderNodeOf,
     ),
   );
@@ -572,9 +576,9 @@ const layoutOf = (tree: XmlTree): CslLayout => ({
 });
 
 const sectionOf = (tree: XmlTree): CslSection => {
-  const sort = Arr.getSomes(
-    Arr.map(
-      Arr.flatMap(kids(tree, "sort"), (sortElement) => kids(sortElement, "key")),
+  const sort = Array.getSomes(
+    Array.map(
+      Array.flatMap(kids(tree, "sort"), (sortElement) => kids(sortElement, "key")),
       sortKeyOf,
     ),
   );
@@ -582,7 +586,7 @@ const sectionOf = (tree: XmlTree): CslSection => {
   return {
     ...prop<"sort", readonly CslSortKey[]>(
       "sort",
-      Arr.isReadonlyArrayNonEmpty(sort) ? Option.some(sort) : Option.none(),
+      Array.isReadonlyArrayNonEmpty(sort) ? Option.some(sort) : Option.none(),
     ),
     ...prop("layout", layout),
   };
@@ -600,7 +604,7 @@ const infoOf = (tree: XmlTree): CslInfo => {
   const updated = attr(tree, "updated");
   const summary = Option.flatMap(kid(tree, "summary"), textOf);
   const independentParent = Option.flatMap(
-    Arr.findFirst(kids(tree, "link"), (link) =>
+    Array.findFirst(kids(tree, "link"), (link) =>
       Option.contains(attr(link, "rel"), "independent-parent"),
     ),
     (link) => attr(link, "href"),
@@ -635,8 +639,8 @@ export const styleFromRoot = (root: XmlTree): CslStyleAst => {
     category: "author-date",
   }));
   const macros = HashMap.fromIterable(
-    Arr.getSomes(
-      Arr.map(kids(root, "macro"), (macro): Option.Option<readonly [string, CslMacro]> =>
+    Array.getSomes(
+      Array.map(kids(root, "macro"), (macro): Option.Option<readonly [string, CslMacro]> =>
         Option.map(
           attr(macro, "name"),
           (name) => [name, { name, nodes: renderNodesOf(macro.children) }] as const,

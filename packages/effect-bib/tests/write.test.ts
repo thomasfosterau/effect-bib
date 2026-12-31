@@ -7,8 +7,8 @@
  * @module tests/unit/biblio-write
  */
 
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 import * as Struct from "effect/Struct";
 import { assert, describe, expect, it } from "vite-plus/test";
 import {
@@ -31,7 +31,7 @@ function records(outcomes: readonly ParseOutcome[]): BiblioRecord[] {
 
 /** A record's CSL-JSON, restricted to `keys`. */
 const project = (record: BiblioRecord, keys: readonly string[]) =>
-  R.filter(toCslJson(record), (_, key) => keys.includes(key));
+  Record.filter(toCslJson(record), (_, key) => keys.includes(key));
 
 /** The round-trip corpus: one record per mapping worth pinning. */
 const corpus: BiblioRecord[] = [
@@ -257,7 +257,7 @@ describe("toBibtex", () => {
     expect(bib).toContain("@book{unicode,");
     expect(bib).toContain("Sch{\\\"o}n's ``Stra{\\ss}e'' -- {\\O}resund");
     expect(bib).toContain('author = {G{\\"o}del, Kurt and {\\c{C}}elik, Ay{\\c{s}}e}');
-    expect(Arr.fromIterable(bib).every((char) => char.charCodeAt(0) < 128)).toBe(true);
+    expect(Array.fromIterable(bib).every((char) => char.charCodeAt(0) < 128)).toBe(true);
   });
 
   it("escapes LaTeX specials and keeps markup as commands", () => {
@@ -319,7 +319,7 @@ describe("toBibtex", () => {
   });
 
   it("round-trips the classic BibTeX types and fields", () => {
-    const classic = Arr.filter(corpus, (record) =>
+    const classic = Array.filter(corpus, (record) =>
       ["book", "article-journal", "chapter", "thesis", "report", "paper-conference"].includes(
         record.type,
       ),
@@ -372,9 +372,9 @@ describe("toBibtex", () => {
       { "date-parts": [[0], [1565, 2]], raw: "../1565-02" },
     ];
     const written = dates.map((issued) => fromCslJson({ type: "book", title: "T", issued }));
-    Arr.forEach(["biblatex", "bibtex"] as const, (dialect) => {
+    Array.forEach(["biblatex", "bibtex"] as const, (dialect) => {
       const bib = toBibtex(written, { dialect });
-      Arr.forEach(dates, (issued) => expect(bib).toContain(`= {${issued.raw}}`));
+      Array.forEach(dates, (issued) => expect(bib).toContain(`= {${issued.raw}}`));
       const back = records(parseBibtex(bib, { mode: "lenient" }));
       expect(back.map((record) => record.issued)).toEqual(written.map((record) => record.issued));
     });
@@ -460,7 +460,7 @@ describe("toRis", () => {
       "DOI",
       "ISSN",
     ];
-    const ris = Arr.filter(corpus, (record) =>
+    const ris = Array.filter(corpus, (record) =>
       ["book", "article-journal", "chapter", "thesis", "report", "paper-conference"].includes(
         record.type,
       ),
@@ -630,7 +630,7 @@ describe("CSL YAML reader edge cases", () => {
   });
 
   it("rejects block nesting past the limit", () => {
-    const deep = Arr.makeBy(70, (level) => `${"  ".repeat(level)}k:`).join("\n");
+    const deep = Array.makeBy(70, (level) => `${"  ".repeat(level)}k:`).join("\n");
     expect(parseCslYaml(`references:\n- ${deep}`)).toEqual([skipped("malformed")]);
   });
 });
@@ -672,7 +672,7 @@ describe("writer edge cases", () => {
       author: [{ literal: "`" }, { literal: "\\emph" }, { literal: "--–" }],
       URL: "%7B { } \\emph",
     });
-    Arr.forEach(["biblatex", "bibtex"] as const, (dialect) => {
+    Array.forEach(["biblatex", "bibtex"] as const, (dialect) => {
       const back = expectAt(
         records(parseBibtex(toBibtex([record], { dialect }), { mode: "lenient" })),
         0,

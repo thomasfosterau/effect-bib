@@ -1,16 +1,16 @@
 import { defineConfig } from "vite-plus";
 import { recommended } from "@effect/tsgo/oxlint-presets";
 import effect from "@enfect/oxlint";
-import * as Arr from "effect/Array";
-import * as R from "effect/Record";
+import * as Array from "effect/Array";
+import * as Record from "effect/Record";
 
 type RuleSetting = NonNullable<typeof recommended.rules>[string];
 
 const atError = (setting: RuleSetting): RuleSetting =>
-  Arr.isArray(setting) ? ["error", ...setting.slice(1)] : setting === "off" ? setting : "error";
+  Array.isArray(setting) ? ["error", ...setting.slice(1)] : setting === "off" ? setting : "error";
 
 // The `@effect/tsgo` preset with every enabled rule at `error`: no warn tier.
-const tsgoAtError = { ...recommended, rules: R.map(recommended.rules ?? {}, atError) };
+const tsgoAtError = { ...recommended, rules: Record.map(recommended.rules ?? {}, atError) };
 
 export default defineConfig({
   // Format with fixes, then lint without: a type-aware autofix at commit time
@@ -98,7 +98,7 @@ export default defineConfig({
           "effect/no-length-comparison": "off",
           "effect/no-runtime-typeof": "off",
           "effect/no-unsafe-dictionary-type": "off",
-          "effect/prefer-arr-match": "off",
+          "effect/prefer-array-match": "off",
           "effect/prefer-effect-is": "off",
           "effect/prefer-option-over-null": "off",
           "effect/use-command-executor-service": "off",

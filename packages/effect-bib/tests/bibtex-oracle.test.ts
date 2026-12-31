@@ -8,12 +8,12 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Function from "effect/Function";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 import { decodeIsbn } from "@thomasfosterau/effect-bib/Identifiers";
@@ -68,7 +68,7 @@ const member = (object: Schema.JsonObject, key: string): Schema.Json => object[k
 
 /** A text value as compared: markup stripped, whitespace collapsed, NFC. */
 const plain = (value: Schema.Json): string =>
-  P.isString(value) || P.isNumber(value)
+  Predicate.isString(value) || Predicate.isNumber(value)
     ? unescape(globalThis.String(value).replace(/<[^>]*>/g, ""))
         // Pandoc applies smart punctuation to straight quotes; compare both as straight.
         .replace(/[‘’]/g, "'")
@@ -97,7 +97,7 @@ function projection(item: Schema.JsonObject): Record<string, string> {
     ...NAME_FIELDS.map((key) => [key, names(member(item, key))] as const),
     ...DATE_FIELDS.map((key) => [key, date(member(item, key))] as const),
   ];
-  return R.fromEntries(fields.filter(([, value]) => value !== ""));
+  return Record.fromEntries(fields.filter(([, value]) => value !== ""));
 }
 
 const decodeNames = Schema.decodeUnknownOption(
@@ -137,8 +137,8 @@ const date = (value: Schema.Json): string =>
 
 /** The fields on which two projections differ (a field one side lacks included). */
 function differences(ours: Record<string, string>, theirs: Record<string, string>): string[] {
-  const keys = Arr.dedupe([...R.keys(ours), ...R.keys(theirs)]);
-  return Arr.sortWith(
+  const keys = Array.dedupe([...Record.keys(ours), ...Record.keys(theirs)]);
+  return Array.sortWith(
     keys.filter((key) => ours[key] !== theirs[key]),
     Function.identity,
     Order.String,
@@ -165,7 +165,7 @@ const oracleFor = (corpus: string, base: string): Option.Option<readonly Schema.
 /** The `.bib` files of a vendored corpus. */
 function vendored(corpus: string): CorpusFile[] {
   const dir = path.join(fixtures, corpus);
-  return Arr.sortWith(
+  return Array.sortWith(
     fs.readdirSync(dir).filter((file) => file.endsWith(".bib")),
     Function.identity,
     Order.String,
@@ -178,7 +178,7 @@ function vendored(corpus: string): CorpusFile[] {
 
 /** Pandoc's `biblatex-*` / `bibtex-*` cases, from the fetched checkout: each case's input. */
 function pandoc(): CorpusFile[] {
-  return Arr.sortWith(
+  return Array.sortWith(
     fs.readdirSync(pandocCases).filter((file) => /^(?:biblatex|bibtex)-.*\.md$/.test(file)),
     Function.identity,
     Order.String,
@@ -202,7 +202,7 @@ const read = (source: string) =>
 /** Every divergence of one file from its oracle: `file#id` → fields. */
 function divergences(file: CorpusFile): Array<readonly [string, string[]]> {
   if (Option.isNone(file.oracle)) return [];
-  const ours = R.fromEntries(
+  const ours = Record.fromEntries(
     read(file.source).flatMap((outcome) => {
       if (outcome.outcome !== "parsed") return [];
       const csl = decodeItem(toCslJson(outcome.record));
@@ -211,30 +211,30 @@ function divergences(file: CorpusFile): Array<readonly [string, string[]]> {
         : [];
     }),
   );
-  const theirs = R.fromEntries(
+  const theirs = Record.fromEntries(
     file.oracle.value.map((item) => [globalThis.String(item.id), projection(item)] as const),
   );
-  const ids = Arr.sortWith(
-    Arr.dedupe([...R.keys(ours), ...R.keys(theirs)]),
+  const ids = Array.sortWith(
+    Array.dedupe([...Record.keys(ours), ...Record.keys(theirs)]),
     Function.identity,
     Order.String,
   );
   return ids.flatMap((id) => {
-    const mine = R.get(ours, id).pipe(Option.getOrUndefined);
-    const pandocs = R.get(theirs, id).pipe(Option.getOrUndefined);
+    const mine = Record.get(ours, id).pipe(Option.getOrUndefined);
+    const pandocs = Record.get(theirs, id).pipe(Option.getOrUndefined);
     const fields =
       mine === undefined
         ? ["(missing)"]
         : pandocs === undefined
           ? ["(extra)"]
           : differences(mine, pandocs);
-    if (process.env.ORACLE_REPORT !== undefined && Arr.isArrayNonEmpty(fields)) {
+    if (process.env.ORACLE_REPORT !== undefined && Array.isArrayNonEmpty(fields)) {
       fs.appendFileSync(
         process.env.ORACLE_REPORT,
         `${globalThis.JSON.stringify({ entry: `${file.name}#${id}`, fields, ours: mine, pandoc: pandocs })}\n`,
       );
     }
-    return Arr.isArrayNonEmpty(fields) ? [[`${file.name}#${id}`, fields] as const] : [];
+    return Array.isArrayNonEmpty(fields) ? [[`${file.name}#${id}`, fields] as const] : [];
   });
 }
 
@@ -256,7 +256,7 @@ describe("the BibTeX oracle corpus", () => {
   const files = corpora();
 
   it("reads every corpus file totally: one outcome per entry, no throw", () => {
-    Arr.forEach(files, (file) => {
+    Array.forEach(files, (file) => {
       const outcomes = read(file.source);
       // An `@` that opens an entry (not `@string`, `@preamble` or `@comment`)
       // yields at most one outcome; nothing is lost silently beyond that.
@@ -266,7 +266,7 @@ describe("the BibTeX oracle corpus", () => {
   });
 
   it("agrees with Pandoc on every entry, except the recorded divergences", () => {
-    const actual = R.fromEntries(files.flatMap(divergences));
+    const actual = Record.fromEntries(files.flatMap(divergences));
     const recorded = Option.getOrElse(
       decodeBaseline(fs.readFileSync(baselineFile, "utf8")),
       (): Record<string, readonly string[]> => ({}),
@@ -274,7 +274,7 @@ describe("the BibTeX oracle corpus", () => {
     // Pandoc's cases are only compared when they were fetched.
     const expected = fs.existsSync(pandocCases)
       ? recorded
-      : R.filter(recorded, (_, key) => !key.startsWith("pandoc/"));
+      : Record.filter(recorded, (_, key) => !key.startsWith("pandoc/"));
     if (process.env.ORACLE_BASELINE === "write") {
       fs.writeFileSync(baselineFile, `${globalThis.JSON.stringify(actual, null, 2)}\n`);
     }

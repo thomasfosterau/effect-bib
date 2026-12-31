@@ -25,7 +25,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
@@ -33,7 +33,7 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import type * as Redacted from "effect/Redacted";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import {
   decodeArxiv,
@@ -83,6 +83,7 @@ const decodeWebAddress = (raw: string): Option.Option<string> =>
 const decodeDoiOrFail = Effect.fnUntraced(function* (raw: string) {
   const doi = decodeDoi(raw);
   if (Option.isNone(doi)) return yield* new InvalidIdentifier({ kind: "doi", value: raw });
+
   return doi.value;
 });
 
@@ -282,7 +283,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   const policy = yield* exchangePolicyOf({
     limits,
     published: publishedLimits({
-      hasEmail: Str.isNonEmpty(contact.email.trim()),
+      hasEmail: String.isNonEmpty(contact.email.trim()),
       hasOpenAlexKey: Option.isSome(openAlexApiKey),
       hasNcbiKey: Option.isSome(ncbiApiKey),
     }),
@@ -344,7 +345,8 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
         ),
       { concurrency: "unbounded" },
     );
-    return HashMap.fromIterable(Arr.getSomes(found));
+
+    return HashMap.fromIterable(Array.getSomes(found));
   }, underPolicy);
 
   const byDoiCsl = Effect.fn("BiblioLookup.byDoiCsl")(function* (raw: string) {
@@ -381,6 +383,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   /** A DOI's record from Crossref, else from whichever agency registered it. */
   const byAnyDoi = Effect.fnUntraced(function* (doi: Doi) {
     const record = yield* byDoiRecord(doi);
+
     return Option.isSome(record) ? record : yield* byDoiCsl(doi);
   });
 
@@ -388,6 +391,7 @@ const makeBiblioLookup = Effect.fnUntraced(function* ({
   const byPmcid = Effect.fnUntraced(function* (pmcid: Pmcid) {
     const { pmid, doi } = yield* convertPmcid(client, pmcid, contact);
     const record = yield* Effect.transposeOption(Option.map(pmid, byPmid));
+
     if (Option.isSome(Option.flatten(record))) return Option.flatten(record);
     return Option.flatten(yield* Effect.transposeOption(Option.map(doi, byAnyDoi)));
   });

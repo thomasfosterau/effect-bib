@@ -11,7 +11,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as MutableHashSet from "effect/MutableHashSet";
@@ -20,7 +20,7 @@ import * as Order from "effect/Order";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { Budget } from "./bibtex/budget.ts";
 import { DECODED_SOURCE_FACTOR } from "./bibtex/fields.ts";
 import { parentKeys, resolveInheritance } from "./bibtex/inherit.ts";
@@ -138,8 +138,8 @@ interface Buffered {
 
 /** The position after `text`, starting from `from` (CRLF, CR and LF each end a line). */
 function advance(from: SourcePosition, text: string): SourcePosition {
-  const breaks = Arr.fromIterable(text.matchAll(/\r\n?|\n/g));
-  return Option.match(Arr.last(breaks), {
+  const breaks = Array.fromIterable(text.matchAll(/\r\n?|\n/g));
+  return Option.match(Array.last(breaks), {
     onNone: () => ({
       ...from,
       offset: from.offset + text.length,
@@ -161,7 +161,7 @@ function split(
 ): readonly [units: Unit[], rest: Buffered] {
   // Each step finds one entry in what the last one left, so the entries are
   // as many as the buffer holds and the search resumes where each ended.
-  const steps = Arr.unfold({ text: buffered.text, position: buffered.position }, (state) =>
+  const steps = Array.unfold({ text: buffered.text, position: buffered.position }, (state) =>
     Option.map(find(state.text, final), ([start, end]) => {
       const position = advance(state.position, state.text.slice(0, start));
       const text = state.text.slice(start, end);
@@ -169,7 +169,7 @@ function split(
       return [{ unit: { text, position }, next }, next] as const;
     }),
   );
-  const left = Option.match(Arr.last(steps), {
+  const left = Option.match(Array.last(steps), {
     onNone: () => ({ text: buffered.text, position: buffered.position }),
     onSome: (last) => last.next,
   });
@@ -178,7 +178,7 @@ function split(
 
 /** No entry in the buffer: at the end, the rest is consumed (an empty span past it); before it, wait. */
 const nothingLeft = (buffer: string, final: boolean): Option.Option<readonly [number, number]> =>
-  final && Str.isNonEmpty(buffer) ? Option.some([buffer.length, buffer.length]) : Option.none();
+  final && String.isNonEmpty(buffer) ? Option.some([buffer.length, buffer.length]) : Option.none();
 
 /** A BibTeX block, as the whole-document scan finds it: that scan stops at an unbalanced one. */
 const findBibtex: Finder = (buffer, final) =>
@@ -192,7 +192,8 @@ const RIS_START = /(?<![^\r\n])\uFEFF?TY[^\S\r\n]{2}-/g;
 
 /** The end of an RIS record: its `ER` line, or the next record's start. */
 const RIS_END = new RegExp(
-  String.raw`(?<![^\r\n])(?:ER[^\S\r\n]{2}-[^\r\n]*${LINE_BREAK}|(\uFEFF?TY[^\S\r\n]{2}-))`,
+  globalThis.String
+    .raw`(?<![^\r\n])(?:ER[^\S\r\n]{2}-[^\r\n]*${LINE_BREAK}|(\uFEFF?TY[^\S\r\n]{2}-))`,
   "g",
 );
 
@@ -212,7 +213,7 @@ const findRis: Finder = (buffer, final) => {
 };
 
 /** A line break followed by a blank line. */
-const PARAGRAPH_END = new RegExp(String.raw`${LINE_BREAK}[^\S\r\n]*${LINE_BREAK}`, "g");
+const PARAGRAPH_END = new RegExp(globalThis.String.raw`${LINE_BREAK}[^\S\r\n]*${LINE_BREAK}`, "g");
 
 /**
  * A paragraph of a tagged-line format (MEDLINE, Refer): from its first
@@ -236,7 +237,7 @@ const rowEnd = (text: string, from: number): Option.Option<number> =>
 
 /** A CSV row (the header included), with its line break. */
 const findCsv: Finder = (buffer, final) => {
-  if (Str.isEmpty(buffer)) return Option.none();
+  if (String.isEmpty(buffer)) return Option.none();
   return Option.match(rowEnd(buffer, 0), {
     onNone: () => (final ? Option.some([0, buffer.length] as const) : Option.none()),
     onSome: (end) => Option.some([0, end] as const),
@@ -245,7 +246,7 @@ const findCsv: Finder = (buffer, final) => {
 
 /** The whole input as one unit, at its end: CSL-JSON and CSL YAML are read whole. */
 const findWhole: Finder = (buffer, final) =>
-  final && Str.isNonEmpty(buffer) ? Option.some([0, buffer.length] as const) : Option.none();
+  final && String.isNonEmpty(buffer) ? Option.some([0, buffer.length] as const) : Option.none();
 
 // ── Reading entries ───────────────────────────────────────────────────
 
@@ -317,13 +318,13 @@ function parseUnits(
   // Each unit's start in the document, looked up by offset: one entry per
   // unit, so finding an outcome's unit costs the same however many there are.
   const starts = MutableHashMap.empty<number, Unit>();
-  Arr.reduce(units, context.length, (offset, unit) => {
+  Array.reduce(units, context.length, (offset, unit) => {
     MutableHashMap.set(starts, offset, unit);
     return offset + unit.text.length + separator.length;
   });
   const document = `${context}${units.map((unit) => unit.text).join(separator)}`;
-  return Arr.getSomes(
-    Arr.map(parse(document), (outcome) =>
+  return Array.getSomes(
+    Array.map(parse(document), (outcome) =>
       Option.map(
         Option.flatMap(outcome.position, ({ offset }) => MutableHashMap.get(starts, offset)),
         (unit) => at(outcome, unit.position),
@@ -353,14 +354,14 @@ function reachable(
   keys: readonly string[],
   visited: MutableHashSet.MutableHashSet<string>,
 ): Entry[] {
-  const found = Arr.getSomes(
-    Arr.map(keys, (key) => {
+  const found = Array.getSomes(
+    Array.map(keys, (key) => {
       if (MutableHashSet.has(visited, key)) return Option.none();
       MutableHashSet.add(visited, key);
       return MutableHashMap.get(state.parentIndex, key);
     }),
   );
-  return Arr.isReadonlyArrayEmpty(found)
+  return Array.isReadonlyArrayEmpty(found)
     ? []
     : [
         ...found,
@@ -385,7 +386,7 @@ function remember(state: State, parent: Entry, cap: number): void {
   const overCount = Math.max(0, state.parents.length - PARENT_WINDOW);
   const overLength =
     state.parentLength > cap
-      ? Arr.unfold({ count: 0, length: state.parentLength }, ({ count, length }) =>
+      ? Array.unfold({ count: 0, length: state.parentLength }, ({ count, length }) =>
           Option.filter(Option.fromUndefinedOr(state.parents[count]), () => length > cap).pipe(
             Option.map(
               (oldest) =>
@@ -396,14 +397,14 @@ function remember(state: State, parent: Entry, cap: number): void {
       : 0;
   const evicted = state.parents.splice(0, Math.max(overCount, overLength));
   state.parentLength -= totalLength(evicted);
-  Arr.forEach(evicted, (gone) => {
+  Array.forEach(evicted, (gone) => {
     const goneKey = keyOf(gone);
     if (
       Option.exists(MutableHashMap.get(state.parentIndex, goneKey), (indexed) => indexed === gone)
     )
       // The key falls back to its next entry still in the window (a scan of at most the window).
       Option.match(
-        Arr.findFirst(state.parents, (entry) => keyOf(entry) === goneKey),
+        Array.findFirst(state.parents, (entry) => keyOf(entry) === goneKey),
         {
           onNone: () => MutableHashMap.remove(state.parentIndex, goneKey),
           onSome: (next) => MutableHashMap.set(state.parentIndex, goneKey, next),
@@ -414,7 +415,7 @@ function remember(state: State, parent: Entry, cap: number): void {
 
 /** The total source length of some entries. */
 const totalLength = (entries: readonly Entry[]): number =>
-  Arr.reduce(entries, 0, (sum, entry) => sum + entry.length);
+  Array.reduce(entries, 0, (sum, entry) => sum + entry.length);
 
 /** True when every key in `keys`, and every key those entries link to in turn, has been seen. */
 const resolved = (
@@ -454,14 +455,14 @@ function readBibtex(
   final: boolean,
 ): ParseOutcome[] {
   const cap = inputCap(options);
-  const entries = Arr.getSomes(Arr.map(units, (unit) => readUnit(state, unit, cap)));
-  const [ready, waiting] = Arr.partition([...state.pending, ...entries], (entry) =>
+  const entries = Array.getSomes(Array.map(units, (unit) => readUnit(state, unit, cap)));
+  const [ready, waiting] = Array.partition([...state.pending, ...entries], (entry) =>
     final || resolved(state, entry.parents) ? Result.succeed(entry) : Result.fail(entry),
   );
   // Past the bound, the oldest waiting children are read without their parent.
   const overflow = Math.max(0, waiting.length - MAX_PENDING);
   state.pending = waiting.slice(overflow);
-  const batch = Arr.sortWith(
+  const batch = Array.sortWith(
     [...ready, ...waiting.slice(0, overflow)],
     ({ position }) => position.offset,
     Order.Number,
@@ -476,14 +477,14 @@ function readBibtex(
     : [];
   state.contextSpent += totalLength(parents);
   const positions = MutableHashMap.fromIterable(
-    Arr.map(batch, ({ position }) => [position.offset, position] as const),
+    Array.map(batch, ({ position }) => [position.offset, position] as const),
   );
   const resolvedEntries = resolveInheritance(
     batch.map(({ entry }) => entry),
     parents.map(({ entry }) => entry),
   );
-  return Arr.getSomes(
-    Arr.zipWith(
+  return Array.getSomes(
+    Array.zipWith(
       resolvedEntries,
       bibtexOutcomes(resolvedEntries, settings(options), state.decoded),
       (entry, outcome) =>
@@ -506,12 +507,12 @@ const ROW_END = new RegExp(`${LINE_BREAK}$`);
 
 /** Reads a batch of complete CSV rows, the first non-empty row of the input being the header. */
 function readCsv(state: State, units: readonly Unit[], options: ParseOptions): ParseOutcome[] {
-  const rows = Arr.map(units, rowText).filter((row) => Str.isNonEmpty(row.text));
+  const rows = Array.map(units, rowText).filter((row) => String.isNonEmpty(row.text));
   const [header, ...body] = rows;
   if (Option.isSome(state.header)) return readRows(state.header.value, rows, options);
   if (header === undefined) return [];
   const probe = parseCsv(header.text, documentOptions(options, header.text));
-  if (Arr.isArrayNonEmpty(probe)) {
+  if (Array.isArrayNonEmpty(probe)) {
     state.done = true;
     return probe;
   }
@@ -560,7 +561,7 @@ function readUnits(
   options: ParseOptions,
   final: boolean,
 ): ParseOutcome[] {
-  const present = units.filter((unit) => Str.isNonEmpty(unit.text));
+  const present = units.filter((unit) => String.isNonEmpty(unit.text));
   if (format === "bibtex") return readBibtex(state, present, options, final);
   if (format === "ris") return readRis(present, options);
   if (format === "medline" || format === "refer")

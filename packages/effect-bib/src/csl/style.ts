@@ -9,7 +9,7 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { BiblioRecord } from "../Record.ts";
@@ -62,7 +62,9 @@ export interface CslStyle {
 /** A descending sort component as an ascending-comparable string (BMP complement; numerics zero-padded). */
 const complement = (value: string): string => {
   const padded = /^\d+$/.test(value) ? value.padStart(12, "0") : value;
-  return Arr.map(padded.split(""), (ch) => String.fromCharCode(0xffff - ch.charCodeAt(0))).join("");
+  return Array.map(padded.split(""), (ch) => String.fromCharCode(0xffff - ch.charCodeAt(0))).join(
+    "",
+  );
 };
 
 /** One sort key's component of `record`. */
@@ -80,10 +82,10 @@ const sortComponent = (key: CslSortKey, record: BiblioRecord, ctx: CslEvalContex
 /** The style's `sortKey` from its bibliography `cs:sort`, else author / year / title. */
 const sortKeyOf = (ast: CslStyleAst, locale: CslLocale): ((record: BiblioRecord) => string) => {
   const keys = ast.bibliography.sort;
-  if (keys === undefined || Arr.isReadonlyArrayEmpty(keys)) return defaultSortKey;
+  if (keys === undefined || Array.isReadonlyArrayEmpty(keys)) return defaultSortKey;
   return (record) => {
     const ctx: CslEvalContext = { record, locale, macros: ast.macros };
-    return Arr.map(keys, (key) => sortComponent(key, record, ctx)).join(" ");
+    return Array.map(keys, (key) => sortComponent(key, record, ctx)).join(" ");
   };
 };
 

@@ -15,10 +15,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { parseCslMarkup } from "../render/markup.ts";
 import type { RichText, Styled } from "../render/rich.ts";
@@ -136,8 +136,8 @@ export type LatexDialect = typeof LatexDialect.Type;
  * @since 0.1.0
  */
 function escapeLatex(value: string, dialect: LatexDialect): string {
-  const chars = Arr.fromIterable(value.normalize("NFC"));
-  const tokens = Arr.map(chars, (char) => {
+  const chars = Array.fromIterable(value.normalize("NFC"));
+  const tokens = Array.map(chars, (char) => {
     const special = HashMap.get(SPECIALS, char);
     if (Option.isSome(special)) return special.value;
     if (dialect === "biblatex" || char.charCodeAt(0) < 128) return char;
@@ -146,7 +146,7 @@ function escapeLatex(value: string, dialect: LatexDialect): string {
       () => char,
     );
   });
-  return Arr.reduce(tokens, "", (output, token) => {
+  return Array.reduce(tokens, "", (output, token) => {
     const previous = output.slice(-1);
     const separator =
       (previous === "-" || previous === "'" || previous === "`") && previous === token.charAt(0)
@@ -170,9 +170,9 @@ const COMMANDS: Readonly<Record<Styled["_tag"], string>> = {
 function richToLatex(rich: RichText, dialect: LatexDialect): string {
   return rich
     .map((node): string => {
-      if (P.isTagged(node, "Text")) return escapeLatex(node.text, dialect);
+      if (Predicate.isTagged(node, "Text")) return escapeLatex(node.text, dialect);
       const inner = richToLatex(node.children, dialect);
-      if (P.isTagged(node, "Link") || P.isTagged(node, "Display")) return inner;
+      if (Predicate.isTagged(node, "Link") || Predicate.isTagged(node, "Display")) return inner;
       return `${COMMANDS[node._tag]}{${inner}}`;
     })
     .join("");

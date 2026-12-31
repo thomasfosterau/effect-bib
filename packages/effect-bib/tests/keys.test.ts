@@ -5,7 +5,7 @@
  * @module tests/unit/biblio-keys
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Result from "effect/Result";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { type BiblioRecord, fromCslJson, toCslJson } from "@thomasfosterau/effect-bib/Record";
@@ -170,7 +170,7 @@ describe("generic citation-key fields", () => {
       ["[volume]", "4"],
       ["[year]", "2020"],
     ] as const;
-    Arr.forEach(cases, ([marker, expected]) => {
+    Array.forEach(cases, ([marker, expected]) => {
       expect(generated(marker, input), marker).toBe(expected);
     });
     const report = fromCslJson({ type: "report", title: "T", number: "R7" });
@@ -272,10 +272,10 @@ describe("invalid citation-key patterns", () => {
       return state / 0x100000000;
     };
     const alphabet = ["[", "]", ":", "a", "0", " ", "\n", "\\", "{", "é"];
-    const sources = Arr.makeBy(100, () =>
-      Arr.makeBy(20, () => alphabet[Math.floor(random() * alphabet.length)]).join(""),
+    const sources = Array.makeBy(100, () =>
+      Array.makeBy(20, () => alphabet[Math.floor(random() * alphabet.length)]).join(""),
     );
-    Arr.forEach(sources, (source) => {
+    Array.forEach(sources, (source) => {
       const parsed = CitationKeyPattern.parse(source);
       if (Result.isFailure(parsed)) return;
       expect(

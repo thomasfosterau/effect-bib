@@ -7,11 +7,11 @@
  * @since 0.3.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import { limitOr } from "./limits.ts";
 import type { MatchInput } from "./Dedup.ts";
@@ -149,16 +149,16 @@ function withinCaps<A>(
   const bounds = boundsOf(options);
   if (content.length > bounds.maxInputLength) return [skippedFile("too-large")];
   const entries = split(content, bounds);
-  const outcomes = read(Arr.take(entries, bounds.maxRecords), bounds);
+  const outcomes = read(Array.take(entries, bounds.maxRecords), bounds);
   return entries.length > bounds.maxRecords ? [...outcomes, skippedFile("truncated")] : outcomes;
 }
 
 /** Authors as a reader app writes them (`A; B`, `A and B`, `A & B`), structured and bounded. */
 const authorsOf = (raw: string, maxAuthors: number): CslName[] =>
-  Arr.take(
-    Arr.getSomes(
+  Array.take(
+    Array.getSomes(
       // White space is collapsed first, so a separator never rescans a long run of it.
-      Arr.map(Str.split(raw.replace(/\s+/g, " "), / ?; ?| and | ?& ?/), parsePersonName),
+      Array.map(String.split(raw.replace(/\s+/g, " "), / ?; ?| and | ?& ?/), parsePersonName),
     ),
     maxAuthors,
   );
@@ -180,24 +180,24 @@ interface KindleEntry {
 
 /** Splits a clippings file at its `==========` separator lines, dropping blank entries. */
 function splitKindleEntries(content: string, bounds: Bounds): KindleEntry[] {
-  const separators = Arr.fromIterable(content.matchAll(/^==========[ \t]*(?:\r\n|\r|\n|$)/gm));
-  const ends = [...Arr.map(separators, (match) => match.index), content.length];
-  const starts = [0, ...Arr.map(separators, (match) => match.index + match[0].length)];
-  const entries = Arr.zipWith(starts, ends, (start, end) => {
+  const separators = Array.fromIterable(content.matchAll(/^==========[ \t]*(?:\r\n|\r|\n|$)/gm));
+  const ends = [...Array.map(separators, (match) => match.index), content.length];
+  const starts = [0, ...Array.map(separators, (match) => match.index + match[0].length)];
+  const entries = Array.zipWith(starts, ends, (start, end) => {
     const text = content.slice(start, end);
     const lead = /^[\s\uFEFF]*/.exec(text)?.[0].length ?? 0;
     return { text: text.slice(lead), offset: start + lead };
   });
   // One past the cap, so the caller can tell the file went on.
-  return Arr.take(
-    Arr.filter(entries, (entry) => Str.isNonEmpty(entry.text.trim())),
+  return Array.take(
+    Array.filter(entries, (entry) => String.isNonEmpty(entry.text.trim())),
     bounds.maxRecords + 1,
   );
 }
 
 /** English month names and their abbreviations → month numbers. */
 const MONTHS = HashMap.fromIterable(
-  Arr.flatMap(
+  Array.flatMap(
     [
       "january",
       "february",
@@ -216,7 +216,7 @@ const MONTHS = HashMap.fromIterable(
   ),
 );
 
-const pad = (value: number): string => String(value).padStart(2, "0");
+const pad = (value: number): string => globalThis.String(value).padStart(2, "0");
 
 /** The parts of a Kindle date, by regular-expression group name. */
 type DateParts = Readonly<Record<string, string>>;
@@ -225,7 +225,7 @@ type DateParts = Readonly<Record<string, string>>;
 function isoDateTime(parts: DateParts): Option.Option<string> {
   // `month`, `day`, `year`, `hour` and `minute` are required groups, so always present.
   const group = (name: string): string => parts[name] ?? "";
-  const meridiem = Option.map(Option.fromUndefinedOr(parts["meridiem"]), Str.toUpperCase);
+  const meridiem = Option.map(Option.fromUndefinedOr(parts["meridiem"]), String.toUpperCase);
   return Option.flatMap(HashMap.get(MONTHS, group("month").toLowerCase()), (month) => {
     const day = Number(group("day"));
     const clock = Number(group("hour")) % (Option.isNone(meridiem) ? 24 : 12);
@@ -239,20 +239,25 @@ function isoDateTime(parts: DateParts): Option.Option<string> {
   });
 }
 
-const TIME = String.raw`(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2}))?\s*(?<meridiem>[AP]M)?`;
+const TIME = globalThis.String
+  .raw`(?<hour>\d{1,2}):(?<minute>\d{2})(?::(?<second>\d{2}))?\s*(?<meridiem>[AP]M)?`;
 
 /** Kindle's English dates: day first (`3 March 2020 14:05:12`) or month first (`March 3, 2020 2:05:12 PM`). */
 const KINDLE_DATES = [
-  new RegExp(String.raw`(?<day>\d{1,2}) (?<month>[A-Za-z]+),? (?<year>\d{4}),? ${TIME}`, "i"),
   new RegExp(
-    String.raw`(?<![A-Za-z])(?<month>[A-Za-z]+) (?<day>\d{1,2}), (?<year>\d{4}),? ${TIME}`,
+    globalThis.String.raw`(?<day>\d{1,2}) (?<month>[A-Za-z]+),? (?<year>\d{4}),? ${TIME}`,
+    "i",
+  ),
+  new RegExp(
+    globalThis.String
+      .raw`(?<![A-Za-z])(?<month>[A-Za-z]+) (?<day>\d{1,2}), (?<year>\d{4}),? ${TIME}`,
     "i",
   ),
 ];
 
 /** Kindle's English `Added on` date as an ISO 8601 local date-time. */
 const kindleDate = (meta: string): Option.Option<string> =>
-  Arr.findFirst(KINDLE_DATES, (pattern) =>
+  Array.findFirst(KINDLE_DATES, (pattern) =>
     Option.flatMap(
       Option.flatMap(Option.fromNullishOr(pattern.exec(meta)), (match) =>
         Option.fromUndefinedOr(match.groups),
@@ -264,7 +269,7 @@ const kindleDate = (meta: string): Option.Option<string> =>
 /** A location range; an abbreviated end (`1234-36`) takes the start's leading digits. */
 function kindleLocation(meta: string): Option.Option<HighlightRange<number>> {
   return Option.flatMap(
-    Str.match(/\b(?:location|loc\.?)\s*(\d+)(?:\s*-\s*(\d+))?/i)(meta),
+    String.match(/\b(?:location|loc\.?)\s*(\d+)(?:\s*-\s*(\d+))?/i)(meta),
     (match) =>
       Option.map(Option.fromUndefinedOr(match[1]), (start) => {
         const end = Option.map(Option.fromUndefinedOr(match[2]), (tail) =>
@@ -280,7 +285,7 @@ function kindleLocation(meta: string): Option.Option<HighlightRange<number>> {
 /** A page range, arabic or roman. */
 function kindlePage(meta: string): Option.Option<HighlightRange<string>> {
   return Option.flatMap(
-    Str.match(/\bpage\s+([0-9]+|[ivxlcdm]+)(?:\s*-\s*([0-9]+|[ivxlcdm]+))?/i)(meta),
+    String.match(/\bpage\s+([0-9]+|[ivxlcdm]+)(?:\s*-\s*([0-9]+|[ivxlcdm]+))?/i)(meta),
     (match) =>
       Option.map(Option.fromUndefinedOr(match[1]), (start) => ({
         start,
@@ -294,7 +299,7 @@ function kindleBook(
   line: string,
   bounds: Bounds,
 ): { readonly title: Option.Option<string>; readonly authors: CslName[] } {
-  return Option.match(Str.match(/^(.*)\(([^()]*)\)$/)(line.trimEnd()), {
+  return Option.match(String.match(/^(.*)\(([^()]*)\)$/)(line.trimEnd()), {
     onNone: () => ({ title: sanitiseText(line), authors: [] }),
     onSome: (match) => ({
       title: sanitiseText(match[1] ?? ""),
@@ -310,14 +315,14 @@ function kindleOutcome(
   position: (offset: number) => SourcePosition,
 ): HighlightOutcome {
   const at = position(entry.offset);
-  const [titleLine, meta = "", ...rest] = Str.split(entry.text, /\r\n|\r|\n/);
+  const [titleLine, meta = "", ...rest] = String.split(entry.text, /\r\n|\r|\n/);
   if (!meta.trimStart().startsWith("-")) {
     return { outcome: "skipped", reason: "malformed", position: Option.some(at) };
   }
   if (/bookmark|lesezeichen|signet|marcador|segnalibro/i.test(meta)) {
     return { outcome: "skipped", reason: "bookmark", position: Option.some(at) };
   }
-  const text = highlightText(Arr.join(rest, "\n"), bounds);
+  const text = highlightText(Array.join(rest, "\n"), bounds);
   if (Option.isNone(text))
     return { outcome: "skipped", reason: "no-text", position: Option.some(at) };
   const book = kindleBook(titleLine, bounds);
@@ -346,7 +351,7 @@ const highlightAt = (
   outcomes: readonly HighlightOutcome[],
   index: number,
 ): Option.Option<Highlight> =>
-  Option.flatMap(Arr.get(outcomes, index), (outcome) =>
+  Option.flatMap(Array.get(outcomes, index), (outcome) =>
     outcome.outcome === "parsed" && outcome.highlight.kind === "highlight"
       ? Option.some(outcome.highlight)
       : Option.none(),
@@ -355,7 +360,7 @@ const highlightAt = (
 /** Whether `note` annotates `highlight`: the same book, at a location within the highlight's range. */
 function annotates(note: Highlight, highlight: Highlight): boolean {
   return (
-    Option.makeEquivalence(Str.Equivalence)(note.title, highlight.title) &&
+    Option.makeEquivalence(String.Equivalence)(note.title, highlight.title) &&
     Option.match(Option.all([note.location, highlight.location]), {
       onNone: () => false,
       onSome: ([at, range]) =>
@@ -369,7 +374,7 @@ function noteTarget(outcomes: readonly HighlightOutcome[], index: number): Optio
   const outcome = outcomes[index];
   if (outcome?.outcome !== "parsed" || outcome.highlight.kind !== "note") return Option.none();
   const note = outcome.highlight;
-  return Arr.findFirst([index - 1, index + 1], (candidate) =>
+  return Array.findFirst([index - 1, index + 1], (candidate) =>
     Option.exists(highlightAt(outcomes, candidate), (highlight) => annotates(note, highlight)),
   );
 }
@@ -379,18 +384,18 @@ function noteTarget(outcomes: readonly HighlightOutcome[], index: number): Optio
  * outcome; a note that annotates none stays a `note` highlight.
  */
 function attachNotes(outcomes: readonly HighlightOutcome[]): HighlightOutcome[] {
-  const targets = Arr.map(outcomes, (_, index) => noteTarget(outcomes, index));
+  const targets = Array.map(outcomes, (_, index) => noteTarget(outcomes, index));
   const noteFor = (index: number): Option.Option<string> =>
     Option.flatMap(
-      Arr.findFirst([index - 1, index + 1], (candidate) =>
-        Option.exists(Option.flatten(Arr.get(targets, candidate)), (target) => target === index),
+      Array.findFirst([index - 1, index + 1], (candidate) =>
+        Option.exists(Option.flatten(Array.get(targets, candidate)), (target) => target === index),
       ),
       (candidate) => {
         const outcome = outcomes[candidate];
         return outcome?.outcome === "parsed" ? Option.some(outcome.highlight.text) : Option.none();
       },
     );
-  return Arr.flatMap(outcomes, (outcome, index): HighlightOutcome[] => {
+  return Array.flatMap(outcomes, (outcome, index): HighlightOutcome[] => {
     if (Option.isSome(targets[index] ?? Option.none())) return [];
     if (outcome.outcome !== "parsed") return [outcome];
     const note = noteFor(index);
@@ -447,7 +452,7 @@ export function parseKindleClippings(
 ): HighlightOutcome[] {
   return withinCaps(content, options, splitKindleEntries, (entries, bounds) => {
     const position = locator(content);
-    return attachNotes(Arr.map(entries, (entry) => kindleOutcome(entry, bounds, position)));
+    return attachNotes(Array.map(entries, (entry) => kindleOutcome(entry, bounds, position)));
   });
 }
 
@@ -489,7 +494,7 @@ function readwiseOutcome(cell: ReadwiseCell, bounds: Bounds, at: SourcePosition)
   const text = Option.flatMap(cell("highlight"), (value) => highlightText(value, bounds));
   if (Option.isNone(text))
     return { outcome: "skipped", reason: "no-text", position: Option.some(at) };
-  const locationType = Option.map(cell("location type"), Str.toLowerCase);
+  const locationType = Option.map(cell("location type"), String.toLowerCase);
   const location = Option.flatMap(cell("location"), (value) =>
     Option.liftPredicate(value, (digits) => /^\d+$/.test(digits)),
   );
@@ -516,7 +521,8 @@ function readwiseOutcome(cell: ReadwiseCell, bounds: Bounds, at: SourcePosition)
       color: Option.flatMap(cell("color"), (value) => sanitiseText(value)),
       tags: Option.match(cell("tags"), {
         onNone: () => [],
-        onSome: (value) => Arr.getSomes(Arr.map(Str.split(value, ","), (tag) => sanitiseText(tag))),
+        onSome: (value) =>
+          Array.getSomes(Array.map(String.split(value, ","), (tag) => sanitiseText(tag))),
       }),
       source: "readwise",
     },
@@ -558,16 +564,16 @@ export function parseReadwiseCsv(
 ): HighlightOutcome[] {
   const position = locator(content);
   const rows = splitCsvRows(content.replace(/^\uFEFF/, " "), boundsOf(options).maxRecords + 1);
-  const header = Arr.map(
+  const header = Array.map(
     parseCsvLine(
       Option.getOrElse(
-        Option.map(Arr.head(rows), (row) => row.text),
+        Option.map(Array.head(rows), (row) => row.text),
         () => "",
       ),
     ),
     (cell) => cell.trim().toLowerCase(),
   );
-  const columns = HashMap.fromIterable(Arr.map(header, (name, index) => [name, index] as const));
+  const columns = HashMap.fromIterable(Array.map(header, (name, index) => [name, index] as const));
   if (Option.isNone(HashMap.get(columns, "highlight"))) {
     return content.length > boundsOf(options).maxInputLength
       ? [skippedFile("too-large")]
@@ -578,11 +584,11 @@ export function parseReadwiseCsv(
     options,
     () => rows.slice(1),
     (body, bounds) =>
-      Arr.map(body, (row) => {
+      Array.map(body, (row) => {
         const cells = parseCsvLine(row.text);
         const cell: ReadwiseCell = (column) =>
           Option.flatMap(HashMap.get(columns, column), (index) =>
-            Option.filter(Option.map(Arr.get(cells, index), Str.trim), Str.isNonEmpty),
+            Option.filter(Option.map(Array.get(cells, index), String.trim), String.isNonEmpty),
           );
         return readwiseOutcome(cell, bounds, position(row.offset));
       }),
@@ -600,6 +606,6 @@ export function parseReadwiseCsv(
 export function highlightMatchInput(highlight: Highlight): MatchInput {
   return {
     title: Option.getOrElse(highlight.title, () => ""),
-    authors: Arr.getSomes(Arr.map(highlight.authors, cslNameDisplay)),
+    authors: Array.getSomes(Array.map(highlight.authors, cslNameDisplay)),
   };
 }

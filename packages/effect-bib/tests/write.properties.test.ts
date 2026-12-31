@@ -7,15 +7,15 @@
 
 import { it } from "@effect/vitest";
 import * as Arbitrary from "effect/Arbitrary";
-import * as Arr from "effect/Array";
-import * as Eq from "effect/Equal";
+import * as Array from "effect/Array";
+import * as Equal from "effect/Equal";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Types from "effect/Types";
 import { assert, describe, expect } from "vite-plus/test";
 import {
@@ -45,11 +45,11 @@ const parsedOne = (outcomes: readonly ParseOutcome[]): BiblioRecord => {
 };
 
 const project = (record: BiblioRecord, keys: readonly string[]) =>
-  R.filter(toCslJson(record), (_, key) => keys.includes(key));
+  Record.filter(toCslJson(record), (_, key) => keys.includes(key));
 
 const isList = (value: Schema.Json): value is Schema.JsonArray => globalThis.Array.isArray(value);
 const isObject = (value: Schema.Json): value is Schema.JsonObject =>
-  P.isObject(value) && !isList(value);
+  Predicate.isObject(value) && !isList(value);
 
 const optional = <A>(self: Arbitrary.Arbitrary<A>): Arbitrary.Arbitrary<Option.Option<A>> =>
   Arbitrary.all([Arbitrary.schema(Schema.Boolean), self]).pipe(
@@ -204,7 +204,7 @@ const withFields = (type: CslItemType, fields: readonly RecordField[]): BiblioRe
     identifiers: {},
     provenance: { source: "manual" },
   };
-  Arr.forEach(fields, ([key, value]) => {
+  Array.forEach(fields, ([key, value]) => {
     if (Option.isSome(value)) Object.assign(record, { [key]: value.value });
   });
   return record;
@@ -293,9 +293,9 @@ const CLASSIC_VERBATIM_KEYS = HashSet.make(
 );
 
 const classicText = (value: Schema.Json): Schema.Json => {
-  if (P.isString(value)) return value.replaceAll("’", "'");
-  if (isList(value)) return Arr.map(value, classicText);
-  if (isObject(value)) return R.map(value, classicText);
+  if (Predicate.isString(value)) return value.replaceAll("’", "'");
+  if (isList(value)) return Array.map(value, classicText);
+  if (isObject(value)) return Record.map(value, classicText);
   return value;
 };
 
@@ -303,7 +303,7 @@ const expectedBibtex = (record: BiblioRecord, dialect: "biblatex" | "bibtex") =>
   const projected = project(fromCslJson(toCslJson(record)), BIBTEX_KEYS);
   return dialect === "biblatex"
     ? projected
-    : R.map(projected, (value, key) =>
+    : Record.map(projected, (value, key) =>
         HashSet.has(CLASSIC_VERBATIM_KEYS, key) ? value : classicText(value),
       );
 };
@@ -430,12 +430,12 @@ const risRecord = Arbitrary.all({
 const risText = (value: Option.Option<string>): Option.Option<string> =>
   Option.flatMap(value, (text) => {
     const clean = stripCslMarkup(text).replace(/\s+/g, " ").trim();
-    return Str.isEmpty(clean) ? Option.none() : Option.some(clean);
+    return String.isEmpty(clean) ? Option.none() : Option.some(clean);
   });
 
 const risNames = (names: Option.Option<readonly CslName[]>): Option.Option<Schema.JsonArray> =>
   Option.flatMap(names, (list) => {
-    const clean = Arr.filterMap(list, (name): Result.Result<Schema.JsonObject, void> => {
+    const clean = Array.filterMap(list, (name): Result.Result<Schema.JsonObject, void> => {
       const family = risText(Option.fromUndefinedOr(name.family));
       const given = risText(Option.fromUndefinedOr(name.given));
       const suffix = risText(Option.fromUndefinedOr(name.suffix));
@@ -448,7 +448,7 @@ const risNames = (names: Option.Option<readonly CslName[]>): Option.Option<Schem
       if (Option.isSome(suffix)) cleanName.suffix = suffix.value;
       return Result.succeed(cleanName);
     });
-    return Arr.match(clean, {
+    return Array.match(clean, {
       onEmpty: () => Option.none<Schema.JsonArray>(),
       onNonEmpty: (values) => Option.some<Schema.JsonArray>(values),
     });
@@ -457,7 +457,7 @@ const risNames = (names: Option.Option<readonly CslName[]>): Option.Option<Schem
 const risDate = (date: Option.Option<CslDate>): Option.Option<Schema.JsonObject> =>
   Option.flatMap(date, (value) => {
     const first = value["date-parts"]?.[0];
-    if (first !== undefined && Arr.isReadonlyArrayNonEmpty(first)) {
+    if (first !== undefined && Array.isReadonlyArrayNonEmpty(first)) {
       return Option.some<Schema.JsonObject>({ "date-parts": [first.slice(0, 3)] });
     }
     const literal = risText(Option.fromUndefinedOr(value.literal ?? value.raw));
@@ -479,8 +479,10 @@ const risPage = (page: Option.Option<string>): Option.Option<string> =>
 
 const risKeyword = (keyword: Option.Option<string>): Option.Option<string> =>
   Option.flatMap(keyword, (value) => {
-    const clean = Arr.getSomes(value.split(/\s*[,;]\s*/).map((part) => risText(Option.some(part))));
-    return Arr.match(clean, {
+    const clean = Array.getSomes(
+      value.split(/\s*[,;]\s*/).map((part) => risText(Option.some(part))),
+    );
+    return Array.match(clean, {
       onEmpty: () => Option.none<string>(),
       onNonEmpty: (values) => Option.some(values.join(", ")),
     });
@@ -545,12 +547,12 @@ const yamlRecord = Arbitrary.all([
 const YAML_NUMBER = /^[-+]?\d+(?:\.\d+)?$/;
 
 const yamlNumbers = (value: Schema.Json, sequence = false): Schema.Json => {
-  if (P.isNumber(value)) {
+  if (Predicate.isNumber(value)) {
     const text = value.toString();
     return sequence && YAML_NUMBER.test(text) ? Number(text) : text;
   }
-  if (isList(value)) return Arr.map(value, (entry) => yamlNumbers(entry, true));
-  if (isObject(value)) return R.map(value, (entry) => yamlNumbers(entry));
+  if (isList(value)) return Array.map(value, (entry) => yamlNumbers(entry, true));
+  if (isObject(value)) return Record.map(value, (entry) => yamlNumbers(entry));
   return value;
 };
 
@@ -563,7 +565,7 @@ describe("writer round-trip properties", () => {
     [bibtexRecord],
     ([record]) => {
       const back = parsedOne(parseBibtex(toBibtex([record]), { mode: "lenient" }));
-      return Eq.equals(project(back, BIBTEX_KEYS), expectedBibtex(record, "biblatex"));
+      return Equal.equals(project(back, BIBTEX_KEYS), expectedBibtex(record, "biblatex"));
     },
     { arbitrary: { runs: 80, size: 5, seed: 257001 } },
   );
@@ -575,7 +577,7 @@ describe("writer round-trip properties", () => {
       const back = parsedOne(
         parseBibtex(toBibtex([record], { dialect: "bibtex" }), { mode: "lenient" }),
       );
-      return Eq.equals(project(back, BIBTEX_KEYS), expectedBibtex(record, "bibtex"));
+      return Equal.equals(project(back, BIBTEX_KEYS), expectedBibtex(record, "bibtex"));
     },
     { arbitrary: { runs: 80, size: 5, seed: 257002 } },
   );
@@ -585,7 +587,7 @@ describe("writer round-trip properties", () => {
     [risRecord],
     ([record]) => {
       const back = parsedOne(parseRis(toRis([record]), { mode: "lenient" }));
-      return Eq.equals(project(back, RIS_KEYS), expectedRis(record));
+      return Equal.equals(project(back, RIS_KEYS), expectedRis(record));
     },
     { arbitrary: { runs: 80, size: 5, seed: 257003 } },
   );
@@ -595,7 +597,7 @@ describe("writer round-trip properties", () => {
     [yamlRecord],
     ([record]) => {
       const back = parsedOne(parseCslYaml(toCslYaml([record]), { mode: "lenient" }));
-      return Eq.equals(toCslJson(back), expectedYaml(record));
+      return Equal.equals(toCslJson(back), expectedYaml(record));
     },
     { arbitrary: { runs: 40, size: 2, seed: 257004 } },
   );

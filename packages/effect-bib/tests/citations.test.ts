@@ -44,7 +44,7 @@ import {
   toPlainText,
   vancouverStyle,
 } from "@thomasfosterau/effect-bib/Render";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import { expectSome } from "./assert.ts";
 
@@ -112,7 +112,7 @@ const records: ReadonlyArray<readonly [string, BiblioRecord]> = [
 const recordOf = (id: string): BiblioRecord =>
   expectSome(
     Option.map(
-      Arr.findFirst(records, ([key]) => key === id),
+      Array.findFirst(records, ([key]) => key === id),
       ([, record]) => record,
     ),
     `record ${id}`,
@@ -263,7 +263,7 @@ describe("author-date citations", () => {
       ),
     );
     expect(result.bibliography.entries.map((entry) => entry.id)).toEqual(
-      Arr.map(["smith2001", "smith2004a", "smith2004b"], Option.some),
+      Array.map(["smith2001", "smith2004a", "smith2004b"], Option.some),
     );
   });
 
@@ -359,7 +359,7 @@ describe("author-date citations", () => {
       nocite: ["harari", "unknown"],
     });
     expect(listed.bibliography.entries.map((entry) => entry.id)).toEqual(
-      Arr.map(["harari", "ray2004"], Option.some),
+      Array.map(["harari", "ray2004"], Option.some),
     );
     const all = renderCitations([], records, { style: apaStyle, nocite: "*" });
     expect(all.bibliography.entries).toHaveLength(records.length);
@@ -508,7 +508,7 @@ describe("note citations", () => {
         type: "book",
         title: "Many",
         edition: "3",
-        author: Array.from({ length: 11 }, (_, i) => person(`F${i}`, "G")),
+        author: globalThis.Array.from({ length: 11 }, (_, index) => person(`F${index}`, "G")),
       }),
     ];
     expect(
@@ -520,8 +520,8 @@ describe("note citations", () => {
       "WHO. A Report. WHO, n.d.",
     ]);
     const notes = renderCitations(
-      works.map((_, i) => ({ cites: [{ id: `${i}` }] })),
-      works.map((record, i) => [`${i}`, record] as const),
+      works.map((_, index) => ({ cites: [{ id: `${index}` }] })),
+      works.map((record, index) => [`${index}`, record] as const),
       { style: chicagoNotesStyle },
     );
     expect(notes.citations.map((citation) => citation.text)).toEqual([

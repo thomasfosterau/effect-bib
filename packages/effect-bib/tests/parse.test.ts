@@ -12,7 +12,7 @@
  * @module tests/unit/biblio-parse
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { assert, describe, expect, it } from "vite-plus/test";
@@ -190,7 +190,9 @@ describe("parseBibtex", () => {
   });
 
   it("clamps the author list to MAX_AUTHORS", () => {
-    const many = Arr.makeBy(MAX_AUTHORS + 10, (i) => `Given${i} Family${i}`).join(" and ");
+    const many = Array.makeBy(MAX_AUTHORS + 10, (index) => `Given${index} Family${index}`).join(
+      " and ",
+    );
     const record = expectParsed(
       expectAt(parseBibtex(`@book{x, title={t}, isbn={9780062316097}, author={${many}}}`), 0),
     );
@@ -518,9 +520,9 @@ describe("lenient mode and citation keys", () => {
   });
 
   it("falls back to the default for a bound that is not a positive integer", () => {
-    const authors = Arr.makeBy(MAX_AUTHORS + 5, (i) => `Author${i}, A.`).join(" and ");
+    const authors = Array.makeBy(MAX_AUTHORS + 5, (index) => `Author${index}, A.`).join(" and ");
     const entry = `@book{k, title = {T}, author = {${authors}}}`;
-    Arr.forEach([0, -1, 1.5, Number.NaN], (maxAuthors) => {
+    Array.forEach([0, -1, 1.5, Number.NaN], (maxAuthors) => {
       expect(
         expectParsed(expectAt(parseBibtex(entry, { mode: "lenient", maxAuthors }), 0)).author,
       ).toHaveLength(MAX_AUTHORS);
@@ -567,7 +569,7 @@ describe("format independence", () => {
     expect(fromRis).toHaveLength(2);
     // The provenance envelope differs by construction (bibtex vs ris); the CSL
     // projection drops it, so equal CSL-JSON *is* the format-independence proof.
-    Arr.forEach(Arr.zip(fromBibtex, fromRis), ([bibtexRecord, risRecord]) => {
+    Array.forEach(Array.zip(fromBibtex, fromRis), ([bibtexRecord, risRecord]) => {
       expect(toCslJson(bibtexRecord)).toEqual(toCslJson(risRecord));
     });
   });
@@ -575,20 +577,21 @@ describe("format independence", () => {
 
 // ── Resource bounds / dispatch ────────────────────────────────────────
 
-/** `n` BibTeX book entries, each with an ISBN. */
-const bibtex = (n: number) =>
-  Arr.makeBy(n, (i) => `@book{k${i}, title={T}, isbn={9780062316097}}`).join("\n");
+/** `count` BibTeX book entries, each with an ISBN. */
+const bibtex = (count: number) =>
+  Array.makeBy(count, (index) => `@book{k${index}, title={T}, isbn={9780062316097}}`).join("\n");
 
-/** A Zotero-JSON array of `n` items, each with an ISBN. */
-const json = (n: number) =>
-  `[${Arr.makeBy(n, () => `{ "title": "T", "ISBN": "9780062316097" }`).join(",")}]`;
+/** A Zotero-JSON array of `count` items, each with an ISBN. */
+const json = (count: number) =>
+  `[${Array.makeBy(count, () => `{ "title": "T", "ISBN": "9780062316097" }`).join(",")}]`;
 
-/** A CSV document of `n` rows with an ISBN column. */
-const csv = (n: number) => ["title,isbn", ...Arr.makeBy(n, () => "T,9780062316097")].join("\n");
+/** A CSV document of `count` rows with an ISBN column. */
+const csv = (count: number) =>
+  ["title,isbn", ...Array.makeBy(count, () => "T,9780062316097")].join("\n");
 
-/** A RIS document of `n` book records, each with an ISBN. */
-const risDoc = (n: number) =>
-  Arr.makeBy(n, () => "TY  - BOOK\nTI  - T\nSN  - 9780062316097\nER  - ").join("\n");
+/** A RIS document of `count` book records, each with an ISBN. */
+const risDoc = (count: number) =>
+  Array.makeBy(count, () => "TY  - BOOK\nTI  - T\nSN  - 9780062316097\nER  - ").join("\n");
 
 /** The skip reason of each outcome, or `"parsed"` for a parsed one. */
 const reasons = (outcomes: readonly ParseOutcome[]) =>
@@ -597,23 +600,23 @@ const reasons = (outcomes: readonly ParseOutcome[]) =>
 describe("parseBibliographicFile resource bounds", () => {
   it("reports an upload over the input-length cap as one too-large outcome", () => {
     const huge = `@book{x, title={t}, isbn={9780062316097}}`.padEnd(MAX_INPUT_LENGTH + 1, " ");
-    Arr.forEach(["bibtex", "zotero-json", "csv", "ris"] as const, (format) => {
+    Array.forEach(["bibtex", "zotero-json", "csv", "ris"] as const, (format) => {
       expect(parseBibliographicFile(huge, format)).toEqual([skipped("too-large")]);
     });
   });
 
   it("parses hostile BibTeX at the input-length cap without throwing or unbounded memory", () => {
-    const n = MAX_INPUT_LENGTH;
+    const currentMaxinputlength = MAX_INPUT_LENGTH;
     const hostile = [
-      `@x${"{".repeat(n - 2)}`,
-      "@x{".repeat(Math.floor(n / 3)),
-      "@comment{".repeat(Math.floor(n / 9)),
-      `@x{k,${"a=b,".repeat(Math.floor((n - 6) / 4))}}`,
-      `@x{k,t=${"{}".repeat(Math.floor((n - 8) / 2))}}`,
-      `@x{k,t="${"a".repeat(n - 9)}}`,
+      `@x${"{".repeat(currentMaxinputlength - 2)}`,
+      "@x{".repeat(Math.floor(currentMaxinputlength / 3)),
+      "@comment{".repeat(Math.floor(currentMaxinputlength / 9)),
+      `@x{k,${"a=b,".repeat(Math.floor((currentMaxinputlength - 6) / 4))}}`,
+      `@x{k,t=${"{}".repeat(Math.floor((currentMaxinputlength - 8) / 2))}}`,
+      `@x{k,t="${"a".repeat(currentMaxinputlength - 9)}}`,
     ];
-    Arr.forEach(hostile, (content) => {
-      expect(content.length).toBeLessThanOrEqual(n);
+    Array.forEach(hostile, (content) => {
+      expect(content.length).toBeLessThanOrEqual(currentMaxinputlength);
       const before = process.memoryUsage().heapUsed;
       expect(() => parseBibliographicFile(content, "bibtex")).not.toThrow();
       // A per-character array of an 8 MB input alone is over 64 MB.
@@ -622,9 +625,9 @@ describe("parseBibliographicFile resource bounds", () => {
   });
 
   it("caps the number of emitted records at MAX_RECORDS", () => {
-    const entries = Arr.makeBy(
+    const entries = Array.makeBy(
       MAX_RECORDS + 50,
-      (i) => `{ "title": "t${i}", "ISBN": "9780062316097" }`,
+      (index) => `{ "title": "t${index}", "ISBN": "9780062316097" }`,
     ).join(",");
     const outcomes = parseBibliographicFile(`[${entries}]`, "zotero-json");
     expect(outcomes).toHaveLength(MAX_RECORDS + 1);
@@ -633,7 +636,7 @@ describe("parseBibliographicFile resource bounds", () => {
 
   it("caps every format at the caller's record cap, with a truncated outcome only past it", () => {
     const options = { maxRecords: 2 };
-    Arr.forEach(
+    Array.forEach(
       [
         [bibtex, "bibtex"],
         [json, "zotero-json"],

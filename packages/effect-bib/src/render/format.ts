@@ -15,12 +15,12 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { BiblioRecord, CslDate, CslName } from "../Record.ts";
 import { endYearOf, yearOf } from "../Record.ts";
 import { parseCslMarkup, stripCslMarkup } from "./markup.ts";
@@ -75,10 +75,10 @@ export interface NameListOptions {
  * @since 0.1.0
  */
 export function compact(parts: readonly Option.Option<string>[]): string[] {
-  return Arr.filterMap(parts, (part): Result.Result<string, void> => {
+  return Array.filterMap(parts, (part): Result.Result<string, void> => {
     if (Option.isNone(part)) return Result.failVoid;
     const trimmed = part.value.trim();
-    return Str.isEmpty(trimmed) ? Result.failVoid : Result.succeed(trimmed);
+    return String.isEmpty(trimmed) ? Result.failVoid : Result.succeed(trimmed);
   });
 }
 
@@ -97,7 +97,7 @@ export function joinParts(parts: readonly Option.Option<string>[], separator: st
  * @since 0.1.0
  */
 export function terminate(text: string): string {
-  if (Str.isEmpty(text)) return text;
+  if (String.isEmpty(text)) return text;
   return /[.?!]$/.test(text) ? text : `${text}.`;
 }
 
@@ -119,12 +119,12 @@ export function givenInitials(given: string, opts: InitialsOptions): string {
   const initialOf = (token: string): string =>
     token
       .split("-")
-      .filter(Str.isNonEmpty)
+      .filter(String.isNonEmpty)
       .map((piece) => piece.charAt(0).toUpperCase() + (opts.periods ? "." : ""))
       .join("-");
   return given
     .split(/\s+/)
-    .filter(Str.isNonEmpty)
+    .filter(String.isNonEmpty)
     .map(initialOf)
     .join(opts.spaced ? " " : "");
 }
@@ -178,13 +178,13 @@ export function citationName(name: CslName): string {
     [Option.fromNullishOr(name["non-dropping-particle"]), Option.fromNullishOr(name.family)],
     " ",
   );
-  return Str.isNonEmpty(family) ? family : (name.given ?? "");
+  return String.isNonEmpty(family) ? family : (name.given ?? "");
 }
 
 /** Combines a family cluster and given initials in the configured order. */
 function orderName(family: string, initials: string, opts: NameListOptions): string {
-  if (Str.isEmpty(family) || Str.isEmpty(initials))
-    return Str.isNonEmpty(family) ? family : initials;
+  if (String.isEmpty(family) || String.isEmpty(initials))
+    return String.isNonEmpty(family) ? family : initials;
   return opts.familyFirst
     ? `${family}${opts.familyGivenSeparator}${initials}`
     : `${initials} ${family}`;
@@ -210,7 +210,7 @@ export function formatOneName(name: CslName, opts: NameListOptions): string {
  * @since 0.1.0
  */
 export function formatNameList(names: readonly CslName[], opts: NameListOptions): string {
-  if (Arr.isReadonlyArrayEmpty(names)) return "";
+  if (Array.isReadonlyArrayEmpty(names)) return "";
   const rendered = names.map((name) => formatOneName(name, opts));
   if (names.length > opts.maxNames) {
     return `${rendered.slice(0, opts.displayBeforeEtAl).join(opts.delimiter)}, ${opts.etAl}`;
@@ -389,7 +389,7 @@ export function dispatchRich(head: RichRenderer, bodies: RichRenderers): RichRen
 export function issuedYearWithSuffix(record: BiblioRecord, ctx: RenderContext): string {
   const year = issuedYearText(Option.fromNullishOr(record.issued), ctx.locale);
   const suffix = ctx.yearSuffix ?? "";
-  if (Str.isEmpty(suffix)) return year;
+  if (String.isEmpty(suffix)) return year;
   return Option.isNone(yearOf(record.issued)) ? `${year}-${suffix}` : `${year}${suffix}`;
 }
 

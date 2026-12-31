@@ -28,7 +28,7 @@ catalog:
   # otherwise: move it, `@typescript/native` and `vite-plus` together.
   "@effect/tsgo": 0.80.0
   "@effect/vitest": 4.1.6
-  "@enfect/oxlint": ^0.10.0
+  "@enfect/oxlint": ^0.15.0
   # The dev pin; the published range is in `catalogs.peers`.
   "@thomasfosterau/effect-parse": 0.7.0
   # The `./rdf` entry's dev pins; the published ranges are in `catalogs.peers`.

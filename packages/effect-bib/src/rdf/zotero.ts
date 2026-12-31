@@ -10,7 +10,7 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type * as Types from "effect/Types";
@@ -114,7 +114,7 @@ export const recordToZoteroQuads = (record: BiblioRecord): ReadonlyArray<Term.Qu
   const text = (value: Option.Option<string>, ...predicates: readonly Term.Predicate[]): void => {
     const clean = Option.flatMap(value, sanitiseText);
     if (Option.isSome(clean)) {
-      Arr.forEach(predicates, (predicate) => {
+      Array.forEach(predicates, (predicate) => {
         quads.push(Term.quad(subject, predicate, Term.literal(clean.value)));
       });
     }
@@ -126,8 +126,8 @@ export const recordToZoteroQuads = (record: BiblioRecord): ReadonlyArray<Term.Qu
   text(Option.fromUndefinedOr(record.issue), prism.number);
   if (record.page !== undefined) {
     const parts = record.page.split(/[–-]/);
-    const first = Arr.head(parts);
-    const last = Arr.last(parts);
+    const first = Array.head(parts);
+    const last = Array.last(parts);
     if (Option.isSome(first) && Option.isSome(last) && first.value !== last.value) {
       quads.push(Term.quad(subject, prism.startingPage, Term.literal(first.value)));
       quads.push(Term.quad(subject, prism.endingPage, Term.literal(last.value)));
@@ -139,13 +139,13 @@ export const recordToZoteroQuads = (record: BiblioRecord): ReadonlyArray<Term.Qu
   if (issn !== undefined) quads.push(Term.quad(subject, prism.issn, Term.literal(issn)));
   if (record.issued !== undefined) {
     const year = Option.flatMap(
-      Option.flatMap(Option.fromUndefinedOr(record.issued["date-parts"]), (dp) => Arr.get(dp, 0)),
-      (part) => Arr.get(part, 0),
+      Option.flatMap(Option.fromUndefinedOr(record.issued["date-parts"]), (dp) => Array.get(dp, 0)),
+      (part) => Array.get(part, 0),
     );
     if (Option.isSome(year))
       quads.push(Term.quad(subject, dc.date, Term.literal(String(year.value))));
   }
-  Arr.forEach(record.author ?? [], (name) => {
+  Array.forEach(record.author ?? [], (name) => {
     const person = Term.blankNode();
     quads.push(Term.quad(subject, dc.creator, person));
     quads.push(Term.quad(person, Vocab.rdf.type, foaf.Person));
@@ -177,7 +177,7 @@ export const toZoteroRdf = (
   };
   if (options.baseIri !== undefined) serializeOptions.baseIri = options.baseIri;
   return RdfXml.serialize(
-    Arr.flatMap(Arr.fromIterable(records), recordToZoteroQuads),
+    Array.flatMap(Array.fromIterable(records), recordToZoteroQuads),
     serializeOptions,
   );
 };

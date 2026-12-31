@@ -12,7 +12,7 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
@@ -39,7 +39,9 @@ const decodeString = Schema.decodeUnknownOption(Schema.String);
  */
 export function firstString(values: Option.Option<readonly unknown[]>): Option.Option<string> {
   if (Option.isNone(values)) return Option.none();
-  return Arr.findFirst(values.value, (value) => Option.flatMap(decodeString(value), sanitiseText));
+  return Array.findFirst(values.value, (value) =>
+    Option.flatMap(decodeString(value), sanitiseText),
+  );
 }
 
 /** Reads the rate limit an answer states, whatever its status. */

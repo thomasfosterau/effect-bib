@@ -9,7 +9,7 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
@@ -66,7 +66,7 @@ function splitRisRecords(content: string, maxRecords: number): RisRecord[] {
   };
   const initial: RisScan = { current: Option.none(), done: false, offset: 0 };
   const lines = content.split(BREAK);
-  const trailing = Arr.reduce(lines, initial, (state, line, index): RisScan => {
+  const trailing = Array.reduce(lines, initial, (state, line, index): RisScan => {
     const next = state.offset + line.length;
     // The split keeps each line break as its own element, at the odd indices.
     if (state.done || index % 2 === 1) return { ...state, offset: next };
@@ -117,7 +117,7 @@ function risFirst(record: RisRecord, tag: string): Option.Option<string> {
 
 /** All values across a set of RIS tags, in order. */
 function risAll(record: RisRecord, tags: readonly string[]): string[] {
-  return Arr.flatMap(tags, (tag) => risValues(record, tag));
+  return Array.flatMap(tags, (tag) => risValues(record, tag));
 }
 
 /** All values recorded for one RIS tag, in order. */
@@ -206,7 +206,7 @@ function risDate(raw: string, maxLength: number): Option.Option<CslDate> {
     return Option.some({ literal: clean.value });
   }
   return Option.some({
-    "date-parts": [[year.value, ...Arr.getSomes([month, day])]],
+    "date-parts": [[year.value, ...Array.getSomes([month, day])]],
   });
 }
 
@@ -226,8 +226,8 @@ interface RisSerials {
 function risSerials(record: RisRecord): RisSerials {
   const values = risValues(record, "SN");
   return {
-    isbn: Arr.findFirst(values, (value) => Option.isSome(decodeIsbn(value))),
-    issn: Arr.findFirst(values, (value) => Option.isSome(decodeIssn(value))),
+    isbn: Array.findFirst(values, (value) => Option.isSome(decodeIsbn(value))),
+    issn: Array.findFirst(values, (value) => Option.isSome(decodeIssn(value))),
   };
 }
 
@@ -239,7 +239,7 @@ function risSerials(record: RisRecord): RisSerials {
  * @since 0.3.0
  */
 export function risNames(raw: readonly string[], maxAuthors: number): CslName[] {
-  return Arr.filterMap(raw, (value): Result.Result<CslName, void> => {
+  return Array.filterMap(raw, (value): Result.Result<CslName, void> => {
     const parts = value.split(",");
     return Result.fromOption(
       parts.length >= 3
@@ -267,10 +267,10 @@ function risAdditions(record: RisRecord, config: Settings): Partial<BiblioRecord
   };
   const names = (tag: string): Option.Option<readonly CslName[]> => {
     const value = risNames(risValues(record, tag), config.maxAuthors);
-    return Arr.isReadonlyArrayNonEmpty(value) ? Option.some(value) : Option.none();
+    return Array.isReadonlyArrayNonEmpty(value) ? Option.some(value) : Option.none();
   };
-  const keywords = Arr.getSomes(
-    Arr.map(risValues(record, "KW"), (value) => clean(Option.some(value))),
+  const keywords = Array.getSomes(
+    Array.map(risValues(record, "KW"), (value) => clean(Option.some(value))),
   );
   assign("title-short", clean(risFirst(record, "ST")));
   assign("translator", names("A4"));
@@ -287,7 +287,7 @@ function risAdditions(record: RisRecord, config: Settings): Partial<BiblioRecord
   assign("genre", clean(risFirst(record, "M3")));
   assign(
     "keyword",
-    Arr.isReadonlyArrayNonEmpty(keywords) ? Option.some(keywords.join(", ")) : Option.none(),
+    Array.isReadonlyArrayNonEmpty(keywords) ? Option.some(keywords.join(", ")) : Option.none(),
   );
   assign("abstract", clean(risFirst(record, "AB")));
   assign("note", clean(risFirst(record, "N1")));
@@ -356,7 +356,7 @@ export function parseRis(content: string, options: ParseOptions = {}): ParseOutc
     const position = locator(input);
     const [records, truncated] = capped(splitRisRecords(input, config.maxRecords), config);
     return endOutcomes(
-      Arr.map(records, (record) => at(risRecordOutcome(record, config), position(record.offset))),
+      Array.map(records, (record) => at(risRecordOutcome(record, config), position(record.offset))),
       truncated,
     );
   });

@@ -1,5 +1,5 @@
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
@@ -18,7 +18,7 @@ const found =
   (text: string): readonly Found[] =>
     Result.match(read(text), {
       onFailure: ({ reason }) => [[`failed: ${reason}`, []]],
-      onSuccess: Arr.map(({ cluster, span }): Found => [
+      onSuccess: Array.map(({ cluster, span }): Found => [
         text.slice(span.start, span.end),
         cluster.cites,
       ]),
@@ -257,7 +257,7 @@ describe("untrusted text", () => {
             (end, { cluster, span }) =>
               span.start >= end &&
               span.end > span.start &&
-              Arr.isReadonlyArrayNonEmpty(cluster.cites)
+              Array.isReadonlyArrayNonEmpty(cluster.cites)
                 ? span.end
                 : Number.POSITIVE_INFINITY,
             0,

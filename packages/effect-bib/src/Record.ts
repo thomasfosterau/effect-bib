@@ -24,14 +24,14 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashSet from "effect/HashSet";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Struct from "effect/Struct";
 import type * as Types from "effect/Types";
 import {
@@ -96,10 +96,10 @@ const MIN_PUBLICATION_YEAR = 1;
 const MAX_PUBLICATION_YEAR = 2200;
 
 /** Narrows a JSON value to an array. */
-const isJsonArray = (value: Schema.Json): value is Schema.JsonArray => Arr.isArray(value);
+const isJsonArray = (value: Schema.Json): value is Schema.JsonArray => Array.isArray(value);
 
 /** Narrows a JSON value to a plain object (not an array). */
-const isJsonObject = (value: Schema.Json): value is Schema.JsonObject => P.isObject(value);
+const isJsonObject = (value: Schema.Json): value is Schema.JsonObject => Predicate.isObject(value);
 
 /** Decodes one untrusted field as a string; `None` for anything else. */
 const decodeString = Schema.decodeUnknownOption(Schema.String);
@@ -118,7 +118,7 @@ export function sanitiseText(
   maxLength: number = MAX_TEXT_FIELD_LENGTH,
 ): Option.Option<string> {
   const collapsed = value.replace(/\s+/g, " ").trim();
-  if (Str.isEmpty(collapsed)) return Option.none();
+  if (String.isEmpty(collapsed)) return Option.none();
   return Option.some(collapsed.slice(0, limitOr(Option.some(maxLength), MAX_TEXT_FIELD_LENGTH)));
 }
 
@@ -130,10 +130,11 @@ export function sanitiseText(
  * @since 0.1.0
  */
 export function sanitiseYear(value: string | number): Option.Option<number> {
-  const n = P.isNumber(value) ? value : Number(value);
-  if (!Number.isInteger(n)) return Option.none();
-  if (n < MIN_PUBLICATION_YEAR || n > MAX_PUBLICATION_YEAR) return Option.none();
-  return Option.some(n);
+  const currentValue = Predicate.isNumber(value) ? value : Number(value);
+  if (!Number.isInteger(currentValue)) return Option.none();
+  if (currentValue < MIN_PUBLICATION_YEAR || currentValue > MAX_PUBLICATION_YEAR)
+    return Option.none();
+  return Option.some(currentValue);
 }
 
 /** A CSL string variable as upstreams send it: text, or a finite number (e.g. `volume`). */
@@ -636,7 +637,7 @@ export function makeCslName(parts: {
   if (Option.isSome(suffix)) name.suffix = suffix.value;
   const literal = Option.flatMap(decodeString(parts.literal), sanitiseText);
   if (Option.isSome(literal)) name.literal = literal.value;
-  if (P.isString(parts.orcid)) {
+  if (Predicate.isString(parts.orcid)) {
     const orcid = decodeOrcid(parts.orcid);
     if (Option.isSome(orcid)) name.orcid = orcid.value;
   }
@@ -659,7 +660,7 @@ export function parsePersonName(raw: string): Option.Option<CslName> {
   if (comma >= 0) {
     return makeCslName({ family: cleaned.slice(0, comma), given: cleaned.slice(comma + 1) });
   }
-  const tokens = cleaned.split(" ").filter(Str.isNonEmpty);
+  const tokens = cleaned.split(" ").filter(String.isNonEmpty);
   if (tokens.length <= 1) return makeCslName({ family: cleaned });
   return makeCslName({ family: tokens[tokens.length - 1], given: tokens.slice(0, -1).join(" ") });
 }
@@ -753,7 +754,7 @@ function dateToCsl(date: CslDate): CslDate {
   const parts = date["date-parts"];
   return parts === undefined
     ? { ...date }
-    : { ...date, "date-parts": parts.map((part) => Arr.copy(part)) };
+    : { ...date, "date-parts": parts.map((part) => Array.copy(part)) };
 }
 
 /**
@@ -828,8 +829,8 @@ function definedFields<K extends string, V>(
   keys: readonly K[],
   project: (key: K) => Option.Option<V>,
 ): Readonly<Record<string, V>> {
-  return R.fromEntries(
-    Arr.filterMap(keys, (key): Result.Result<readonly [K, V], void> =>
+  return Record.fromEntries(
+    Array.filterMap(keys, (key): Result.Result<readonly [K, V], void> =>
       Option.match(project(key), {
         onNone: () => Result.failVoid,
         onSome: (value) => Result.succeed([key, value] as const),
@@ -890,7 +891,7 @@ export function readCslNameArray(value: Schema.Json, maxNames: number = MAX_AUTH
   const cap = limitOr(Option.some(maxNames), MAX_AUTHORS);
   if (!isJsonArray(value)) return [];
   // Scans no further than the cap: a hostile list cannot make every entry cost.
-  return Arr.filterMap(value, (entry): Result.Result<CslName, void> => {
+  return Array.filterMap(value, (entry): Result.Result<CslName, void> => {
     const name = readCslName(entry);
     return Option.isNone(name) ? Result.failVoid : Result.succeed(name.value);
   }).slice(0, cap);
@@ -898,21 +899,23 @@ export function readCslNameArray(value: Schema.Json, maxNames: number = MAX_AUTH
 
 /** Folds an empty name list to `None` for the record spread. */
 function fromCslNameList(names: readonly CslName[]): Option.Option<readonly CslName[]> {
-  return Arr.isReadonlyArrayNonEmpty(names) ? Option.some(names) : Option.none();
+  return Array.isReadonlyArrayNonEmpty(names) ? Option.some(names) : Option.none();
 }
 
 /** Cleans untrusted CSL `date-parts` lists to their finite numeric parts, or `None`. */
 function cleanDateParts(parts: readonly unknown[]): Option.Option<number[][]> {
-  const cleaned = Arr.filterMap(parts, (part): Result.Result<number[], void> =>
+  const cleaned = Array.filterMap(parts, (part): Result.Result<number[], void> =>
     Option.match(decodeUnknownArray(part), {
       onNone: () => Result.failVoid,
       onSome: (values) => {
-        const nums = values.filter((n): n is number => P.isNumber(n) && Number.isFinite(n));
-        return Arr.isReadonlyArrayNonEmpty(nums) ? Result.succeed(nums) : Result.failVoid;
+        const nums = values.filter(
+          (value): value is number => Predicate.isNumber(value) && Number.isFinite(value),
+        );
+        return Array.isReadonlyArrayNonEmpty(nums) ? Result.succeed(nums) : Result.failVoid;
       },
     }),
   );
-  return Arr.isArrayNonEmpty(cleaned) ? Option.some(cleaned) : Option.none();
+  return Array.isArrayNonEmpty(cleaned) ? Option.some(cleaned) : Option.none();
 }
 
 /** A CSL `season` is a string or a number (1–4), else absent. */
@@ -946,7 +949,7 @@ function fromCslDateValue(obj: typeof CslDateInput.Type): Option.Option<CslDate>
   if (Option.isSome(literal)) date.literal = literal.value;
   const raw = Option.flatMap(decodeString(obj.raw), sanitiseText);
   if (Option.isSome(raw)) date.raw = raw.value;
-  return Arr.isArrayEmpty(Struct.keys(date)) ? Option.none() : Option.some(date);
+  return Array.isArrayEmpty(Struct.keys(date)) ? Option.none() : Option.some(date);
 }
 
 /**
@@ -995,7 +998,9 @@ export function fromCslJson(item: Schema.Json, limits: RecordLimits = {}): Bibli
   // object would; every key is re-checked in `fromCslJsonObject`.
   if (isJsonArray(item)) {
     return fromCslJsonObject(
-      R.fromEntries(Arr.map(item, (value, index) => [String(index), value] as const)),
+      Record.fromEntries(
+        Array.map(item, (value, index) => [globalThis.String(index), value] as const),
+      ),
       limits,
     );
   }
@@ -1009,7 +1014,8 @@ const CSL_JSON_PROVENANCE: Provenance = { source: "csl-json" };
 /** Reads a CSL-JSON item object into a {@link BiblioRecord}. */
 function fromCslJsonObject(obj: Schema.JsonObject, limits: RecordLimits): BiblioRecord {
   const rawType = obj.type;
-  const type: CslItemType = P.isString(rawType) && isCslItemType(rawType) ? rawType : "document";
+  const type: CslItemType =
+    Predicate.isString(rawType) && isCslItemType(rawType) ? rawType : "document";
   const maxFieldLength = limitOr(
     Option.fromUndefinedOr(limits.maxFieldLength),
     MAX_TEXT_FIELD_LENGTH,
@@ -1017,7 +1023,7 @@ function fromCslJsonObject(obj: Schema.JsonObject, limits: RecordLimits): Biblio
   const strings = readCslStrings(obj, maxFieldLength);
   const extra = collectCslExtra(obj, strings.aliased);
   const passthrough: Types.Mutable<Pick<BiblioRecord, "extra">> = {};
-  if (!R.isEmptyRecord(extra)) passthrough.extra = extra;
+  if (!Record.isEmptyRecord(extra)) passthrough.extra = extra;
   return {
     type,
     ...readCslItemMembers(obj, maxFieldLength),
@@ -1040,13 +1046,13 @@ function readCslItemMembers(
 ): Pick<BiblioRecord, "id" | "categories"> {
   const members: Types.Mutable<Pick<BiblioRecord, "id" | "categories">> = {};
   const id = Option.flatMap(decodeItemId(obj.id), (value): Option.Option<string | number> =>
-    P.isNumber(value) ? Option.some(value) : sanitiseText(value, maxFieldLength),
+    Predicate.isNumber(value) ? Option.some(value) : sanitiseText(value, maxFieldLength),
   );
   if (Option.isSome(id)) members.id = id.value;
   const categories = Option.match(decodeUnknownArray(obj.categories), {
     onNone: (): string[] => [],
     onSome: (values) =>
-      Arr.getSomes(
+      Array.getSomes(
         values
           .slice(0, MAX_CATEGORIES)
           .map((value) =>
@@ -1054,7 +1060,7 @@ function readCslItemMembers(
           ),
       ),
   });
-  if (Arr.isArrayNonEmpty(categories)) members.categories = categories;
+  if (Array.isArrayNonEmpty(categories)) members.categories = categories;
   return members;
 }
 
@@ -1068,13 +1074,16 @@ interface CslStrings {
 function readCslStrings(obj: Schema.JsonObject, maxFieldLength: number): CslStrings {
   const read = (key: string): Option.Option<string> =>
     sanitiseCslString(decodeCslStringValue(obj[key]), maxFieldLength);
-  const values: Types.Mutable<Partial<Record<CslStringVar, string>>> = R.fromEntries(
-    Arr.filterMap(CSL_STRING_VARS, (key): Result.Result<readonly [CslStringVar, string], void> => {
-      const value = read(key);
-      return Option.isNone(value) ? Result.failVoid : Result.succeed([key, value.value] as const);
-    }),
+  const values: Types.Mutable<Partial<Record<CslStringVar, string>>> = Record.fromEntries(
+    Array.filterMap(
+      CSL_STRING_VARS,
+      (key): Result.Result<readonly [CslStringVar, string], void> => {
+        const value = read(key);
+        return Option.isNone(value) ? Result.failVoid : Result.succeed([key, value.value] as const);
+      },
+    ),
   );
-  const aliased = Arr.filterMap(CSL_ALIASES, ([alias, key]): Result.Result<string, void> => {
+  const aliased = Array.filterMap(CSL_ALIASES, ([alias, key]): Result.Result<string, void> => {
     if (values[key] !== undefined) return Result.failVoid;
     const value = read(alias);
     if (Option.isNone(value)) return Result.failVoid;
@@ -1089,8 +1098,8 @@ function readCslNames(
   obj: Schema.JsonObject,
   maxNames: number,
 ): Partial<Record<CslNameVar, readonly CslName[]>> {
-  return R.fromEntries(
-    Arr.filterMap(
+  return Record.fromEntries(
+    Array.filterMap(
       CSL_NAME_VARS,
       (key): Result.Result<readonly [CslNameVar, readonly CslName[]], void> => {
         const value = obj[key];
@@ -1106,8 +1115,8 @@ function readCslNames(
 
 /** Reads the modelled CSL date variables into structured dates. */
 function readCslDates(obj: Schema.JsonObject): Partial<Record<CslDateVar, CslDate>> {
-  return R.fromEntries(
-    Arr.filterMap(CSL_DATE_VARS, (key): Result.Result<readonly [CslDateVar, CslDate], void> => {
+  return Record.fromEntries(
+    Array.filterMap(CSL_DATE_VARS, (key): Result.Result<readonly [CslDateVar, CslDate], void> => {
       const date = Option.flatMap(decodeCslDateInput(obj[key]), fromCslDateValue);
       return Option.isNone(date) ? Result.failVoid : Result.succeed([key, date.value] as const);
     }),
@@ -1128,7 +1137,7 @@ function readCslIdentifiers(
   // first checksum-valid one is the record's.
   const isbn = Option.flatMap(decodeString(obj.ISBN), (value) =>
     Option.orElse(decodeIsbn(value), () =>
-      Arr.findFirst(value.split(/[\s,;]+/), (token) => decodeIsbn(token)),
+      Array.findFirst(value.split(/[\s,;]+/), (token) => decodeIsbn(token)),
     ),
   );
   if (Option.isSome(isbn)) identifiers.isbn = isbn.value;
@@ -1161,7 +1170,7 @@ function readCslIdentifiers(
 
 /** Captures the CSL keys the model doesn't consume (nor read as an alias) into the passthrough map. */
 function collectCslExtra(obj: Schema.JsonObject, aliased: HashSet.HashSet<string>): RecordExtra {
-  return R.filter(
+  return Record.filter(
     obj,
     (value, key) =>
       !HashSet.has(KNOWN_CSL_KEYS, key) && !HashSet.has(aliased, key) && isJsonValue(value),

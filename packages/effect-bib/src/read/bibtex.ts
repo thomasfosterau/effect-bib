@@ -8,7 +8,7 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import type { Budget } from "../bibtex/budget.ts";
 import { mapBibtexEntries } from "../bibtex/fields.ts";
 import { resolveInheritance } from "../bibtex/inherit.ts";
@@ -110,7 +110,7 @@ export function parseBibtex(content: string, options: ParseOptions = {}): ParseO
     const scan = scanBibtex(input, config.maxRecords, config.maxInputLength);
     const position = locator(input);
     const entries = resolveInheritance(scan.entries);
-    const outcomes = Arr.zipWith(entries, bibtexOutcomes(entries, config), (entry, outcome) =>
+    const outcomes = Array.zipWith(entries, bibtexOutcomes(entries, config), (entry, outcome) =>
       at(outcome, position(entry.offset)),
     );
     return endOutcomes(outcomes, scan.truncated);
@@ -131,7 +131,7 @@ export const bibtexOutcomes = (
   config: Settings,
   decoded?: Budget,
 ): ParseOutcome[] =>
-  Arr.map(mapBibtexEntries(entries, config, decoded), ({ fields, additions }) => {
+  Array.map(mapBibtexEntries(entries, config, decoded), ({ fields, additions }) => {
     const outcome = toOutcome(fields, "bibtex", config);
     return outcome.outcome === "parsed" ? parsed({ ...outcome.record, ...additions }) : outcome;
   });

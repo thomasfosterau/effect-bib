@@ -11,7 +11,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
 import { it } from "@effect/vitest";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -35,7 +35,7 @@ import { expectAt, skipped, offsetOf, lineOf } from "./assert.ts";
 /** `text` cut into chunks of `size` characters. */
 const chunked = (text: string, size: number): Stream.Stream<string> =>
   Stream.fromIterable(
-    Arr.makeBy(Math.max(1, Math.ceil(text.length / size)), (index) =>
+    Array.makeBy(Math.max(1, Math.ceil(text.length / size)), (index) =>
       text.slice(index * size, (index + 1) * size),
     ),
   );
@@ -75,22 +75,22 @@ const CSV = 'title,isbn\r\n"A\nB",9780062316097\r\n\r\nC,9780062316097\nD,not-an
 
 /** `text` cut after each index in `cuts`, as a stream of chunks. */
 const cutAt = (text: string, cuts: readonly number[]): Stream.Stream<string> => {
-  const bounds = [0, ...Arr.sort(Arr.dedupe(cuts), Order.Number), text.length];
+  const bounds = [0, ...Array.sort(Array.dedupe(cuts), Order.Number), text.length];
   return Stream.fromIterable(
-    Arr.zipWith(bounds, bounds.slice(1), (from, to) => text.slice(from, to)),
+    Array.zipWith(bounds, bounds.slice(1), (from, to) => text.slice(from, to)),
   );
 };
 
 /** The indices between the CR and the LF of every CRLF. */
 const insideCrlf = (text: string): number[] =>
-  Arr.fromIterable(text.matchAll(/\r\n/g)).map((match) => match.index + 1);
+  Array.fromIterable(text.matchAll(/\r\n/g)).map((match) => match.index + 1);
 
 /** A deterministic pseudo-random sequence of `count` cut points in `[1, length)`. */
 const randomCuts = (length: number, count: number, seed: number): number[] =>
-  Arr.unfold({ n: 0, state: seed }, ({ n, state }) => {
+  Array.unfold({ n: 0, state: seed }, ({ n: total, state }) => {
     const next = (Math.imul(state, 1_103_515_245) + 12_345) >>> 0;
-    return n < count
-      ? Option.some([1 + (next % (length - 1)), { n: n + 1, state: next }] as const)
+    return total < count
+      ? Option.some([1 + (next % (length - 1)), { n: total + 1, state: next }] as const)
       : Option.none();
   });
 
@@ -100,7 +100,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 function vendoredBibtex(): Array<{ readonly name: string; readonly source: string }> {
   const fixtures = path.join(here, "fixtures", "bibtex");
   return ["biber", "better-bibtex"].flatMap((corpus) =>
-    Arr.sort(
+    Array.sort(
       fs.readdirSync(path.join(fixtures, corpus)).filter((file) => file.endsWith(".bib")),
       Order.String,
     ).map((file) => ({
@@ -112,7 +112,7 @@ function vendoredBibtex(): Array<{ readonly name: string; readonly source: strin
 
 /** Outcomes sorted by source position: a crossref child may be emitted out of document order. */
 const byPosition = (outcomes: readonly ParseOutcome[]): readonly ParseOutcome[] =>
-  Arr.sortWith(outcomes, offsetOf, Order.Number);
+  Array.sortWith(outcomes, offsetOf, Order.Number);
 
 describe("parseBibliographicStream", () => {
   it.effect.each([
@@ -130,7 +130,7 @@ describe("parseBibliographicStream", () => {
           (size) => streamed(text, size, format, { mode: "lenient" }),
           { concurrency: "unbounded" },
         );
-        Arr.forEach(results, (result, index) => {
+        Array.forEach(results, (result, index) => {
           expect(result, `chunks of ${sizes[index]}`).toEqual(whole);
         });
       }),
@@ -166,14 +166,14 @@ describe("parseBibliographicStream", () => {
         const single = yield* Effect.forEach(breaks, (cut) => run([cut]), {
           concurrency: "unbounded",
         });
-        Arr.forEach(single, (result) => expect(result).toEqual(whole));
+        Array.forEach(single, (result) => expect(result).toEqual(whole));
         // And at random points, some of which fall between a CR and its LF.
         const random = yield* Effect.forEach(
-          Arr.makeBy(20, (seed) => seed + 1),
+          Array.makeBy(20, (seed) => seed + 1),
           (seed) => run(randomCuts(text.length, 12, seed)),
           { concurrency: "unbounded" },
         );
-        Arr.forEach(random, (result) => expect(result).toEqual(whole));
+        Array.forEach(random, (result) => expect(result).toEqual(whole));
       }),
     );
   });
@@ -194,7 +194,7 @@ describe("parseBibliographicStream", () => {
         (size) => streamed(text, size, "bibtex", { mode: "lenient" }),
         { concurrency: "unbounded" },
       );
-      Arr.forEach(results, (result, index) => {
+      Array.forEach(results, (result, index) => {
         expect(result, `chunks of ${sizes[index]}`).toEqual(whole);
       });
     }),
@@ -241,8 +241,8 @@ describe("parseBibliographicStream", () => {
         ].join("\n");
         const outcomes = yield* streamed(bibtex, 9, "bibtex", { mode: "lenient" });
         // The orphan waits for its parent until the end of the input, so it comes last.
-        expect(outcomes.map(lineOf)).toEqual(Arr.map([2, 3, 4, 1], Option.some));
-        const byLine = Arr.sortWith(outcomes, offsetOf, Order.Number);
+        expect(outcomes.map(lineOf)).toEqual(Array.map([2, 3, 4, 1], Option.some));
+        const byLine = Array.sortWith(outcomes, offsetOf, Order.Number);
         expect(byLine).toEqual(parseBibliographicFile(bibtex, "bibtex", { mode: "lenient" }));
       }),
   );
@@ -272,7 +272,7 @@ describe("parseBibliographicStream", () => {
         (size) => streamed(text, size, format, { mode: "lenient" }),
         { concurrency: 1 },
       );
-      Arr.forEach(results, (result) => {
+      Array.forEach(results, (result) => {
         expect(byPosition(result)).toEqual(whole);
       });
     }),
@@ -312,7 +312,7 @@ describe("parseBibliographicStream", () => {
       );
       expect(Exit.isFailure(whole)).toBe(true);
       // A long stream of small entries is not too large.
-      const many = Arr.makeBy(50, (index) => `@misc{k${index}, title = {T}}`).join("\n");
+      const many = Array.makeBy(50, (index) => `@misc{k${index}, title = {T}}`).join("\n");
       expect(
         yield* streamed(many, 7, "bibtex", { mode: "lenient", maxInputLength: 100 }),
       ).toHaveLength(50);
@@ -380,7 +380,7 @@ describe("parseBibliographicStream", () => {
                 (size) => streamed(file.source, size, "bibtex", { mode: "lenient" }),
                 { concurrency: "unbounded" },
               );
-              Arr.forEach(results, (result, index) => {
+              Array.forEach(results, (result, index) => {
                 expect(byPosition(result), `${file.name}: chunks of ${sizes[index]}`).toEqual(
                   whole,
                 );
@@ -398,7 +398,7 @@ describe("parseBibliographicStream", () => {
                   ),
                 { concurrency: "unbounded" },
               );
-              Arr.forEach(random, (result, index) => {
+              Array.forEach(random, (result, index) => {
                 expect(byPosition(result), `${file.name}: random cuts seed ${index + 1}`).toEqual(
                   whole,
                 );
@@ -431,7 +431,7 @@ const timed = <A, E>(effect: Effect.Effect<A, E>) =>
 
 /** A CSV document with `rows` data rows. */
 const csv = (rows: number): string =>
-  ["title,isbn", ...Arr.makeBy(rows, (index) => `Title ${index},9780062316097`)].join("\n");
+  ["title,isbn", ...Array.makeBy(rows, (index) => `Title ${index},9780062316097`)].join("\n");
 
 describe("parseBibliographicStream's bounds", () => {
   it.effect(
@@ -440,9 +440,9 @@ describe("parseBibliographicStream's bounds", () => {
       Effect.gen(function* () {
         const macros = [
           `@string{a = "${"x".repeat(1000)}"}`,
-          `@string{b = ${Arr.makeBy(50, () => "a").join(" # ")}}`,
+          `@string{b = ${Array.makeBy(50, () => "a").join(" # ")}}`,
         ];
-        const entries = Arr.makeBy(200, (index) => `@misc{k${index}, title = b}`);
+        const entries = Array.makeBy(200, (index) => `@misc{k${index}, title = b}`);
         const whole = parseBibliographicFile([...macros, ...entries].join("\n"), "bibtex", {
           mode: "lenient",
         });
@@ -462,7 +462,7 @@ describe("parseBibliographicStream's bounds", () => {
   it.effect("fails a whole-read format as soon as it passes the cap, without reading on", () =>
     Effect.gen(function* () {
       const chunks = Stream.concat(
-        Stream.fromIterable(Arr.makeBy(10, () => "[".padEnd(50, " "))),
+        Stream.fromIterable(Array.makeBy(10, () => "[".padEnd(50, " "))),
         Stream.fail("read past the cap" as const),
       );
       const exit = yield* Effect.exit(
@@ -504,7 +504,7 @@ describe("parseBibliographicStream's bounds", () => {
   it.effect("reads children without their parent once the stream's context budget is spent", () =>
     Effect.gen(function* () {
       const parent = `@book{parent, title = {Parent}, note = {${"n".repeat(1400)}}}\n`;
-      const children = Arr.makeBy(
+      const children = Array.makeBy(
         40,
         (index) => `@inbook{c${index}, crossref = {parent}, title = {C}}\n`,
       );
@@ -534,6 +534,7 @@ describe("parseBibliographicStream's bounds", () => {
           const text = csv(rows);
           // One chunk: the whole text is a single batch of `rows` entries.
           const { ms, outcomes } = yield* timed(streamed(text, text.length, "csv", options));
+
           expect(outcomes).toHaveLength(rows);
           return ms;
         });
@@ -549,10 +550,10 @@ describe("parseBibliographicStream's bounds", () => {
 
   it.live("finds context by name, so many macros and many entries stay linear", () =>
     Effect.gen(function* () {
-      const macros = Arr.makeBy(60_000, (index) => `@string{m${index} = "Value ${index}"}`).join(
+      const macros = Array.makeBy(60_000, (index) => `@string{m${index} = "Value ${index}"}`).join(
         "\n",
       );
-      const entries = Arr.makeBy(
+      const entries = Array.makeBy(
         15_000,
         (index) => `@misc{k${index}, title = {T}, publisher = m${index % 7}}`,
       ).join("\n");
@@ -571,7 +572,7 @@ describe("parseBibliographicStream's bounds", () => {
   it.live("finds a large parent's context once per batch, not once per child", () =>
     Effect.gen(function* () {
       const parent = `@book{parent, title = {Parent}, note = {${"n word ".repeat(150_000)}}}\n`;
-      const children = Arr.makeBy(
+      const children = Array.makeBy(
         20_000,
         (index) => `@inbook{c${index}, crossref = {parent}, title = {C}}`,
       ).join("\n");
@@ -608,7 +609,7 @@ describe("parseBibliographicStream's bounds", () => {
           (size) => streamed(text, size, "bibtex", { mode: "lenient" }),
           { concurrency: "unbounded" },
         );
-        Arr.forEach(results, (result, index) => {
+        Array.forEach(results, (result, index) => {
           expect(result, `chunks of ${sizes[index]}`).toEqual(whole);
         });
       }),
@@ -619,14 +620,14 @@ describe("parseBibliographicStream's bounds", () => {
     () =>
       Effect.gen(function* () {
         // A window of 1000: `p` (Old) is pushed out by the entries after it; `p` (New) is still in.
-        const fillers = Arr.makeBy(997, (index) => `@misc{f${index}, title = {F}}`);
+        const fillers = Array.makeBy(997, (index) => `@misc{f${index}, title = {F}}`);
         const parts = [
           "@book{p, title = {Old Parent}}",
           "@book{p, title = {New Parent}}",
           ...fillers,
           "@misc{g, title = {G}}",
           "@inbook{child, crossref = {p}}",
-          ...Arr.makeBy(1000, (index) => `@misc{h${index}, title = {H}}`),
+          ...Array.makeBy(1000, (index) => `@misc{h${index}, title = {H}}`),
           "@inbook{orphan, crossref = {p}}",
         ].map((part) => `${part}\n`);
         const outcomes = yield* fromParts(parts, "bibtex", { mode: "lenient" });
@@ -646,7 +647,7 @@ describe("parseBibliographicStream's bounds", () => {
     () =>
       Effect.gen(function* () {
         // The window holds 1000 entries: the child and these push out the old `p` but not the new one.
-        const fillers = Arr.makeBy(998, (index) => `@misc{f${index}, title = {F}}`);
+        const fillers = Array.makeBy(998, (index) => `@misc{f${index}, title = {F}}`);
         const parts = [
           '@string{pub = "First"}',
           '@string{inner = "Inner"}',

@@ -21,7 +21,7 @@ import * as Parser from "@thomasfosterau/effect-parse/Parser";
 import * as Token from "@thomasfosterau/effect-parse/Token";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import { braced } from "./scan.ts";
 
@@ -187,8 +187,8 @@ const accented = (mark: string): Parser.Parser<string> =>
   );
 
 /** An optional `{…}` group after a command, mapped; nothing when it is absent. */
-const withGroup = (f: (inner: string) => string): Parser.Parser<string> =>
-  Parser.orElseSucceed(Parser.map(groupText, f), () => "");
+const withGroup = (transform: (inner: string) => string): Parser.Parser<string> =>
+  Parser.orElseSucceed(Parser.map(groupText, transform), () => "");
 
 /**
  * What follows a control word, by name. Accents take an argument; `\url`
@@ -198,7 +198,7 @@ const withGroup = (f: (inner: string) => string): Parser.Parser<string> =>
  * function, so a command's parser is not rebuilt each time it occurs.
  * Later entries win, so an accent takes precedence over a symbol word.
  */
-const controlWords = R.fromEntries([
+const controlWords = Record.fromEntries([
   ...Array.from(SYMBOL_WORDS, ([name, symbol]) => [name, Parser.succeed(symbol)] as const),
   ["url", withGroup((inner) => inner)],
   ["href", withGroup(() => "")],
@@ -211,7 +211,7 @@ const controlWords = R.fromEntries([
 const droppedCommand = Parser.succeed("");
 
 /** What follows a known control symbol (`\"`, `\&`, `\\`, …); an accent wins over a character. */
-const controlSymbols = R.fromEntries([
+const controlSymbols = Record.fromEntries([
   ...Array.from(SYMBOL_CHARACTERS, ([char, text]) => [char, Parser.succeed(text)] as const),
   ...Array.from(SYMBOL_ACCENTS, ([char, mark]) => [char, accented(mark)] as const),
 ]);
@@ -304,7 +304,7 @@ const literal = (text: string): string => text.replace(/</g, LITERAL_LT);
 function markupPieces(inNoCase: boolean): Parser.Parser<string> {
   const decode = (inner: string): string =>
     inNoCase ? decodeNoCaseMarkup(inner) : decodeLatexMarkup(inner);
-  const words = R.fromEntries([
+  const words = Record.fromEntries([
     ...Array.from(
       SYMBOL_WORDS,
       ([name, symbol]) => [name, Parser.succeed(literal(symbol))] as const,

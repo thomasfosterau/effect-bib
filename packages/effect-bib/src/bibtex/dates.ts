@@ -10,10 +10,10 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Types from "effect/Types";
 import { type CslDate, sanitiseText, sanitiseYear } from "../Record.ts";
 
@@ -85,7 +85,7 @@ function withMonth(
 
 /** Reads one EDTF date point, or `None` when its year, month or day is out of range. */
 function readPoint(text: string): Option.Option<DatePoint> {
-  return Option.flatMap(Str.match(EDTF_DATE)(text.trim()), (match) => {
+  return Option.flatMap(String.match(EDTF_DATE)(text.trim()), (match) => {
     const [, sign = "", rawYear = "", rawMonth = "", rawDay = "", , qualifier = ""] = match;
     return Option.flatMap(cslYear(sign, rawYear), (year) =>
       withMonth(year, rawMonth, rawDay, qualifier, rawYear.includes("X")),
@@ -97,7 +97,7 @@ function readPoint(text: string): Option.Option<DatePoint> {
 const point = (parts: readonly number[], qualifier: string, unspecified: boolean): DatePoint => ({
   parts,
   season: Option.none(),
-  circa: unspecified || Str.isNonEmpty(qualifier),
+  circa: unspecified || String.isNonEmpty(qualifier),
 });
 
 /** True for the open side of an EDTF range (`2001/`, `2001/..`, `/2001`, `../2001`). */
@@ -165,7 +165,7 @@ export function readBibtexDate(text: string): Option.Option<CslDate> {
 
 /** English month names and abbreviations (lower-cased, without a period) → month number. */
 const MONTHS = HashMap.fromIterable<string, number>(
-  Arr.flatMap(
+  Array.flatMap(
     [
       "january",
       "february",
@@ -196,7 +196,7 @@ const MONTHS = HashMap.fromIterable<string, number>(
 export function readMonth(text: string): Option.Option<number> {
   const clean = text.trim().toLowerCase().replace(/\.$/, "");
   const numeric = Number(clean);
-  if (Number.isInteger(numeric) && Str.isNonEmpty(clean)) {
+  if (Number.isInteger(numeric) && String.isNonEmpty(clean)) {
     return numeric >= 1 && numeric <= 12 ? Option.some(numeric) : Option.none();
   }
   return HashMap.get(MONTHS, clean);

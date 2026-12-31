@@ -12,13 +12,13 @@
  * @since 0.1.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as HashMap from "effect/HashMap";
 import * as HashSet from "effect/HashSet";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type { BibtexEntry } from "./scan.ts";
 
 /** The longest `crossref` / `xdata` chain followed; a longer one stops there. */
@@ -114,7 +114,7 @@ const RULES: readonly InheritanceRule[] = [
 function targetsOf(parentKind: string, childKind: string, field: string): readonly string[] {
   if (HashSet.has(NEVER_INHERITED, field)) return [];
   const mapped = Option.flatMap(
-    Arr.findFirst(
+    Array.findFirst(
       RULES,
       (candidate) =>
         candidate.parents.includes(parentKind) &&
@@ -133,7 +133,7 @@ function inherit(
   targets: (field: string) => readonly string[],
 ): HashMap.HashMap<string, string> {
   return HashMap.reduce(parent, child, (fields, value, field) =>
-    Arr.reduce(targets(field), fields, (acc, target) =>
+    Array.reduce(targets(field), fields, (acc, target) =>
       HashMap.has(acc, target) ? acc : HashMap.set(acc, target, value),
     ),
   );
@@ -147,7 +147,7 @@ function linkedKeys(value: Option.Option<string>): readonly string[] {
       text
         .split(",")
         .map((key) => key.trim().toLowerCase())
-        .filter(Str.isNonEmpty)
+        .filter(String.isNonEmpty)
         .slice(0, MAX_XDATA_SOURCES),
   });
 }
@@ -159,7 +159,7 @@ function linkedKeys(value: Option.Option<string>): readonly string[] {
  */
 export const parentKeys = ({ fields }: BibtexEntry): readonly string[] => [
   ...linkedKeys(HashMap.get(fields, "xdata")),
-  ...Arr.take(linkedKeys(HashMap.get(fields, "crossref")), 1),
+  ...Array.take(linkedKeys(HashMap.get(fields, "crossref")), 1),
 ];
 
 /** The resolution state: entries by lower-cased key, and fields already resolved. */
@@ -196,7 +196,7 @@ function resolveFields(
   entry: BibtexEntry,
   visiting: HashSet.HashSet<string>,
 ): HashMap.HashMap<string, string> {
-  const withData = Arr.reduce(
+  const withData = Array.reduce(
     linkedKeys(HashMap.get(entry.fields, "xdata")),
     entry.fields,
     (fields, key) =>
@@ -208,7 +208,7 @@ function resolveFields(
           ),
       }),
   );
-  const parentKey = Arr.head(linkedKeys(HashMap.get(entry.fields, "crossref")));
+  const parentKey = Array.head(linkedKeys(HashMap.get(entry.fields, "crossref")));
   const withParent = Option.match(
     Option.flatMap(parentKey, (key) => resolveKey(resolver, key, visiting)),
     {
@@ -223,7 +223,10 @@ function resolveFields(
 /** An entry with its resolved fields, marking those it did not have itself. */
 function withInherited(entry: BibtexEntry, fields: HashMap.HashMap<string, string>): BibtexEntry {
   const inherited = HashSet.fromIterable(
-    Arr.filter(Arr.fromIterable(HashMap.keys(fields)), (key) => !HashMap.has(entry.fields, key)),
+    Array.filter(
+      Array.fromIterable(HashMap.keys(fields)),
+      (key) => !HashMap.has(entry.fields, key),
+    ),
   );
   return { ...entry, fields, inherited };
 }
@@ -242,7 +245,7 @@ export function resolveInheritance(
   entries: readonly BibtexEntry[],
   earlier: readonly BibtexEntry[] = [],
 ): BibtexEntry[] {
-  const byKey = Arr.reduce(
+  const byKey = Array.reduce(
     [...earlier, ...entries],
     HashMap.empty<string, BibtexEntry>(),
     (map, entry) => {
@@ -251,7 +254,7 @@ export function resolveInheritance(
     },
   );
   const resolver: Resolver = { byKey, resolved: MutableHashMap.empty() };
-  return Arr.filterMap(entries, (entry): Result.Result<BibtexEntry, void> =>
+  return Array.filterMap(entries, (entry): Result.Result<BibtexEntry, void> =>
     HashSet.has(DATA_ONLY_KINDS, entry.kind)
       ? Result.failVoid
       : Result.succeed(

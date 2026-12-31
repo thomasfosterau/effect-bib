@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, vi } from "vite-plus/test";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
 import type * as Scope from "effect/Scope";
 import * as TestClock from "effect/testing/TestClock";
@@ -356,7 +356,7 @@ describe("BiblioLookup contact", () => {
     Effect.gen(function* () {
       const { urls, layer } = stubRouter({});
       yield* withLookup(layer, (lookup) => lookup.byTitle("Sapiens"));
-      const mailto = new URL(expectSome(Arr.head(urls), "a requested URL")).searchParams.get(
+      const mailto = new URL(expectSome(Array.head(urls), "a requested URL")).searchParams.get(
         "mailto",
       );
       expect(mailto).toBe(CONTACT.email);

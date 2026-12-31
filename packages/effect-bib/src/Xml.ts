@@ -10,16 +10,16 @@
 
 // The experimental Xml module is this entry point's reason to exist; CI pins a tested effect minor.
 // @effect-diagnostics experimentalApiUsage:off
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Match from "effect/Match";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
-import * as R from "effect/Record";
+import * as Predicate from "effect/Predicate";
+import * as Record from "effect/Record";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import * as Xml from "effect/encoding/Xml";
 import { decodeArxiv, decodeIsbn, decodeIssn, decodePmcid, decodePmid } from "./Identifiers.ts";
 import {
@@ -83,8 +83,8 @@ const readElements = (
     Stream.take(limit),
     Stream.runCollect,
     Effect.map((read) => ({
-      elements: Arr.getSomes(read),
-      broken: Arr.some(read, Option.isNone),
+      elements: Array.getSomes(read),
+      broken: Array.some(read, Option.isNone),
     })),
   );
 
@@ -94,36 +94,38 @@ const localName = (element: Xml.Element): string =>
 
 /** The child elements of `element` named `name` (ignoring namespace prefixes). */
 const kids = (element: Xml.Element, name: string): ReadonlyArray<Xml.Element> =>
-  Arr.filter(
+  Array.filter(
     element.children,
-    (child): child is Xml.Element => !P.isString(child) && localName(child) === name,
+    (child): child is Xml.Element => !Predicate.isString(child) && localName(child) === name,
   );
 
 /** The elements reached from `element` down `path`, every branch followed. */
 const descend = (element: Xml.Element, path: ReadonlyArray<string>): ReadonlyArray<Xml.Element> =>
-  Arr.reduce<string, ReadonlyArray<Xml.Element>>(path, Arr.of(element), (found, name) =>
-    Arr.flatMap(found, (parent) => kids(parent, name)),
+  Array.reduce<string, ReadonlyArray<Xml.Element>>(path, Array.of(element), (found, name) =>
+    Array.flatMap(found, (parent) => kids(parent, name)),
   );
 
 /** All the character data under `element`, whitespace collapsed. */
 const rawText = (element: Xml.Element): string =>
-  Arr.map(element.children, (child) => (P.isString(child) ? child : rawText(child))).join("");
+  Array.map(element.children, (child) => (Predicate.isString(child) ? child : rawText(child))).join(
+    "",
+  );
 
 /** `element`'s text, trimmed and whitespace-collapsed, when it has any. */
 const textOf = (element: Xml.Element): Option.Option<string> =>
-  Option.liftPredicate(rawText(element).replace(/\s+/g, " ").trim(), Str.isNonEmpty);
+  Option.liftPredicate(rawText(element).replace(/\s+/g, " ").trim(), String.isNonEmpty);
 
 /** The texts of the elements down `path`, empties dropped. */
 const texts = (element: Xml.Element, path: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.getSomes(Arr.map(descend(element, path), textOf));
+  Array.getSomes(Array.map(descend(element, path), textOf));
 
 /** The first text down `path`. */
 const text = (element: Xml.Element, path: ReadonlyArray<string>): Option.Option<string> =>
-  Arr.head(texts(element, path));
+  Array.head(texts(element, path));
 
 /** An attribute's value, trimmed and lower-cased. */
 const attribute = (element: Xml.Element, name: string): Option.Option<string> =>
-  Option.map(R.get(element.attributes, name), (value) => value.trim().toLowerCase());
+  Option.map(Record.get(element.attributes, name), (value) => value.trim().toLowerCase());
 
 /** The four-digit year in a date string. */
 const yearOf = (date: string): Option.Option<string> =>
@@ -131,7 +133,7 @@ const yearOf = (date: string): Option.Option<string> =>
 
 /** The values a field holds, split where several identifiers share it (`0-06-231609-5 (pbk); 1234-5679`). */
 const serialsOf = (values: ReadonlyArray<string>): ReadonlyArray<string> =>
-  Arr.flatMap(values, (value) => Arr.filter(value.split(/[\s,;]+/), Str.isNonEmpty));
+  Array.flatMap(values, (value) => Array.filter(value.split(/[\s,;]+/), String.isNonEmpty));
 
 // ── Shared front end ──────────────────────────────────────────────────
 
@@ -152,7 +154,7 @@ const parseXml = (
     return Effect.succeed([skipped("too-large")]);
   }
   return Effect.map(read(content, config.maxRecords + 1), ({ elements, broken }) => {
-    const outcomes = Arr.map(elements.slice(0, config.maxRecords), (element) =>
+    const outcomes = Array.map(elements.slice(0, config.maxRecords), (element) =>
       outcome(element, config),
     );
     const tail: ReadonlyArray<ParseOutcome> = [
@@ -174,7 +176,7 @@ const NO_MEDICAL_IDS = {
 
 /** Maps one EndNote `<record>` to a {@link ParseOutcome}. */
 function endnoteOutcome(record: Xml.Element, config: Settings): ParseOutcome {
-  const refType = Option.flatMap(Arr.head(kids(record, "ref-type")), (element) =>
+  const refType = Option.flatMap(Array.head(kids(record, "ref-type")), (element) =>
     attribute(element, "name"),
   );
   const edited = Option.contains(refType, "edited book");
@@ -288,18 +290,21 @@ const SERIAL_GENRES = ["periodical", "journal", "academic journal", "newspaper",
 
 /** The `<relatedItem type="host">` a part was published in. */
 const hostOf = (mods: Xml.Element): Option.Option<Xml.Element> =>
-  Arr.findFirst(kids(mods, "relatedItem"), (item) =>
+  Array.findFirst(kids(mods, "relatedItem"), (item) =>
     Option.contains(attribute(item, "type"), "host"),
   );
 
 /** Lower-cased `genre` terms of `element`. */
 const genres = (element: Xml.Element): ReadonlyArray<string> =>
-  Arr.map(texts(element, ["genre"]), Str.toLowerCase);
+  Array.map(texts(element, ["genre"]), String.toLowerCase);
 
 /** Whether `element` is a serial: a serial genre, or `continuing` issuance. */
 const isSerial = (element: Xml.Element): boolean =>
-  Arr.some(genres(element), (genre) => Arr.contains(SERIAL_GENRES, genre)) ||
-  Arr.contains(Arr.map(texts(element, ["originInfo", "issuance"]), Str.toLowerCase), "continuing");
+  Array.some(genres(element), (genre) => Array.contains(SERIAL_GENRES, genre)) ||
+  Array.contains(
+    Array.map(texts(element, ["originInfo", "issuance"]), String.toLowerCase),
+    "continuing",
+  );
 
 /**
  * A record's CSL type: its own known `genre`; else, for a part of a host, a
@@ -308,12 +313,12 @@ const isSerial = (element: Xml.Element): boolean =>
  */
 function modsType(mods: Xml.Element, host: Option.Option<Xml.Element>): Option.Option<CslItemType> {
   return Option.firstSomeOf([
-    Arr.findFirst(genres(mods), (genre) => HashMap.get(MODS_GENRES, genre)),
+    Array.findFirst(genres(mods), (genre) => HashMap.get(MODS_GENRES, genre)),
     Option.map(host, (item): CslItemType => (isSerial(item) ? "article-journal" : "chapter")),
     Option.as(
-      Arr.findFirst(
+      Array.findFirst(
         texts(mods, ["originInfo", "issuance"]),
-        (issuance) => Str.toLowerCase(issuance) === "monographic",
+        (issuance) => String.toLowerCase(issuance) === "monographic",
       ),
       "book" as const,
     ),
@@ -324,8 +329,8 @@ function modsType(mods: Xml.Element, host: Option.Option<Xml.Element>): Option.O
 function modsTitle(mods: Xml.Element): readonly [Option.Option<string>, Option.Option<string>] {
   const infos = kids(mods, "titleInfo");
   const main = Option.orElse(
-    Arr.findFirst(infos, (info) => Option.isNone(attribute(info, "type"))),
-    () => Arr.head(infos),
+    Array.findFirst(infos, (info) => Option.isNone(attribute(info, "type"))),
+    () => Array.head(infos),
   );
   const title = Option.flatMap(main, (info) =>
     Option.map(text(info, ["title"]), (value) =>
@@ -340,19 +345,19 @@ function modsTitle(mods: Xml.Element): readonly [Option.Option<string>, Option.O
 
 /** The role a MODS `<name>` plays: `author` (also with no role), `editor`, or another. */
 const roleOf = (name: Xml.Element): "author" | "editor" | "other" => {
-  const roles = Arr.map(texts(name, ["role", "roleTerm"]), Str.toLowerCase);
+  const roles = Array.map(texts(name, ["role", "roleTerm"]), String.toLowerCase);
   return Match.value(roles).pipe(
-    Match.when(Arr.isReadonlyArrayEmpty, () => "author" as const),
+    Match.when(Array.isReadonlyArrayEmpty, () => "author" as const),
     Match.when(
       (terms) =>
-        Arr.some(
+        Array.some(
           terms,
           (term) => term === "author" || term === "aut" || term === "creator" || term === "cre",
         ),
       () => "author" as const,
     ),
     Match.when(
-      (terms) => Arr.some(terms, (term) => term === "editor" || term === "edt"),
+      (terms) => Array.some(terms, (term) => term === "editor" || term === "edt"),
       () => "editor" as const,
     ),
     Match.orElse(() => "other" as const),
@@ -363,21 +368,21 @@ const roleOf = (name: Xml.Element): "author" | "editor" | "other" => {
 function modsName(name: Xml.Element): Option.Option<CslName> {
   const parts = kids(name, "namePart");
   const typed = (type: string): ReadonlyArray<string> =>
-    Arr.getSomes(
-      Arr.map(
-        Arr.filter(parts, (part) => Option.contains(attribute(part, "type"), type)),
+    Array.getSomes(
+      Array.map(
+        Array.filter(parts, (part) => Option.contains(attribute(part, "type"), type)),
         textOf,
       ),
     );
   const family = typed("family");
   const given = typed("given");
-  const whole = Arr.getSomes(
-    Arr.map(
-      Arr.filter(parts, (part) => Option.isNone(attribute(part, "type"))),
+  const whole = Array.getSomes(
+    Array.map(
+      Array.filter(parts, (part) => Option.isNone(attribute(part, "type"))),
       textOf,
     ),
   ).join(" ");
-  if (Arr.isReadonlyArrayNonEmpty(family)) {
+  if (Array.isReadonlyArrayNonEmpty(family)) {
     return readCslName({ family: family.join(" "), given: given.join(" ") });
   }
   return Option.contains(attribute(name, "type"), "corporate")
@@ -387,19 +392,19 @@ function modsName(name: Xml.Element): Option.Option<CslName> {
 
 /** The CSL names of a record's `<name>`s in `role`, bounded. */
 const modsNames = (mods: Xml.Element, role: "author" | "editor", maxAuthors: number): CslName[] =>
-  Arr.getSomes(
-    Arr.map(
-      Arr.filter(kids(mods, "name"), (name) => roleOf(name) === role),
+  Array.getSomes(
+    Array.map(
+      Array.filter(kids(mods, "name"), (name) => roleOf(name) === role),
       modsName,
     ),
   ).slice(0, maxAuthors);
 
 /** The values of a record's `<identifier>`s of a type (case-insensitive). */
 const identifiers = (scopes: ReadonlyArray<Xml.Element>, type: string): ReadonlyArray<string> =>
-  Arr.getSomes(
-    Arr.map(
-      Arr.filter(
-        Arr.flatMap(scopes, (scope) => kids(scope, "identifier")),
+  Array.getSomes(
+    Array.map(
+      Array.filter(
+        Array.flatMap(scopes, (scope) => kids(scope, "identifier")),
         (identifier) => Option.contains(attribute(identifier, "type"), type),
       ),
       textOf,
@@ -410,19 +415,19 @@ const identifiers = (scopes: ReadonlyArray<Xml.Element>, type: string): Readonly
 const firstIn = (
   scopes: ReadonlyArray<Xml.Element>,
   path: ReadonlyArray<string>,
-): Option.Option<string> => Arr.head(Arr.flatMap(scopes, (scope) => texts(scope, path)));
+): Option.Option<string> => Array.head(Array.flatMap(scopes, (scope) => texts(scope, path)));
 
 /** A `<part>`'s `<detail>` number of one of `types`. */
 const detail = (
   parts: ReadonlyArray<Xml.Element>,
   types: ReadonlyArray<string>,
 ): Option.Option<string> =>
-  Arr.head(
-    Arr.flatMap(
-      Arr.filter(
-        Arr.flatMap(parts, (part) => kids(part, "detail")),
+  Array.head(
+    Array.flatMap(
+      Array.filter(
+        Array.flatMap(parts, (part) => kids(part, "detail")),
         (element: Xml.Element) =>
-          Arr.some(types, (type) => Option.contains(attribute(element, "type"), type)),
+          Array.some(types, (type) => Option.contains(attribute(element, "type"), type)),
       ),
       (element: Xml.Element) => texts(element, ["number"]),
     ),
@@ -430,10 +435,10 @@ const detail = (
 
 /** A `<part>`'s page range: an `<extent>`'s `start`–`end`, or its `list`. */
 const pages = (parts: ReadonlyArray<Xml.Element>): Option.Option<string> =>
-  Arr.head(
-    Arr.getSomes(
-      Arr.map(
-        Arr.flatMap(parts, (part) => kids(part, "extent")),
+  Array.head(
+    Array.getSomes(
+      Array.map(
+        Array.flatMap(parts, (part) => kids(part, "extent")),
         (extent) =>
           Option.firstSomeOf([
             Option.map(text(extent, ["start"]), (start) =>
@@ -452,11 +457,11 @@ const pages = (parts: ReadonlyArray<Xml.Element>): Option.Option<string> =>
 function modsOutcome(mods: Xml.Element, config: Settings): ParseOutcome {
   const host = hostOf(mods);
   const scopes = [mods, ...Option.toArray(host)];
-  const parts = Arr.flatMap(scopes, (scope) => kids(scope, "part"));
+  const parts = Array.flatMap(scopes, (scope) => kids(scope, "part"));
   const [title, subtitle] = modsTitle(mods);
   const key = Option.firstSomeOf([
-    Option.flatMap(R.get(mods.attributes, "ID"), (id) =>
-      Option.liftPredicate(id.trim(), Str.isNonEmpty),
+    Option.flatMap(Record.get(mods.attributes, "ID"), (id) =>
+      Option.liftPredicate(id.trim(), String.isNonEmpty),
     ),
     text(mods, ["recordInfo", "recordIdentifier"]),
   ]);
@@ -480,7 +485,7 @@ function modsOutcome(mods: Xml.Element, config: Settings): ParseOutcome {
       page: pages(parts),
       isbn: firstDecoded(serialsOf(identifiers(scopes, "isbn")), decodeIsbn),
       issn: firstDecoded(serialsOf(identifiers(scopes, "issn")), decodeIssn),
-      doi: Arr.head(identifiers([mods], "doi")),
+      doi: Array.head(identifiers([mods], "doi")),
       pmid: firstDecoded(identifiers([mods], "pmid"), decodePmid),
       pmcid: firstDecoded(
         [...identifiers([mods], "pmcid"), ...identifiers([mods], "pmc")],
@@ -546,7 +551,8 @@ export function parseMods(
       Effect.filterOrElse(
         readElements(input, ["*", "{*}mods"], limit),
         // A collection, or a document that broke off; else the root may be one `<mods>`.
-        (inCollection) => Arr.isReadonlyArrayNonEmpty(inCollection.elements) || inCollection.broken,
+        (inCollection) =>
+          Array.isReadonlyArrayNonEmpty(inCollection.elements) || inCollection.broken,
         () => readElements(input, ["{*}mods"], limit),
       ),
     modsOutcome,

@@ -12,9 +12,9 @@
  * @module tests/unit/biblio-render
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { describe, expect, it } from "vite-plus/test";
 import { decodeDoi, decodeIsbn } from "@thomasfosterau/effect-bib/Identifiers";
 import {
@@ -212,9 +212,9 @@ describe("determinism", () => {
   });
 
   it("keeps sort-key ties in input order (stable sort)", () => {
-    const a: BiblioRecord = { ...book, title: "Same Title" };
-    const b: BiblioRecord = { ...book, title: "Same Title", publisher: "Second" };
-    const rendered = renderBibliography([a, b], { style: apaStyle });
+    const first: BiblioRecord = { ...book, title: "Same Title" };
+    const second: BiblioRecord = { ...book, title: "Same Title", publisher: "Second" };
+    const rendered = renderBibliography([first, second], { style: apaStyle });
     expect(expectAt(rendered.entries, 0).text).toContain("Harper");
     expect(expectAt(rendered.entries, 1).text).toContain("Second");
   });
@@ -226,7 +226,7 @@ describe("author elision", () => {
   const many: BiblioRecord = {
     type: "article-journal",
     title: "A large collaboration study",
-    author: Arr.makeBy(8, (i) => cslName(`Author${i}`, `First${i}`)),
+    author: Array.makeBy(8, (index) => cslName(`Author${index}`, `First${index}`)),
     "container-title": "Big Science",
     volume: "1",
     page: "1-9",
@@ -257,63 +257,73 @@ const bare = (type: BiblioRecord["type"]): BiblioRecord => ({
 
 describe("sparse records", () => {
   it("APA renders a year-only reference when there is no author", () => {
-    const r: BiblioRecord = { ...bare("book"), issued: dateFromYear(1999), title: "Anon Work" };
-    expect(renderReference(r, { style: apaStyle })).toBe("(1999). Anon Work.");
+    const result: BiblioRecord = {
+      ...bare("book"),
+      issued: dateFromYear(1999),
+      title: "Anon Work",
+    };
+    expect(renderReference(result, { style: apaStyle })).toBe("(1999). Anon Work.");
   });
 
   it("APA uses n.d. when there is no issued date", () => {
-    const r: BiblioRecord = { ...bare("book"), author: [cslName("Roe", "Jane")], title: "Undated" };
-    expect(renderReference(r, { style: apaStyle })).toBe("Roe, J. (n.d.). Undated.");
+    const result: BiblioRecord = {
+      ...bare("book"),
+      author: [cslName("Roe", "Jane")],
+      title: "Undated",
+    };
+    expect(renderReference(result, { style: apaStyle })).toBe("Roe, J. (n.d.). Undated.");
   });
 
   it("APA chapter without editors omits the In-clause", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("chapter"),
       title: "Loose Chapter",
       "container-title": "Some Book",
       author: [cslName("Roe", "Jane")],
       issued: dateFromYear(2000),
     };
-    expect(renderReference(r, { style: apaStyle })).toBe(
+    expect(renderReference(result, { style: apaStyle })).toBe(
       "Roe, J. (2000). Loose Chapter. Some Book.",
     );
   });
 
   it("Vancouver book without place or edition renders a bare year imprint", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("book"),
       title: "Minimal Book",
       author: [cslName("Roe", "Jane")],
       issued: dateFromYear(2001),
     };
-    expect(renderReference(r, { style: vancouverStyle })).toBe("Roe J. Minimal Book. 2001.");
+    expect(renderReference(result, { style: vancouverStyle })).toBe("Roe J. Minimal Book. 2001.");
   });
 
   it("Vancouver chapter without editors omits the In-clause and pages", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("chapter"),
       title: "Loose Chapter",
       "container-title": "Some Book",
       author: [cslName("Roe", "Jane")],
       issued: dateFromYear(2002),
     };
-    expect(renderReference(r, { style: vancouverStyle })).toBe(
+    expect(renderReference(result, { style: vancouverStyle })).toBe(
       "Roe J. Loose Chapter. Some Book. 2002.",
     );
   });
 
   it("Vancouver webpage without a URL omits the availability clause", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("webpage"),
       title: "No Link",
       author: [cslName("Roe", "Jane")],
       issued: dateFromYear(2003),
     };
-    expect(renderReference(r, { style: vancouverStyle })).toBe("Roe J. No Link [Internet]. 2003.");
+    expect(renderReference(result, { style: vancouverStyle })).toBe(
+      "Roe J. No Link [Internet]. 2003.",
+    );
   });
 
   it("renders an unknown/long-tail item type through the generic body", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       type: "map",
       title: "A Rare Map",
       author: [cslName("Roe", "Jane")],
@@ -323,23 +333,23 @@ describe("sparse records", () => {
       identifiers: {},
       provenance: { source: "manual" },
     };
-    expect(renderReference(r, { style: apaStyle })).toBe(
+    expect(renderReference(result, { style: apaStyle })).toBe(
       "Roe, J. (2010). A Rare Map. Atlas. Cartography Co.",
     );
-    expect(renderReference(r, { style: vancouverStyle })).toBe(
+    expect(renderReference(result, { style: vancouverStyle })).toBe(
       "Roe J. A Rare Map. Atlas. Cartography Co. 2010.",
     );
   });
 
   it("APA article without volume/issue/page renders just the container", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("article-journal"),
       title: "Thin Article",
       author: [cslName("Roe", "Jane")],
       "container-title": "Some Journal",
       issued: dateFromYear(2005),
     };
-    expect(renderReference(r, { style: apaStyle })).toBe(
+    expect(renderReference(result, { style: apaStyle })).toBe(
       "Roe, J. (2005). Thin Article. Some Journal.",
     );
   });
@@ -350,14 +360,14 @@ describe("sparse records", () => {
 describe("locale input", () => {
   it("threads a caller-supplied locale (no network, pure data)", () => {
     const frLike: Locale = { ...enLocale, id: "custom", noDate: "sans date", and: "et" };
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       type: "book",
       title: "Livre",
       author: [cslName("Roe", "Jane")],
       identifiers: {},
       provenance: { source: "manual" },
     };
-    expect(renderReference(r, { style: apaStyle, locale: frLike })).toBe(
+    expect(renderReference(result, { style: apaStyle, locale: frLike })).toBe(
       "Roe, J. (sans date). Livre.",
     );
   });
@@ -380,7 +390,7 @@ describe("getStyle / builtInStyles", () => {
   });
 
   it("exposes the built-in styles", () => {
-    expect(R.keys(builtInStyles)).toEqual(["apa", "vancouver", "chicago-notes"]);
+    expect(Record.keys(builtInStyles)).toEqual(["apa", "vancouver", "chicago-notes"]);
   });
 });
 
@@ -434,19 +444,19 @@ describe("givenInitials", () => {
 
 describe("familyName / sortFamily", () => {
   it("folds particles into the family cluster for display", () => {
-    const n = cslName("Beauvoir", "Simone", { droppingParticle: "de" });
-    expect(familyName(n)).toBe("de Beauvoir");
+    const cslNameResult = cslName("Beauvoir", "Simone", { droppingParticle: "de" });
+    expect(familyName(cslNameResult)).toBe("de Beauvoir");
   });
 
   it("excludes the dropping particle from the sort key and lowercases", () => {
-    const n = cslName("Beauvoir", "Simone", { droppingParticle: "de" });
-    expect(sortFamily(n)).toBe("beauvoir");
+    const cslNameResult = cslName("Beauvoir", "Simone", { droppingParticle: "de" });
+    expect(sortFamily(cslNameResult)).toBe("beauvoir");
   });
 
   it("includes a non-dropping particle in both display and sort", () => {
-    const n = cslName("Gogh", "Vincent", { nonDroppingParticle: "van" });
-    expect(familyName(n)).toBe("van Gogh");
-    expect(sortFamily(n)).toBe("van gogh");
+    const cslNameResult = cslName("Gogh", "Vincent", { nonDroppingParticle: "van" });
+    expect(familyName(cslNameResult)).toBe("van Gogh");
+    expect(sortFamily(cslNameResult)).toBe("van gogh");
   });
 
   it("sorts an organisational (literal) name by its literal", () => {
@@ -474,33 +484,34 @@ describe("formatOneName", () => {
   });
 
   it("renders family-first with a suffix", () => {
-    const n = cslName("King", "Martin Luther", { suffix: "Jr." });
-    expect(formatOneName(n, apaOpts)).toBe("King, M. L., Jr.");
+    const cslNameResult = cslName("King", "Martin Luther", { suffix: "Jr." });
+    expect(formatOneName(cslNameResult, apaOpts)).toBe("King, M. L., Jr.");
   });
 
   it("renders given-first when familyFirst is false", () => {
-    const n = cslName("Smith", "Jane A");
-    expect(formatOneName(n, { ...apaOpts, familyFirst: false })).toBe("J. A. Smith");
+    const cslNameResult = cslName("Smith", "Jane A");
+    expect(formatOneName(cslNameResult, { ...apaOpts, familyFirst: false })).toBe("J. A. Smith");
   });
 
   it("renders a family-only name", () => {
-    const n = expectSome(makeCslName({ family: "Aristotle" }), "a family name");
-    expect(formatOneName(n, apaOpts)).toBe("Aristotle");
+    const some = expectSome(makeCslName({ family: "Aristotle" }), "a family name");
+    expect(formatOneName(some, apaOpts)).toBe("Aristotle");
   });
 
   it("renders a given-only name", () => {
-    const n = expectSome(makeCslName({ given: "Cher" }), "a given name");
-    expect(formatOneName(n, apaOpts)).toBe("C.");
+    const some = expectSome(makeCslName({ given: "Cher" }), "a given name");
+    expect(formatOneName(some, apaOpts)).toBe("C.");
   });
 
   it("omits the suffix when includeSuffix is false", () => {
-    const n = cslName("King", "Martin Luther", { suffix: "Jr." });
-    expect(formatOneName(n, { ...apaOpts, includeSuffix: false })).toBe("King, M. L.");
+    const cslNameResult = cslName("King", "Martin Luther", { suffix: "Jr." });
+    expect(formatOneName(cslNameResult, { ...apaOpts, includeSuffix: false })).toBe("King, M. L.");
   });
 });
 
-/** `n` distinct author names. */
-const names = (n: number) => Arr.makeBy(n, (i) => cslName(`Fam${i}`, `Giv${i}`));
+/** `count` distinct author names. */
+const names = (count: number) =>
+  Array.makeBy(count, (index) => cslName(`Fam${index}`, `Giv${index}`));
 
 describe("formatNameList", () => {
   const opts: NameListOptions = {
@@ -680,27 +691,29 @@ describe("coverage edges", () => {
   });
 
   it("Vancouver renders an author-less webpage", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("webpage"),
       title: "Orphan",
       "container-title": "Site",
       URL: "https://x.test",
       issued: dateFromYear(2009),
     };
-    expect(renderReference(r, { style: vancouverStyle })).toBe(
+    expect(renderReference(result, { style: vancouverStyle })).toBe(
       "Orphan [Internet]. Site. 2009. Available from: https://x.test",
     );
   });
 
   it("Vancouver renders an article with no volume/issue/page", () => {
-    const r: BiblioRecord = {
+    const result: BiblioRecord = {
       ...bare("article-journal"),
       title: "Bare Article",
       author: [cslName("Roe", "Jane")],
       "container-title": "J",
       issued: dateFromYear(2007),
     };
-    expect(renderReference(r, { style: vancouverStyle })).toBe("Roe J. Bare Article. J. 2007.");
+    expect(renderReference(result, { style: vancouverStyle })).toBe(
+      "Roe J. Bare Article. J. 2007.",
+    );
   });
 
   it("APA sorting falls back to the title (and year 0) for author-less, undated records", () => {

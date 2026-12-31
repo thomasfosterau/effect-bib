@@ -8,9 +8,9 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import { type BiblioRecord, type CslItemType, fromCslJson, isCslItemType } from "../Record.ts";
 import {
@@ -62,8 +62,8 @@ export function parseZoteroJson(content: string, options: ParseOptions = {}): Pa
  */
 export function cslItemOutcomes(all: readonly Schema.Json[], config: Settings): ParseOutcome[] {
   const [items, truncated] = capped(all, config);
-  const outcomes = Arr.map(items, (item): ParseOutcome => {
-    if (!P.isObjectOrArray(item)) return skipped("malformed");
+  const outcomes = Array.map(items, (item): ParseOutcome => {
+    if (!Predicate.isObjectOrArray(item)) return skipped("malformed");
     const record = fromCslJson(item, config);
     if (config.lenient) return parsed(record);
     const declared = Option.filter(

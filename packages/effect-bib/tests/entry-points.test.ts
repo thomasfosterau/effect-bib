@@ -12,17 +12,17 @@ import * as fs from "node:fs";
 import { createRequire } from "node:module";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Function from "effect/Function";
 import * as HashSet from "effect/HashSet";
 import * as MutableHashMap from "effect/MutableHashMap";
 import * as MutableHashSet from "effect/MutableHashSet";
 import * as Option from "effect/Option";
 import * as Order from "effect/Order";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import ts from "typescript";
 import { describe, expect, it } from "vite-plus/test";
 import { expectSome } from "./assert.ts";
@@ -65,12 +65,12 @@ const specifiersOf = (file: string): ReadonlyArray<string> => {
 
 /** Code-unit order, the order a bare `Array.prototype.sort()` gives strings. */
 const sorted = (items: Iterable<string>): ReadonlyArray<string> =>
-  Arr.sortWith(Arr.fromIterable(items), Function.identity, Order.String);
+  Array.sortWith(Array.fromIterable(items), Function.identity, Order.String);
 
 const resolveRelative = (from: string, specifier: string): Option.Option<string> => {
   const base = path.resolve(path.dirname(from), specifier);
   const candidates = [base.replace(/\.js$/, ".ts"), base, `${base}.ts`];
-  return Arr.findFirst(
+  return Array.findFirst(
     candidates,
     (candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile(),
   );
@@ -78,9 +78,9 @@ const resolveRelative = (from: string, specifier: string): Option.Option<string>
 
 /** The public modules: every PascalCase file of `src/`. */
 const MODULES = sorted(
-  Arr.filterMap(fs.readdirSync(SRC), (file) =>
+  Array.filterMap(fs.readdirSync(SRC), (file) =>
     Result.fromOption(
-      Option.map(Str.match(/^([A-Z]\w*)\.ts$/)(file), (match) => match[1] ?? ""),
+      Option.map(String.match(/^([A-Z]\w*)\.ts$/)(file), (match) => match[1] ?? ""),
       () => file,
     ),
   ),
@@ -90,9 +90,9 @@ const MODULES = sorted(
 const OWN_ENTRY = HashSet.make("Sources", "Xml", "Yaml", "Csl");
 
 /** Each published subpath and its file, less the extension; the last four are deprecated. */
-const ENTRIES: R.ReadonlyRecord<string, string> = {
+const ENTRIES: Record.ReadonlyRecord<string, string> = {
   ".": "index",
-  ...R.fromEntries(Arr.map(MODULES, (name) => [`./${name}`, name] as const)),
+  ...Record.fromEntries(Array.map(MODULES, (name) => [`./${name}`, name] as const)),
   "./rdf": "rdf/index",
   "./record": "record/index",
   "./sources": "sources/index",
@@ -115,7 +115,7 @@ const graphFrom = (entry: string, dir: string): Graph => {
     if (MutableHashSet.has(modules, file)) return;
     MutableHashSet.add(modules, file);
     const here = [...trail, path.relative(dir, file)];
-    Arr.forEach(specifiersOf(file), (specifier) => {
+    Array.forEach(specifiersOf(file), (specifier) => {
       if (!specifier.startsWith(".")) {
         if (!MutableHashMap.has(externals, specifier)) {
           MutableHashMap.set(externals, specifier, here);
@@ -132,8 +132,8 @@ const graphFrom = (entry: string, dir: string): Graph => {
   };
   walk(entry, []);
   return {
-    modules: sorted(Arr.map(Arr.fromIterable(modules), (file) => path.relative(dir, file))),
-    externals: Arr.fromIterable(externals),
+    modules: sorted(Array.map(Array.fromIterable(modules), (file) => path.relative(dir, file))),
+    externals: Array.fromIterable(externals),
   };
 };
 
@@ -145,15 +145,15 @@ const EFFECT_PARSE_PATTERN = "^@thomasfosterau/effect-parse(?:/|$)";
 
 /** Bare specifiers in `graph` other than `effect` and its modules. */
 const nonEffect = (graph: Graph): ReadonlyArray<string> =>
-  Arr.filter(
-    Arr.map(graph.externals, ([specifier]) => specifier),
+  Array.filter(
+    Array.map(graph.externals, ([specifier]) => specifier),
     (specifier) => specifier !== "effect" && !specifier.startsWith("effect/"),
   );
 
 const unstable = (graph: Graph): ReadonlyArray<string> =>
   sorted(
-    Arr.map(
-      Arr.filter(graph.externals, ([specifier]) => FORBIDDEN_SPECIFIER.test(specifier)),
+    Array.map(
+      Array.filter(graph.externals, ([specifier]) => FORBIDDEN_SPECIFIER.test(specifier)),
       ([specifier, trail]) => `${specifier} via ${trail.join(" -> ")}`,
     ),
   );
@@ -190,7 +190,7 @@ describe("root entry point", () => {
 
   it("reaches no lookup, XML, YAML, CSL or RDF module", () => {
     expect(
-      Arr.filter(root.modules, (module) =>
+      Array.filter(root.modules, (module) =>
         /^(?:sources\/|xml\/|yaml\/|csl\/|rdf\/|Sources|Xml|Yaml|Csl)/.test(module),
       ),
     ).toEqual([]);
@@ -209,8 +209,8 @@ describe("root entry point", () => {
 
   it("exports one namespace per pure module, each the module its subpath imports", async () => {
     const index = await import("@thomasfosterau/effect-bib");
-    expect(sorted(R.keys(index))).toEqual(
-      Arr.filter(MODULES, (name) => !HashSet.has(OWN_ENTRY, name)),
+    expect(sorted(Record.keys(index))).toEqual(
+      Array.filter(MODULES, (name) => !HashSet.has(OWN_ENTRY, name)),
     );
     const { fromCslJson } = await import("@thomasfosterau/effect-bib/Record");
     expect(index.Record.fromCslJson).toBe(fromCslJson);
@@ -218,7 +218,7 @@ describe("root entry point", () => {
 
   // `Parse.ts` names its exports, so the readers' shared internals stay out.
   it("keeps the readers' internals out of `Parse`", async () => {
-    expect(sorted(R.keys(await import("@thomasfosterau/effect-bib/Parse")))).toEqual([
+    expect(sorted(Record.keys(await import("@thomasfosterau/effect-bib/Parse")))).toEqual([
       "ImportFormat",
       "MAX_INPUT_LENGTH",
       "MAX_RECORDS",
@@ -280,7 +280,7 @@ describe("deprecated entry points", () => {
 describe("sources entry point", () => {
   it("exports the service, its layers, the per-source lookups and the error channel", async () => {
     const sources = await import("@thomasfosterau/effect-bib/Sources");
-    expect(sorted(R.keys(sources))).toEqual([
+    expect(sorted(Record.keys(sources))).toEqual([
       "BiblioLookup",
       "CrossrefResponse",
       "InvalidIdentifier",
@@ -322,7 +322,7 @@ describe("xml entry point", () => {
   // The control for the root's guard on `effect/encoding/Xml`, and the reason
   // this entry exists.
   it("reaches effect/encoding/Xml and no other formerly-unstable surface", () => {
-    expect(sorted(Arr.map(unstable(xml), (line) => line.split(" ")[0] ?? ""))).toEqual([
+    expect(sorted(Array.map(unstable(xml), (line) => line.split(" ")[0] ?? ""))).toEqual([
       "effect/encoding/Xml",
     ]);
   });
@@ -333,7 +333,7 @@ describe("xml entry point", () => {
 
   it("exports the XML parsers and the format detector", async () => {
     const entry = await import("@thomasfosterau/effect-bib/Xml");
-    expect(sorted(R.keys(entry))).toEqual([
+    expect(sorted(Record.keys(entry))).toEqual([
       "XmlImportFormat",
       "detectXmlFormat",
       "parseBibliographicXml",
@@ -347,7 +347,7 @@ describe("yaml entry point", () => {
   const yaml = graphFrom(path.join(SRC, "Yaml.ts"), SRC);
 
   it("reaches effect/encoding/Yaml and no other formerly-unstable surface", () => {
-    expect(sorted(Arr.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
+    expect(sorted(Array.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
       "effect/encoding/Yaml",
     ]);
   });
@@ -358,7 +358,7 @@ describe("yaml entry point", () => {
 
   it("exports the CFF and Hayagriva readers and writers, the dispatcher and the format detector", async () => {
     const entry = await import("@thomasfosterau/effect-bib/Yaml");
-    expect(sorted(R.keys(entry))).toEqual([
+    expect(sorted(Record.keys(entry))).toEqual([
       "YamlImportFormat",
       "detectYamlFormat",
       "parseBibliographicYaml",
@@ -376,7 +376,7 @@ describe("csl entry point", () => {
   // The control for the root's guard on `effect/encoding/Xml`, and the reason
   // this entry exists.
   it("reaches effect/encoding/Xml and no other formerly-unstable surface", () => {
-    expect(sorted(Arr.map(unstable(csl), (line) => line.split(" ")[0] ?? ""))).toEqual([
+    expect(sorted(Array.map(unstable(csl), (line) => line.split(" ")[0] ?? ""))).toEqual([
       "effect/encoding/Xml",
     ]);
   });
@@ -387,7 +387,7 @@ describe("csl entry point", () => {
 
   it("exports the CSL style processor, the locale loader and the AST", async () => {
     const entry = await import("@thomasfosterau/effect-bib/Csl");
-    expect(sorted(R.keys(entry))).toEqual([
+    expect(sorted(Record.keys(entry))).toEqual([
       "CslLocale",
       "CslStyle",
       "CslTextCase",
@@ -404,14 +404,14 @@ describe("rdf entry point", () => {
 
   it("reaches effect-rdf and, through the DOI lookups, effect/http", () => {
     expect(
-      Arr.some(nonEffect(rdf), (specifier) => specifier.startsWith("@thomasfosterau/effect-rdf")),
+      Array.some(nonEffect(rdf), (specifier) => specifier.startsWith("@thomasfosterau/effect-rdf")),
     ).toBe(true);
     expect(unstable(rdf).some((line) => line.startsWith("effect/http"))).toBe(true);
   });
 
   it("exports the six namespaces", async () => {
     const entry = await import("@thomasfosterau/effect-bib/rdf");
-    expect(sorted(R.keys(entry))).toEqual([
+    expect(sorted(Record.keys(entry))).toEqual([
       "Dataset",
       "Doi",
       "Embedded",
@@ -438,9 +438,12 @@ describe("package exports map", () => {
   )(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
   it("gives every module a subpath of its name, in the workspace and in dist/", () => {
-    expect(manifest.exports).toEqual(R.map(ENTRIES, (file) => `./src/${file}.ts`));
+    expect(manifest.exports).toEqual(Record.map(ENTRIES, (file) => `./src/${file}.ts`));
     expect(manifest.publishConfig.exports).toEqual(
-      R.map(ENTRIES, (file) => ({ types: `./dist/${file}.d.ts`, default: `./dist/${file}.js` })),
+      Record.map(ENTRIES, (file) => ({
+        types: `./dist/${file}.d.ts`,
+        default: `./dist/${file}.js`,
+      })),
     );
   });
 
@@ -448,7 +451,7 @@ describe("package exports map", () => {
   // effect-parse, and one that has its own shares the copy.
   it("declares effect-parse as an optional peer and not as a dependency", () => {
     expect(manifest.dependencies).toBeUndefined();
-    expect(R.keys(manifest.peerDependencies ?? {})).toContain(EFFECT_PARSE);
+    expect(Record.keys(manifest.peerDependencies ?? {})).toContain(EFFECT_PARSE);
     expect(manifest.peerDependenciesMeta?.[EFFECT_PARSE]).toEqual({ optional: true });
   });
 });
@@ -458,7 +461,7 @@ describe("package exports map", () => {
  * above being right: load the built entry in a process where
  * the former `effect/unstable/*` modules (`effect/http`, ...) cannot be resolved at all.
  */
-const loadWithoutUnstable = (entry: string, env: R.ReadonlyRecord<string, string> = {}) =>
+const loadWithoutUnstable = (entry: string, env: Record.ReadonlyRecord<string, string> = {}) =>
   spawnSync(
     process.execPath,
     [
@@ -496,14 +499,14 @@ describe("built artifact", () => {
 
   it.skipIf(unbuilt)("ships a yaml entry that resolves only effect/encoding/Yaml", () => {
     const yaml = graphFrom(path.join(DIST, "Yaml.js"), DIST);
-    expect(sorted(Arr.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
+    expect(sorted(Array.map(unstable(yaml), (line) => line.split(" ")[0] ?? ""))).toEqual([
       "effect/encoding/Yaml",
     ]);
   });
 
   it.skipIf(unbuilt)("ships declarations for every entry point", () => {
-    const missing = Arr.filter(
-      Arr.flatMap(R.values(ENTRIES), (file) => [`${file}.js`, `${file}.d.ts`]),
+    const missing = Array.filter(
+      Array.flatMap(Record.values(ENTRIES), (file) => [`${file}.js`, `${file}.d.ts`]),
       (file) => !fs.existsSync(path.join(DIST, file)),
     );
     expect(missing, "dist/ files missing").toEqual([]);
@@ -567,7 +570,7 @@ describe("forbidden effect module list", () => {
     );
     // Containment, not equality: the list also names directories later 4.x
     // releases added, so it holds on every `effect` the peer range admits.
-    expect(Arr.difference(expected, FORBIDDEN_DIRECTORIES)).toEqual([]);
+    expect(Array.difference(expected, FORBIDDEN_DIRECTORIES)).toEqual([]);
   });
 
   it("covers every effect/encoding module that was unstable", () => {
@@ -578,7 +581,7 @@ describe("forbidden effect module list", () => {
         .map((name) => name.replace(/\.js$/, ""))
         .filter((name) => !HashSet.has(STABLE_ENCODING, name)),
     );
-    expect(Arr.difference(expected, FORBIDDEN_ENCODING_MODULES)).toEqual([]);
+    expect(Array.difference(expected, FORBIDDEN_ENCODING_MODULES)).toEqual([]);
   });
 
   it("matches the forbidden modules and leaves the stable ones alone", () => {
@@ -597,7 +600,9 @@ describe("forbidden effect module list", () => {
       "effect/testing",
       "effect/httpx",
     ];
-    expect(Arr.filter(forbidden, (specifier) => !FORBIDDEN_SPECIFIER.test(specifier))).toEqual([]);
-    expect(Arr.filter(allowed, (specifier) => FORBIDDEN_SPECIFIER.test(specifier))).toEqual([]);
+    expect(Array.filter(forbidden, (specifier) => !FORBIDDEN_SPECIFIER.test(specifier))).toEqual(
+      [],
+    );
+    expect(Array.filter(allowed, (specifier) => FORBIDDEN_SPECIFIER.test(specifier))).toEqual([]);
   });
 });

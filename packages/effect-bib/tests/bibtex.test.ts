@@ -11,7 +11,7 @@ import policy (a title and an ISBN or DOI) is
  */
 
 import * as Option from "effect/Option";
-import * as R from "effect/Record";
+import * as Record from "effect/Record";
 import { assert, describe, expect, it } from "vite-plus/test";
 import { MAX_INPUT_LENGTH, parseBibtex, type ParseOutcome } from "@thomasfosterau/effect-bib/Parse";
 import { MAX_AUTHORS, MAX_TEXT_FIELD_LENGTH } from "@thomasfosterau/effect-bib/Record";
@@ -99,7 +99,10 @@ describe("@string macros", () => {
   });
 
   it("clamps self-doubling macros instead of growing exponentially", () => {
-    const doubling = Array.from({ length: 40 }, (_, i) => `@string{m${i + 1} = m${i} # m${i}}`);
+    const doubling = Array.from(
+      { length: 40 },
+      (_, index) => `@string{m${index + 1} = m${index} # m${index}}`,
+    );
     const content = [
       `@string{m0 = "abcdefgh"}`,
       ...doubling,
@@ -694,21 +697,21 @@ describe("entry types", () => {
 
 describe("hostile input", () => {
   it("keeps at most 256 distinct fields per entry, however many it lists", () => {
-    const fields = Array.from({ length: 600_000 }, (_, i) => `f${i}=v`).join(",");
+    const fields = Array.from({ length: 600_000 }, (_, index) => `f${index}=v`).join(",");
     const record = expectParsed(
       expectAt(parseBibtex(`@misc{k, title = {T}, doi = {10.1000/x}, ${fields}}`), 0),
     );
-    expect(R.keys(record.extra ?? {})).toHaveLength(254);
+    expect(Record.keys(record.extra ?? {})).toHaveLength(254);
   });
 
   it("bounds macro expansion across a document, however many fields name a large macro", () => {
     const big = "a".repeat(60_000);
-    const fields = Array.from({ length: 250 }, (_, i) => `f${i}=m`).join(",");
+    const fields = Array.from({ length: 250 }, (_, index) => `f${index}=m`).join(",");
     const content = `@string{m = {${big}}}\n@misc{k, title = {T}, ${fields}, doi = {10.1000/x}}`;
     expect(content.length).toBeLessThanOrEqual(MAX_INPUT_LENGTH);
     const record = expectParsed(expectAt(parseBibtex(content), 0));
     // Only the first fields within the expansion budget expand.
-    const expanded = R.keys(record.extra ?? {}).length;
+    const expanded = Record.keys(record.extra ?? {}).length;
     expect(expanded).toBeGreaterThan(0);
     expect(expanded).toBeLessThan(200);
   });
@@ -716,18 +719,18 @@ describe("hostile input", () => {
   it("bounds decoding across a document, however many children inherit a large parent", () => {
     const parentFields = Array.from(
       { length: 100 },
-      (_, i) => `g${i} = {${"b".repeat(60_000)}}`,
+      (_, index) => `g${index} = {${"b".repeat(60_000)}}`,
     ).join(",");
     const children = Array.from(
       { length: 4999 },
-      (_, i) => `@inbook{c${i}, crossref = {p}, title = {T}, doi = {10.1000/x}}`,
+      (_, index) => `@inbook{c${index}, crossref = {p}, title = {T}, doi = {10.1000/x}}`,
     ).join("\n");
     const content = `@book{p, author = {Doe, Jane}, ${parentFields}}\n${children}`;
     expect(content.length).toBeLessThanOrEqual(MAX_INPUT_LENGTH);
     const outcomes = parseBibtex(content);
     expect(outcomes).toHaveLength(5000);
     // The first children decode the inherited fields; the budget stops the rest.
-    expect(R.keys(expectParsed(expectAt(outcomes, 1)).extra ?? {})).toHaveLength(100);
+    expect(Record.keys(expectParsed(expectAt(outcomes, 1)).extra ?? {})).toHaveLength(100);
     expect(expectParsed(expectAt(outcomes, 1)).author).toEqual([{ family: "Doe", given: "Jane" }]);
     expect(expectParsed(expectAt(outcomes, 4999)).extra).toBeUndefined();
     expect(expectParsed(expectAt(outcomes, 4999)).author).toBeUndefined();
@@ -882,7 +885,10 @@ describe("citation keys, positions and lenient mode", () => {
   });
 
   it("reports the entries past the record cap as one truncated outcome", () => {
-    const content = Array.from({ length: 4 }, (_, i) => `@misc{k${i}, title = {T${i}}}`).join("\n");
+    const content = Array.from(
+      { length: 4 },
+      (_, index) => `@misc{k${index}, title = {T${index}}}`,
+    ).join("\n");
     const outcomes = parseBibtex(content, { mode: "lenient", maxRecords: 2 });
     expect(outcomes).toHaveLength(3);
     expect(outcomes[2]).toEqual(skipped("truncated"));
@@ -891,7 +897,7 @@ describe("citation keys, positions and lenient mode", () => {
 
   it("raises the field-length and author limits on request", () => {
     const abstract = "word ".repeat(1000).trim();
-    const authors = Array.from({ length: 150 }, (_, i) => `Author${i}, A.`).join(" and ");
+    const authors = Array.from({ length: 150 }, (_, index) => `Author${index}, A.`).join(" and ");
     const entry = `@article{big, title = {T}, abstract = {${abstract}}, author = {${authors}}}`;
     const clamped = expectParsed(expectAt(parseBibtex(entry, { mode: "lenient" }), 0));
     expect(clamped.abstract).toHaveLength(2000);

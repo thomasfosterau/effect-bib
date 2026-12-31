@@ -13,12 +13,12 @@
  * @since 0.8.0
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Effect from "effect/Effect";
 import * as HashMap from "effect/HashMap";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Str from "effect/String";
+import * as String from "effect/String";
 import type * as Types from "effect/Types";
 import { Dataset, PrefixMap, Serialization, Term, Vocab } from "@thomasfosterau/effect-rdf";
 import { JsonLd } from "@thomasfosterau/effect-rdf/jsonld";
@@ -175,16 +175,18 @@ const withBaseIri = <O extends object>(
   Option.isNone(baseIri) ? options : { ...options, baseIri: baseIri.value };
 
 /** Pads a date part to two digits. */
-const twoDigits = (part: number): string => Str.padStart(2, "0")(String(part));
+const twoDigits = (part: number): string => String.padStart(2, "0")(globalThis.String(part));
 
 /** Formats a CSL date as an `xsd:date` lexical form (`YYYY`, `YYYY-MM`, `YYYY-MM-DD`). */
 const dateLexical = (date: Biblio.CslDate): Option.Option<string> => {
-  const parts = Option.flatMap(Option.fromUndefinedOr(date["date-parts"]), (dp) => Arr.get(dp, 0));
+  const parts = Option.flatMap(Option.fromUndefinedOr(date["date-parts"]), (dp) =>
+    Array.get(dp, 0),
+  );
   if (Option.isSome(parts)) {
-    const year = Option.flatMap(Arr.get(parts.value, 0), (n) => Biblio.sanitiseYear(n));
+    const year = Option.flatMap(Array.get(parts.value, 0), (count) => Biblio.sanitiseYear(count));
     if (Option.isNone(year)) return Option.none();
-    const month = Arr.get(parts.value, 1);
-    const day = Arr.get(parts.value, 2);
+    const month = Array.get(parts.value, 1);
+    const day = Array.get(parts.value, 2);
     if (Option.isNone(month)) return Option.some(`${year.value}`);
     if (Option.isNone(day)) return Option.some(`${year.value}-${twoDigits(month.value)}`);
     return Option.some(`${year.value}-${twoDigits(month.value)}-${twoDigits(day.value)}`);
@@ -192,12 +194,12 @@ const dateLexical = (date: Biblio.CslDate): Option.Option<string> => {
   return Option.flatMap(Option.fromUndefinedOr(date.raw), (raw) => {
     const match = /(\d{4})(?:-(\d{1,2})(?:-(\d{1,2}))?)?/.exec(raw);
     if (match === null) return Option.none();
-    const year = Option.flatMap(Arr.get(match, 1), (v) =>
-      Option.flatMap(Option.fromNullishOr(v), Biblio.sanitiseYear),
+    const year = Option.flatMap(Array.get(match, 1), (value) =>
+      Option.flatMap(Option.fromNullishOr(value), Biblio.sanitiseYear),
     );
     if (Option.isNone(year)) return Option.none();
-    const month = Option.flatMap(Arr.get(match, 2), Option.fromNullishOr);
-    const day = Option.flatMap(Arr.get(match, 3), Option.fromNullishOr);
+    const month = Option.flatMap(Array.get(match, 2), Option.fromNullishOr);
+    const day = Option.flatMap(Array.get(match, 3), Option.fromNullishOr);
     if (Option.isNone(month)) return Option.some(`${year.value}`);
     if (Option.isNone(day)) return Option.some(`${year.value}-${month.value.padStart(2, "0")}`);
     return Option.some(
@@ -211,7 +213,7 @@ const pageRange = (page: string): Option.Option<readonly [string, string]> => {
   const match = /^(\S+)[–-](\S+)$/.exec(page.trim());
   if (match === null) return Option.none();
   return Option.map(
-    Option.all([Arr.get(match, 1), Arr.get(match, 2)]),
+    Option.all([Array.get(match, 1), Array.get(match, 2)]),
     ([first, last]) => [first, last] as const,
   );
 };
@@ -227,17 +229,17 @@ const personQuads = (
     name.orcid !== undefined ? Term.namedNode(`https://orcid.org/${name.orcid}`) : Term.blankNode();
   const quads: Array<Term.Quad> = [Term.quad(subject, predicate, node)];
   quads.push(Term.quad(node, Vocab.rdf.type, schema.Person));
-  const display = Option.flatMap(Biblio.cslNameDisplay(name), (v) =>
-    Biblio.sanitiseText(v, maxFieldLength),
+  const display = Option.flatMap(Biblio.cslNameDisplay(name), (value) =>
+    Biblio.sanitiseText(value, maxFieldLength),
   );
   if (Option.isSome(display)) quads.push(Term.quad(node, schema.name, Term.literal(display.value)));
-  const family = Option.flatMap(Option.fromUndefinedOr(name.family), (v) =>
-    Biblio.sanitiseText(v, maxFieldLength),
+  const family = Option.flatMap(Option.fromUndefinedOr(name.family), (value) =>
+    Biblio.sanitiseText(value, maxFieldLength),
   );
   if (Option.isSome(family))
     quads.push(Term.quad(node, foaf.familyName, Term.literal(family.value)));
-  const given = Option.flatMap(Option.fromUndefinedOr(name.given), (v) =>
-    Biblio.sanitiseText(v, maxFieldLength),
+  const given = Option.flatMap(Option.fromUndefinedOr(name.given), (value) =>
+    Biblio.sanitiseText(value, maxFieldLength),
   );
   if (Option.isSome(given)) quads.push(Term.quad(node, foaf.givenName, Term.literal(given.value)));
   return quads;
@@ -263,7 +265,7 @@ const typeQuads = (
   record: Biblio.BiblioRecord,
 ): ReadonlyArray<Term.Quad> => [
   Term.quad(subject, Vocab.rdf.type, schema.Dataset),
-  ...Arr.map(TYPE_TO_CLASSES[record.type] ?? GENERIC_CLASSES, (cls) =>
+  ...Array.map(TYPE_TO_CLASSES[record.type] ?? GENERIC_CLASSES, (cls) =>
     Term.quad(subject, Vocab.rdf.type, cls),
   ),
 ];
@@ -275,9 +277,9 @@ const textQuads = (
   maxFieldLength: number,
   predicates: readonly Term.Predicate[],
 ): ReadonlyArray<Term.Quad> => {
-  const clean = Option.flatMap(value, (v) => Biblio.sanitiseText(v, maxFieldLength));
+  const clean = Option.flatMap(value, (text) => Biblio.sanitiseText(text, maxFieldLength));
   return Option.isSome(clean)
-    ? Arr.map(predicates, (predicate) => Term.quad(subject, predicate, Term.literal(clean.value)))
+    ? Array.map(predicates, (predicate) => Term.quad(subject, predicate, Term.literal(clean.value)))
     : [];
 };
 
@@ -398,7 +400,7 @@ const publisherQuads = (
   publisher: Option.Option<string>,
   maxFieldLength: number,
 ): ReadonlyArray<Term.Quad> => {
-  const clean = Option.flatMap(publisher, (v) => Biblio.sanitiseText(v, maxFieldLength));
+  const clean = Option.flatMap(publisher, (value) => Biblio.sanitiseText(value, maxFieldLength));
   return [
     ...textQuads(subject, publisher, maxFieldLength, [dcterms.publisher, dc.publisher]),
     ...(Option.isSome(clean)
@@ -421,13 +423,13 @@ const containerQuads = (
   issn: Option.Option<string>,
   maxFieldLength: number,
 ): ReadonlyArray<Term.Quad> => {
-  const clean = Option.flatMap(Option.fromUndefinedOr(record["container-title"]), (v) =>
-    Biblio.sanitiseText(v, maxFieldLength),
+  const clean = Option.flatMap(Option.fromUndefinedOr(record["container-title"]), (value) =>
+    Biblio.sanitiseText(value, maxFieldLength),
   );
   if (Option.isNone(clean)) return [];
   const container = Term.blankNode();
-  const short = Option.flatMap(Option.fromUndefinedOr(record["container-title-short"]), (v) =>
-    Biblio.sanitiseText(v, maxFieldLength),
+  const short = Option.flatMap(Option.fromUndefinedOr(record["container-title-short"]), (value) =>
+    Biblio.sanitiseText(value, maxFieldLength),
   );
   return [
     Term.quad(subject, schema.isPartOf, container),
@@ -449,13 +451,13 @@ const nameQuads = (
   maxFieldLength: number,
   maxAuthors: number,
 ): ReadonlyArray<Term.Quad> =>
-  Arr.flatMap(NAME_VARS, ([variable, predicate, alternate]) => {
+  Array.flatMap(NAME_VARS, ([variable, predicate, alternate]) => {
     const names = record[variable];
     if (names === undefined) return [];
-    return Arr.flatMap(names.slice(0, maxAuthors), (name) => [
+    return Array.flatMap(names.slice(0, maxAuthors), (name) => [
       ...personQuads(subject, predicate, name, maxFieldLength),
-      ...Arr.flatMap(Option.toArray(alternate), (p) =>
-        personQuads(subject, p, name, maxFieldLength),
+      ...Array.flatMap(Option.toArray(alternate), (part) =>
+        personQuads(subject, part, name, maxFieldLength),
       ),
     ]);
   });
@@ -510,7 +512,9 @@ export const recordsToDataset = (
   records: Iterable<Biblio.BiblioRecord>,
   options: RdfWriteOptions = {},
 ): Dataset.Dataset =>
-  Dataset.fromIterable(Arr.flatMap(Arr.fromIterable(records), (r) => recordToQuads(r, options)));
+  Dataset.fromIterable(
+    Array.flatMap(Array.fromIterable(records), (record) => recordToQuads(record, options)),
+  );
 
 // ── Reading ────────────────────────────────────────────────────────────
 
@@ -522,8 +526,8 @@ const firstLiteral = (
   keep: (value: string) => boolean = () => true,
 ): Option.Option<string> =>
   Option.map(
-    Arr.findFirst(
-      Arr.flatMap(predicates, (predicate) => Dataset.objectsOf(dataset, subject, predicate)),
+    Array.findFirst(
+      Array.flatMap(predicates, (predicate) => Dataset.objectsOf(dataset, subject, predicate)),
       (object): object is Term.Literal => Term.isLiteral(object) && keep(object.value),
     ),
     (literal) => literal.value,
@@ -536,8 +540,8 @@ const textOf = (
   predicates: readonly Term.Predicate[],
   maxFieldLength: number,
 ): Option.Option<string> =>
-  Option.flatMap(firstLiteral(dataset, subject, predicates), (v) =>
-    Biblio.sanitiseText(v, maxFieldLength),
+  Option.flatMap(firstLiteral(dataset, subject, predicates), (value) =>
+    Biblio.sanitiseText(value, maxFieldLength),
   );
 
 /** The name of a node object (a container / publisher): a literal, or the node's name. */
@@ -557,8 +561,10 @@ const firstNodeName = (
   maxFieldLength: number,
 ): Option.Option<string> =>
   Option.flatMap(
-    Arr.findFirst(objects, (o) => Option.isSome(nodeName(dataset, o, maxFieldLength))),
-    (o) => nodeName(dataset, o, maxFieldLength),
+    Array.findFirst(objects, (object1) =>
+      Option.isSome(nodeName(dataset, object1, maxFieldLength)),
+    ),
+    (object1) => nodeName(dataset, object1, maxFieldLength),
   );
 
 /** Reads one author-like node as a {@link Biblio.CslName}. */
@@ -575,8 +581,8 @@ const personFromNode = (
     Term.isNamedNode(node) && node.value.startsWith("https://orcid.org/")
       ? decodeOrcid(node.value.slice("https://orcid.org/".length))
       : Option.flatMap(firstLiteral(dataset, node, [schema.identifier]), decodeOrcid);
-  const withOrcid = (n: Biblio.CslName): Biblio.CslName =>
-    Option.isSome(orcid) ? { ...n, orcid: orcid.value } : n;
+  const withOrcid = (value: Biblio.CslName): Biblio.CslName =>
+    Option.isSome(orcid) ? { ...value, orcid: orcid.value } : value;
   if (Option.isSome(given) || Option.isSome(family)) {
     return Option.map(
       Biblio.makeCslName({
@@ -588,8 +594,8 @@ const personFromNode = (
   }
   // A name-only node: "Family, Given" parses structurally, anything else stays literal.
   return Option.map(
-    Option.flatMap(name, (n) =>
-      n.includes(",") ? Biblio.parsePersonName(n) : Biblio.makeCslName({ literal: n }),
+    Option.flatMap(name, (text) =>
+      text.includes(",") ? Biblio.parsePersonName(text) : Biblio.makeCslName({ literal: text }),
     ),
     withOrcid,
   );
@@ -602,7 +608,7 @@ const namesAt = (
   predicate: Term.Predicate,
   config: Settings,
 ): ReadonlyArray<Biblio.CslName> =>
-  Arr.filterMap(
+  Array.filterMap(
     Dataset.objectsOf(dataset, subject, predicate),
     (object): Result.Result<Biblio.CslName, void> => {
       const name = personFromNode(dataset, object);
@@ -617,8 +623,8 @@ const namesOf = (
   predicates: readonly Term.Predicate[],
   config: Settings,
 ): Option.Option<ReadonlyArray<Biblio.CslName>> => {
-  const nonEmpty = Arr.findFirst(predicates, (predicate) =>
-    Arr.isReadonlyArrayNonEmpty(namesAt(dataset, subject, predicate, config)),
+  const nonEmpty = Array.findFirst(predicates, (predicate) =>
+    Array.isReadonlyArrayNonEmpty(namesAt(dataset, subject, predicate, config)),
   );
   return Option.map(nonEmpty, (predicate) => namesAt(dataset, subject, predicate, config));
 };
@@ -626,7 +632,7 @@ const namesOf = (
 /** Whether the subject carries one of the known record classes. */
 const hasRecordClass = (dataset: Dataset.Dataset, subject: Term.Subject): boolean =>
   Dataset.count(dataset, { subject, predicate: Vocab.rdf.type, object: schema.Dataset }) > 0 ||
-  Arr.some(
+  Array.some(
     CLASS_TO_TYPE,
     ([cls]) => Dataset.count(dataset, { subject, predicate: Vocab.rdf.type, object: cls }) > 0,
   );
@@ -641,20 +647,20 @@ const HELPER_CLASSES: ReadonlyArray<Term.NamedNode> = [
 
 /** Whether a subject is a helper node (a person, organization or periodical). */
 const hasHelperClass = (dataset: Dataset.Dataset, subject: Term.Subject): boolean =>
-  Arr.some(
+  Array.some(
     HELPER_CLASSES,
     (cls) => Dataset.count(dataset, { subject, predicate: Vocab.rdf.type, object: cls }) > 0,
   );
 
 /** The CSL item type a subject's `rdf:type` classes and `z:itemType` give it. */
 const typeOf = (dataset: Dataset.Dataset, subject: Term.Subject): Biblio.CslItemType => {
-  const fromClass = Arr.findFirst(
+  const fromClass = Array.findFirst(
     CLASS_TO_TYPE,
     ([cls]) => Dataset.count(dataset, { subject, predicate: Vocab.rdf.type, object: cls }) > 0,
   );
   if (Option.isSome(fromClass)) return fromClass.value[1];
-  const zoteroType = Option.flatMap(firstLiteral(dataset, subject, [z("itemType")]), (v) =>
-    HashMap.get(ZOTERO_TYPE, v),
+  const zoteroType = Option.flatMap(firstLiteral(dataset, subject, [z("itemType")]), (value) =>
+    HashMap.get(ZOTERO_TYPE, value),
   );
   return Option.getOrElse(zoteroType, (): Biblio.CslItemType => "document");
 };
@@ -673,7 +679,7 @@ const isRecordSubject = (dataset: Dataset.Dataset, subject: Term.Subject): boole
  * @since 0.8.0
  */
 export const recordSubjects = (dataset: Dataset.Dataset): ReadonlyArray<Term.Subject> =>
-  Arr.filter(Dataset.subjects(dataset), (subject) => isRecordSubject(dataset, subject));
+  Array.filter(Dataset.subjects(dataset), (subject) => isRecordSubject(dataset, subject));
 
 /** A branded identifier slot's object form when the value is `Some`. */
 const optionalBrand = <K extends keyof Biblio.RecordIdentifiers>(
@@ -718,7 +724,7 @@ export const recordFromDataset = (
     dataset,
     subject,
     [bibo.doi, prism.doi, schema.identifier, dc.identifier],
-    (v) => Option.isSome(decodeDoi(v)),
+    (value) => Option.isSome(decodeDoi(value)),
   );
   const doi: Option.Option<Doi> = Option.orElse(Option.flatMap(doiLiteral, decodeDoi), () =>
     Term.isNamedNode(subject) && subject.value.startsWith("https://doi.org/")
@@ -733,15 +739,15 @@ export const recordFromDataset = (
     firstLiteral(dataset, subject, [bibo.issn, prism.issn, schema.identifier, dc.identifier]),
     decodeIssn,
   );
-  const identifierTexts = Arr.filterMap(
+  const identifierTexts = Array.filterMap(
     Dataset.objectsOf(dataset, subject, dcterms.identifier),
     (object): Result.Result<string, void> =>
       Term.isLiteral(object) ? Result.succeed(object.value) : Result.failVoid,
   );
   const prefixedIdentifier = (prefix: string) =>
     Option.flatMap(
-      Arr.findFirst(identifierTexts, (v) => v.startsWith(prefix)),
-      (v) => Option.some(v.slice(prefix.length)),
+      Array.findFirst(identifierTexts, (identifierText) => identifierText.startsWith(prefix)),
+      (value) => Option.some(value.slice(prefix.length)),
     );
   const pmid: Option.Option<Pmid> = Option.flatMap(prefixedIdentifier("PMID: "), decodePmid);
   const pmcid: Option.Option<Pmcid> = Option.flatMap(prefixedIdentifier("PMCID: "), decodePmcid);
@@ -772,8 +778,8 @@ export const recordFromDataset = (
   if (Option.isSome(title)) record.title = title.value;
   const year = Option.flatMap(
     firstLiteral(dataset, subject, [dcterms.issued, dc.date, schema.datePublished]),
-    (v) => {
-      const match = /\b(\d{4})\b/.exec(v);
+    (value) => {
+      const match = /\b(\d{4})\b/.exec(value);
       return match === null ? Option.none() : Biblio.sanitiseYear(match[1] ?? "");
     },
   );
@@ -856,7 +862,7 @@ export const recordsFromDataset = (
 ): ParseOutcome[] => {
   const config = settings(options);
   const [subjects, truncated] = capped(recordSubjects(dataset), config);
-  const outcomes = Arr.filterMap(subjects, (subject): Result.Result<ParseOutcome, void> => {
+  const outcomes = Array.filterMap(subjects, (subject): Result.Result<ParseOutcome, void> => {
     const record = recordFromDataset(dataset, subject, options.source, options);
     if (Option.isNone(record)) return Result.failVoid;
     if (!config.lenient) {

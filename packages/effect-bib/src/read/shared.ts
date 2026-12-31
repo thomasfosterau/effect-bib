@@ -10,9 +10,9 @@
  * @since 0.3.1
  */
 
-import * as Arr from "effect/Array";
+import * as Array from "effect/Array";
 import * as Option from "effect/Option";
-import * as P from "effect/Predicate";
+import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
 import type * as Types from "effect/Types";
 import {
@@ -269,8 +269,8 @@ export const endOutcomes = (outcomes: ParseOutcome[], truncated: boolean): Parse
 function lineStarts(content: string): readonly number[] {
   return [
     0,
-    ...Arr.map(
-      Arr.fromIterable(content.matchAll(/\r\n?|\n/g)),
+    ...Array.map(
+      Array.fromIterable(content.matchAll(/\r\n?|\n/g)),
       (match) => match.index + match[0].length,
     ),
   ];
@@ -343,7 +343,7 @@ export function toOutcome(
   const title = sanitiseTitle(fields.title, fields.subtitle, config.maxFieldLength);
   if (Option.isNone(title) && !config.lenient) return skipped("no-title");
   const year = Option.flatMap(fields.year, (value) =>
-    P.isNumber(value) && value < 0 ? Option.some(value) : sanitiseYear(value),
+    Predicate.isNumber(value) && value < 0 ? Option.some(value) : sanitiseYear(value),
   );
   const identifiers = assembleIdentifiers(fields);
   if (identifiers.isbn === undefined && identifiers.doi === undefined && !config.lenient) {
@@ -352,7 +352,7 @@ export function toOutcome(
 
   const optional: Types.Mutable<Pick<BiblioRecord, "id" | "title" | "issued">> = {};
   const id = Option.flatMap(fields.id, (value): Option.Option<string | number> =>
-    P.isNumber(value) ? Option.some(value) : sanitiseText(value, config.maxFieldLength),
+    Predicate.isNumber(value) ? Option.some(value) : sanitiseText(value, config.maxFieldLength),
   );
   if (Option.isSome(id)) optional.id = id.value;
   if (Option.isSome(title)) optional.title = title.value;
@@ -417,10 +417,10 @@ function collectContributors(
   maxAuthors: number,
 ): Partial<Pick<BiblioRecord, "author" | "editor">> {
   const contributors: Types.Mutable<Partial<Pick<BiblioRecord, "author" | "editor">>> = {};
-  if (Arr.isReadonlyArrayNonEmpty(fields.names)) {
+  if (Array.isReadonlyArrayNonEmpty(fields.names)) {
     contributors.author = fields.names.slice(0, maxAuthors);
   }
-  if (Arr.isReadonlyArrayNonEmpty(fields.editors)) {
+  if (Array.isReadonlyArrayNonEmpty(fields.editors)) {
     contributors.editor = fields.editors.slice(0, maxAuthors);
   }
   return contributors;
@@ -452,4 +452,4 @@ function sanitiseTitle(
 export const firstDecoded = (
   values: readonly string[],
   decode: (value: string) => Option.Option<unknown>,
-): Option.Option<string> => Arr.findFirst(values, (value) => Option.isSome(decode(value)));
+): Option.Option<string> => Array.findFirst(values, (value) => Option.isSome(decode(value)));
