@@ -1,5 +1,0 @@
----
-"@thomasfosterau/effect-bib": minor
----
-
-feat: a CSL 1.0.2 style processor and CSL locales behind a new `./Csl` entry point. `CslStyle.fromXml(text)` parses a style document (decoded with `effect/encoding/Xml` and Effect `Schema`) into a typed AST (`info`, `macro`, `citation` / `bibliography` layouts, `text`, `names` with `name` / `et-al` / `substitute`, `date` with `date-part`, `number`, `label`, `group`, `choose` / `if`, sort keys, `independent-parent`) and wires it to the existing `CitationStyle` contract: name formatting (initialisation, particles, `et-al-min` / `use-first`, `and`), date and number formatting, `text-case` respecting `nocase`, `strip-periods`, punctuation-in-quote, affixes / delimiters, group suppression, and bibliography sort keys. `CslLocale.fromXml(text)` loads CSL locale XML (terms in long / short forms, date formats, punctuation-in-quote, month names, ordinals) with the `de-AT` → `de-DE` → `en-US` fallback chain via `CslLocale.resolve`. Like `./Xml`, the new entry is a subpath of its own, so the browser-safe root entry is unchanged. Part of #85; disambiguation and the long tail of the specification follow in Phase 2.
