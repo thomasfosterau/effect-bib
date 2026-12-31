@@ -1,5 +1,13 @@
 # @thomasfosterau/effect-bib
 
+## 0.10.0
+
+### Minor Changes
+
+- [#318](https://github.com/thomasfosterau/effect-bib/pull/318) [`a9bcc5e`](https://github.com/thomasfosterau/effect-bib/commit/a9bcc5e098641fc0be64717234e3c3cfe5367812) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Support effect-parse 0.8 to 0.11, and move the `./rdf` entry to effect-rdf `^0.8.0` and effect-xml `^0.9.0`.
+
+  **Breaking for `./rdf`:** its optional peers effect-rdf `^0.7.0` and effect-xml `^0.6.0` are no longer accepted, so upgrade both together. effect-rdf 0.8.0 needs effect-parse 0.7 or later. The other entries keep their effect-parse floor of `^0.4.1`.
+
 ## 0.9.0
 
 ### Minor Changes
