@@ -11,7 +11,7 @@ Bibliographic toolkit on Effect: CSL-JSON records as Effect Schema, checksummed 
 pnpm add @thomasfosterau/effect-bib @thomasfosterau/effect-parse effect
 ```
 
-Peers: `effect` `^4.0.6`, and [`@thomasfosterau/effect-parse`](https://github.com/thomasfosterau/effect-parse) `^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0` (the BibTeX scanner's combinators) as an optional peer: the root entry needs it; the modules marked "`effect` only" below, imported by their subpath, do not. [`@thomasfosterau/effect-rdf`](https://github.com/thomasfosterau/effect-rdf) `^0.7.0` and [`@thomasfosterau/effect-xml`](https://github.com/thomasfosterau/effect-xml) `^0.6.0` are likewise optional peers, needed only by `./rdf`.
+Peers: `effect` `^4.0.6`, and [`@thomasfosterau/effect-parse`](https://github.com/thomasfosterau/effect-parse) `^0.4.1 || ^0.5.0 || ^0.6.0 || ^0.7.0 || ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0` (the BibTeX scanner's combinators) as an optional peer: the root entry needs it; the modules marked "`effect` only" below, imported by their subpath, do not. [`@thomasfosterau/effect-rdf`](https://github.com/thomasfosterau/effect-rdf) `^0.8.0` and [`@thomasfosterau/effect-xml`](https://github.com/thomasfosterau/effect-xml) `^0.9.0` are likewise optional peers, needed only by `./rdf`.
 
 ## Example
 
