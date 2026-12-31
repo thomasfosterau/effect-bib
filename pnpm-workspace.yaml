@@ -40,7 +40,7 @@ catalog:
   # to start.
   "@vitest/coverage-istanbul": 5.1.2
   effect: 4.1.6
-  fallow: 3.48.0
+  fallow: 4.1.0
   # TS7 (`tsc`, native) type-checks and emits `dist/`; the TS6 alias serves
   # the JS-API consumers (the language service, docgen). Exact pins: see the
   # @effect/tsgo note.
