@@ -1,5 +1,24 @@
 # @thomasfosterau/effect-bib
 
+## 0.8.0
+
+### Minor Changes
+
+- [#310](https://github.com/thomasfosterau/effect-bib/pull/310) [`8be186e`](https://github.com/thomasfosterau/effect-bib/commit/8be186e2369612839424900dd4f0832d683f8fdf) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - feat: a CSL 1.0.2 style processor and CSL locales behind a new `./Csl` entry point. `CslStyle.fromXml(text)` parses a style document (decoded with `effect/encoding/Xml` and Effect `Schema`) into a typed AST (`info`, `macro`, `citation` / `bibliography` layouts, `text`, `names` with `name` / `et-al` / `substitute`, `date` with `date-part`, `number`, `label`, `group`, `choose` / `if`, sort keys, `independent-parent`) and wires it to the existing `CitationStyle` contract: name formatting (initialisation, particles, `et-al-min` / `use-first`, `and`), date and number formatting, `text-case` respecting `nocase`, `strip-periods`, punctuation-in-quote, affixes / delimiters, group suppression, and bibliography sort keys. `CslLocale.fromXml(text)` loads CSL locale XML (terms in long / short forms, date formats, punctuation-in-quote, month names, ordinals) with the `de-AT` → `de-DE` → `en-US` fallback chain via `CslLocale.resolve`. Like `./Xml`, the new entry is a subpath of its own, so the browser-safe root entry is unchanged. Part of [#85](https://github.com/thomasfosterau/effect-bib/issues/85); disambiguation and the long tail of the specification follow in Phase 2.
+
+- [#311](https://github.com/thomasfosterau/effect-bib/pull/311) [`76569b5`](https://github.com/thomasfosterau/effect-bib/commit/76569b57260bfafbb756c3e62dca5cdc87852d05) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - feat: add a `./rdf` entry (on `@thomasfosterau/effect-rdf` `^0.7.0` and `@thomasfosterau/effect-xml` `^0.6.0`, both optional peers, so the root entry stays light) implementing the RDF half of [#110](https://github.com/thomasfosterau/effect-bib/issues/110):
+
+  - **Zotero RDF** (`bib:`/`z:`/`dc:`/`foaf:`/`prism:` over RDF/XML): `Zotero.parseZoteroRdf` imports a Zotero RDF export into per-item `ParseOutcome`s, `Zotero.toZoteroRdf` exports records back.
+  - **`BiblioRecord` ↔ RDF `Dataset` mappings** over BIBO, FaBiO, Dublin Core terms, PRISM and schema.org: `Dataset.recordToDataset` / `recordFromDataset` / `recordsFromDataset`, published as JSON-LD (`toJsonLd` / `fromJsonLd`) or Turtle (`toTurtle` / `fromTurtle`), with SHACL validation via `Shacl.validateDataset` / `conformsToShacl` against a built-in shapes graph.
+  - **DOI content negotiation** for `text/turtle` (`Doi.lookupDoiTurtle`) and `application/ld+json` (`Doi.lookupDoiJsonLd`) alongside `byDoiCsl`, under the same agency allow-list, timeout and body cap.
+  - **RDFa / Microdata** embedded page metadata (`Embedded.parseEmbeddedRdf` / `embeddedRdfRecords` / `extractEmbeddedRdf`), read through effect-rdf's built-in `./rdfa` and `./structured` (a separate `effect-rdfa` package is not published; RDFa ships inside `@thomasfosterau/effect-rdf` 0.7.x).
+
+  All readers are total (malformed input is a `skipped` outcome, never a throw) and share the existing input / record caps. Records read from RDF are stamped with the closest existing `ProvenanceSource` literal (`csl-json` for Zotero RDF and DOI negotiation, `html` for page metadata); a dedicated literal would be a `BiblioRecord` wire-shape change and needs a major.
+
+### Patch Changes
+
+- [#315](https://github.com/thomasfosterau/effect-bib/pull/315) [`f04c7e1`](https://github.com/thomasfosterau/effect-bib/commit/f04c7e1635e2d3cf893a66e52e9c79dfca65c4e7) Thanks [@thomasfosterau](https://github.com/thomasfosterau)! - Spell out the one-letter parameter names in the declarations and doc comments, so an editor shows what each argument is. Behaviour is unchanged.
+
 ## 0.7.1
 
 ### Patch Changes
